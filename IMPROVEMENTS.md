@@ -1,6 +1,6 @@
 # Mejoras — Life Admin Orchestrator
 
-Última actualización: 2026-05-15.
+Última actualización: 2026-05-17.
 
 ---
 
@@ -49,13 +49,75 @@
 - ✅ **DOC2** — Guía detallada de la API (`docs/api.md`) con los ~46 endpoints
 - ✅ **DOC3** — 4 ADRs en `docs/adr/` (Clean Architecture, migraciones manuales, Ninja vs DRF, Pydantic v2 entities)
 
+- ✅ **DB1** — `NOT NULL` en `Invoice.user_id` y `Expense.user_id` + RunPython de backfill (migración 0013)
+- ✅ **DB2** — Guard de idempotencia en `ExecuteRecurringTransactionsUseCase` + 6 tests unitarios
+- ✅ **DB3** — Comentarios de deprecación en `TransactionModel.category` y `Transaction` entity
+- ✅ **DB4** — FK `expense_category_id` en `ExpenseModel`; resolución automática en `CategorizeExpenseUseCase`; migración 0014 con backfill
+- ✅ **DB5** — Índice compuesto `(account_id, user_id)` en `TransactionModel` (incluido en migración 0013)
+- ✅ **DB6** — ADR `docs/adr/005-balance-cache.md` con contexto, decisión y consecuencias
+
 ---
 
-## Sin pendientes activos
+## Auditoría de base de datos — 2026-05-17
 
-Todos los ítems del backlog han sido implementados o descartados con justificación.
-Para nuevas mejoras, abrir una sección "Pendiente" con el formato de tabla habitual.
+### Estado general
+
+El esquema tiene **13 modelos** (2 de usuario, 11 de finanzas), **12 migraciones** lineales, 4 índices compuestos y ningún campo verdaderamente muerto. No hay problemas críticos. Las recomendaciones a continuación son mejoras de robustez, limpieza de deuda técnica y preparación para escalar.
 
 ---
 
-*Para implementar un ítem, referenciarlo por ID (ej. "implementa V5").*
+## Implementado en este sprint — Alta prioridad ✅
+
+> DB1–DB6 implementados el 2026-05-17. Ver sección "Completado" arriba.
+
+---
+
+## Pendiente — Backlog técnico (baja prioridad)
+
+### DB7 — Tabla de snapshot mensual para reportes
+
+| Atributo | Detalle |
+|----------|---------|
+| **Problema** | `GetMonthlyFinancialSummaryUseCase` y `GenerateMonthlyReportUseCase` agregan transacciones desde cero cada vez que se llaman. Para usuarios con años de historial, este costo crece linealmente. |
+| **Propuesta** | Añadir modelo `MonthlySnapshotModel(user_id, year, month, income_usd, expenses_usd, savings_usd, net_worth_usd, computed_at)`. Generado por tarea Celery beat a fin de mes. Los reportes anuales leerían de la snapshot en vez de agregar en tiempo real. Los meses incompletos (mes actual) siguen usando agregación dinámica. |
+| **Cuando implementar** | Cuando un usuario tenga >18 meses de datos o el endpoint de reporte tarde >500 ms. |
+
+---
+
+### DB8 — Squash de migraciones 0001–0008
+
+| Atributo | Detalle |
+|----------|---------|
+| **Problema** | Las migraciones 0001–0008 representan la construcción incremental del esquema inicial (creación de modelos, campos adicionales, user_id, índices). Para nuevos desarrolladores, aplicar 12 migraciones en vez de 1 squash ralentiza el setup y añade ruido de depuración. |
+| **Acción** | Cuando el esquema esté estable (después de implementar DB1–DB4), ejecutar `python manage.py squashmigrations 0001 0008` para generar un single `0001_squashed_0008.py`. Mantener las migraciones originales hasta que todos los entornos hayan aplicado el squash. |
+| **Cuando hacer** | Q3 2026, después de que DB1–DB4 estén en producción. |
+
+---
+
+### DB9 — Soft delete / audit trail
+
+| Atributo | Detalle |
+|----------|---------|
+| **Problema** | Todos los modelos usan hard delete directo vía ORM. No hay audit trail ni posibilidad de recuperar datos eliminados accidentalmente. |
+| **Propuesta** | Añadir `deleted_at` (DateTimeField nullable) a los modelos críticos: `SavingsGoalModel`, `AccountModel`, `InvoiceModel`. Modificar repositorios para filtrar `deleted_at__isnull=True` en lecturas. Añadir endpoint `PATCH /api/finance/accounts/{id}/restore` para recuperación. |
+| **Cuando implementar** | Solo si hay requisito de retención de datos (compliance, legal) o usuarios reportan pérdida accidental. |
+
+---
+
+## Resumen del estado del esquema (2026-05-17, post DB1–DB6)
+
+| Categoría | Total | Estado | Notas |
+|-----------|-------|--------|-------|
+| Modelos | 13 | Maduros | 2 usuario, 11 finanzas; todos activos |
+| Tablas | 13 | Normalizadas | Sin redundancia |
+| Migraciones | 14 | Limpias | 0013 (NOT NULL + índice), 0014 (FK expense_category) aplicadas |
+| Índices compuestos | 5 | Óptimos | Nuevo: `tx_account_user_idx` (DB5) |
+| FK constraints | 11 | Correctas | Nueva FK: `expense_category_id` en Expense (DB4) |
+| Unique constraints | 7 | Correctas | Sin cambios |
+| Campos nullable incorrectos | 0 | Resuelto | `Invoice.user_id` y `Expense.user_id` ahora NOT NULL (DB1) |
+| Campos muertos | 0 | Ninguno | `Transaction.category` marcado deprecated con plan de eliminación (DB3) |
+| Riesgo de datos duplicados | 0 | Resuelto | Guard de idempotencia en recurring transactions (DB2) |
+
+---
+
+*Para implementar un ítem, referenciarlo por ID (ej. "implementa DB1").*

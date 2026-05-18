@@ -193,7 +193,10 @@ def get_process_invoice_use_case() -> ProcessInvoiceUseCase:
 
 
 def get_categorize_expense_use_case() -> CategorizeExpenseUseCase:
-    return CategorizeExpenseUseCase(expense_repo=DjangoExpenseRepository())
+    return CategorizeExpenseUseCase(
+        expense_repo=DjangoExpenseRepository(),
+        category_repo=DjangoExpenseCategoryRepository(),  # DB4
+    )
 
 
 def get_create_expense_category_use_case() -> CreateExpenseCategoryUseCase:

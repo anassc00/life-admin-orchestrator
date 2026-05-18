@@ -31,6 +31,10 @@ class ExecuteRecurringTransactionsUseCase:
         due = self._rt_repo.list_active_due(as_of_date)
         created = 0
         for rt in due:
+            # DB2 — Idempotency guard: skip if already generated today to prevent
+            # duplicate transactions when Celery retries or fires the task twice.
+            if rt.last_generated == as_of_date:
+                continue
             try:
                 self._generate(rt, as_of_date)
                 updated = rt.model_copy(update={"last_generated": as_of_date})

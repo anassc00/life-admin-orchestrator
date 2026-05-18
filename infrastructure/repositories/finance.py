@@ -447,10 +447,9 @@ class DjangoInvoiceRepository(InvoiceRepository):
 
     @staticmethod
     def _to_entity(record: InvoiceModel) -> Invoice:
-        import uuid as _uuid
         return Invoice(
             id=record.id,
-            user_id=record.user_id if record.user_id else _uuid.UUID(int=0),
+            user_id=record.user_id,
             vendor=record.vendor,
             amount=record.amount,
             currency=record.currency,
@@ -498,16 +497,16 @@ class DjangoExpenseRepository(ExpenseRepository):
 
     @staticmethod
     def _to_entity(record: ExpenseModel) -> Expense:
-        import uuid as _uuid
         return Expense(
             id=record.id,
-            user_id=record.user_id if record.user_id else _uuid.UUID(int=0),
+            user_id=record.user_id,
             description=record.description,
             amount=record.amount,
             currency=record.currency,
             category=record.category,
             date=record.date,
             invoice_id=record.invoice_id,
+            expense_category_id=record.expense_category_id,
         )
 
     @staticmethod
@@ -520,6 +519,7 @@ class DjangoExpenseRepository(ExpenseRepository):
             "category": expense.category,
             "date": expense.date,
             "invoice_id": expense.invoice_id,
+            "expense_category_id": expense.expense_category_id,
         }
 
 

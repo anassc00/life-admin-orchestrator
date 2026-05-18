@@ -70,6 +70,9 @@ class Transaction(BaseModel):
     amount: Decimal
     currency: Currency
     exchange_rate: Decimal
+    # DEPRECATED: valor del enum IncomeCategory para transacciones de ingreso.
+    # La categorización de gastos usa category_id. Se reemplazará por un campo
+    # income_category dedicado en v2.0.
     category: IncomeCategory | None = None
     is_base_salary: bool = False
     category_id: UUID | None = None
@@ -162,6 +165,9 @@ class Expense(BaseModel):
     category: str
     date: date
     invoice_id: UUID | None = None
+    # DB4 — FK resuelta a ExpenseCategoryModel; None si el string category no
+    # coincide con ninguna categoría estructurada del usuario.
+    expense_category_id: UUID | None = None
 
 
 # SA3 — Monthly savings distribution plan

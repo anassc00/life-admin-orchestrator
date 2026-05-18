@@ -34,6 +34,10 @@ class TransactionModel(models.Model):
     amount = models.DecimalField(max_digits=18, decimal_places=6)
     currency = models.CharField(max_length=10)
     exchange_rate = models.DecimalField(max_digits=18, decimal_places=6)
+    # DEPRECATED: almacena el enum IncomeCategory como string (salary / professional_fees /
+    # other_payments) para transacciones de tipo INCOME. No usar para gastos — para eso existe
+    # category_id (FK a ExpenseCategoryModel). Eliminación planeada en v2.0 tras crear un campo
+    # dedicado income_category con choices explícitos y migrar los valores existentes.
     category = models.CharField(max_length=50, null=True, blank=True)
     is_base_salary = models.BooleanField(default=False)
     category_id = models.UUIDField(null=True, blank=True)
@@ -57,6 +61,8 @@ class TransactionModel(models.Model):
             models.Index(fields=["user_id", "date"], name="tx_user_date_idx"),
             # Covers list_by_account (balance history endpoint)
             models.Index(fields=["account_id", "date"], name="tx_account_date_idx"),
+            # DB5 — Covers delete_account ownership check (verify account belongs to user)
+            models.Index(fields=["account_id", "user_id"], name="tx_account_user_idx"),
         ]
 
     def __str__(self) -> str:
@@ -169,7 +175,7 @@ class PlannedItemModel(models.Model):
 
 class InvoiceModel(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    user_id = models.UUIDField(db_index=True, null=True, blank=True)
+    user_id = models.UUIDField(db_index=True)
     vendor = models.CharField(max_length=255)
     amount = models.DecimalField(max_digits=14, decimal_places=2)
     currency = models.CharField(max_length=3, default="MXN")
@@ -187,18 +193,28 @@ class InvoiceModel(models.Model):
 
 class ExpenseModel(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    user_id = models.UUIDField(db_index=True, null=True, blank=True)
+    user_id = models.UUIDField(db_index=True)
     description = models.TextField()
     amount = models.DecimalField(max_digits=14, decimal_places=2)
     currency = models.CharField(max_length=3, default="MXN")
     category = models.CharField(max_length=100)
+    # DB4 — FK normalizada a ExpenseCategoryModel; NULL si el string de categoría
+    # generado por IA no pudo resolverse a una categoría estructurada del usuario.
+    expense_category = models.ForeignKey(
+        ExpenseCategoryModel,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="expenses",
+        db_column="expense_category_id",
+    )
     date = models.DateField()
     invoice = models.ForeignKey(
         InvoiceModel,
         on_delete=models.SET_NULL,
         null=True,
         blank=True,
-        related_name="expenses",
+        related_name="invoice_expenses",
     )
     created_at = models.DateTimeField(auto_now_add=True)
 
