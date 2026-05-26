@@ -7,6 +7,7 @@ For performance-critical paths, introduce a request-scoped cache here.
 """
 
 from application.use_cases.finance.create_recurring_transaction import CreateRecurringTransactionUseCase
+from application.use_cases.finance.generate_monthly_snapshot import GenerateMonthlySnapshotUseCase
 from application.use_cases.finance.delete_recurring_transaction import DeleteRecurringTransactionUseCase
 from application.use_cases.finance.execute_recurring_transactions import ExecuteRecurringTransactionsUseCase
 from application.use_cases.finance.get_user_exchange_rate import GetUserExchangeRateUseCase
@@ -74,6 +75,7 @@ from infrastructure.repositories.finance import (
     DjangoExpenseCategoryRepository,
     DjangoExpenseRepository,
     DjangoInvoiceRepository,
+    DjangoMonthlySnapshotRepository,
     DjangoRecurringTransactionRepository,
     DjangoSavingsDepositRepository,
     DjangoSavingsDistributionRepository,
@@ -430,6 +432,7 @@ def get_annual_report_use_case() -> GetAnnualReportUseCase:
     return GetAnnualReportUseCase(
         transaction_repo=DjangoTransactionRepository(),
         savings_deposit_repo=DjangoSavingsDepositRepository(),
+        snapshot_repo=DjangoMonthlySnapshotRepository(),  # DB7
     )
 
 
@@ -475,4 +478,18 @@ def get_execute_recurring_transactions_use_case() -> ExecuteRecurringTransaction
         rt_repo=DjangoRecurringTransactionRepository(),
         transaction_repo=DjangoTransactionRepository(),
         account_repo=DjangoAccountRepository(),
+    )
+
+
+# ─────────────────────────────────────────────
+# DB7 — Monthly snapshots
+# ─────────────────────────────────────────────
+
+
+def get_generate_monthly_snapshot_use_case() -> GenerateMonthlySnapshotUseCase:
+    return GenerateMonthlySnapshotUseCase(
+        tx_repo=DjangoTransactionRepository(),
+        savings_deposit_repo=DjangoSavingsDepositRepository(),
+        account_repo=DjangoAccountRepository(),
+        snapshot_repo=DjangoMonthlySnapshotRepository(),
     )

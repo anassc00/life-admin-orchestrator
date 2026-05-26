@@ -10,6 +10,7 @@ from domain.entities.finance import (
     ExpenseCategory,
     Frequency,
     Invoice,
+    MonthlySnapshot,
     PlannedItem,
     RecurringTransaction,
     SavingsDeposit,
@@ -300,3 +301,19 @@ class RecurringTransactionRepository(ABC):
     def list_active_due(self, as_of_date: date) -> list[RecurringTransaction]:
         """Return active recurring transactions whose next trigger is on or before as_of_date."""
         ...
+
+
+# DB7 — Monthly snapshot cache for annual report optimisation
+
+
+class MonthlySnapshotRepository(ABC):
+    @abstractmethod
+    def get_by_user_and_period(
+        self, user_id: UUID, year: int, month: int
+    ) -> MonthlySnapshot | None: ...
+
+    @abstractmethod
+    def save(self, snapshot: MonthlySnapshot) -> None: ...
+
+    @abstractmethod
+    def list_by_user(self, user_id: UUID) -> list[MonthlySnapshot]: ...

@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 from uuid import UUID
 
@@ -15,6 +15,7 @@ from domain.entities.finance import (
     Frequency,
     IncomeCategory,
     Invoice,
+    MonthlySnapshot,
     PlannedItem,
     RecurringTransaction,
     SavingsDeposit,
@@ -32,6 +33,7 @@ from domain.repositories.finance import (
     ExpenseCategoryRepository,
     ExpenseRepository,
     InvoiceRepository,
+    MonthlySnapshotRepository,
     RecurringTransactionRepository,
     SavingsDepositRepository,
     SavingsDistributionRepository,
@@ -45,6 +47,7 @@ from infrastructure.django_app.models.finance import (
     ExpenseCategoryModel,
     ExpenseModel,
     InvoiceModel,
+    MonthlySnapshotModel,
     PlannedItemModel,
     RecurringTransactionModel,
     SavingsDepositModel,
@@ -990,4 +993,52 @@ class DjangoRecurringTransactionRepository(RecurringTransactionRepository):
             day=record.day,
             is_active=record.is_active,
             last_generated=record.last_generated,
+        )
+
+
+# DB7 — Monthly snapshot
+
+
+class DjangoMonthlySnapshotRepository(MonthlySnapshotRepository):
+    def get_by_user_and_period(
+        self, user_id: UUID, year: int, month: int
+    ) -> MonthlySnapshot | None:
+        try:
+            record = MonthlySnapshotModel.objects.get(user_id=user_id, year=year, month=month)
+            return self._to_entity(record)
+        except MonthlySnapshotModel.DoesNotExist:
+            return None
+
+    def save(self, snapshot: MonthlySnapshot) -> None:
+        MonthlySnapshotModel.objects.update_or_create(
+            user_id=snapshot.user_id,
+            year=snapshot.year,
+            month=snapshot.month,
+            defaults={
+                "income_usd": snapshot.income_usd,
+                "expenses_usd": snapshot.expenses_usd,
+                "savings_usd": snapshot.savings_usd,
+                "net_worth_usd": snapshot.net_worth_usd,
+                "computed_at": snapshot.computed_at,
+            },
+        )
+
+    def list_by_user(self, user_id: UUID) -> list[MonthlySnapshot]:
+        return [
+            self._to_entity(r)
+            for r in MonthlySnapshotModel.objects.filter(user_id=user_id).order_by("year", "month")
+        ]
+
+    @staticmethod
+    def _to_entity(record: MonthlySnapshotModel) -> MonthlySnapshot:
+        return MonthlySnapshot(
+            id=record.id,
+            user_id=record.user_id,
+            year=record.year,
+            month=record.month,
+            income_usd=record.income_usd,
+            expenses_usd=record.expenses_usd,
+            savings_usd=record.savings_usd,
+            net_worth_usd=record.net_worth_usd,
+            computed_at=record.computed_at,
         )

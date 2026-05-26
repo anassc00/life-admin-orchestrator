@@ -626,3 +626,21 @@ class RecurringTransactionDeletedSchema(Schema):
 
 class ExecuteRecurringResponse(Schema):
     created: int
+
+
+# DB7 — Monthly snapshots
+
+
+class GenerateSnapshotRequest(Schema):
+    year: int
+    month: int
+
+
+class MonthlySnapshotSchema(Schema):
+    year: int
+    month: int
+    income_usd: Decimal
+    expenses_usd: Decimal
+    savings_usd: Decimal
+    net_worth_usd: Decimal
+    computed_at: datetime.datetime

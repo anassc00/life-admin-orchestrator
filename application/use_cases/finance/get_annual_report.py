@@ -1,26 +1,52 @@
+from datetime import date
 from decimal import Decimal
 from uuid import UUID
 
-from application.dtos.finance import AnnualReportResponse, AnnualReportMonthItem
-from domain.repositories.finance import SavingsDepositRepository, TransactionRepository
+from application.dtos.finance import AnnualReportMonthItem, AnnualReportResponse
+from domain.repositories.finance import (
+    MonthlySnapshotRepository,
+    SavingsDepositRepository,
+    TransactionRepository,
+)
 
 
 class GetAnnualReportUseCase:
-    """Full-year report: monthly breakdown + peak months + dominant expense category."""
+    """Full-year report: monthly breakdown + peak months + dominant expense category.
+
+    DB7: when a MonthlySnapshotRepository is injected, closed months that already
+    have a snapshot are served from the cache instead of aggregating transactions
+    live.  The current (open) month always falls back to live aggregation.
+    """
 
     def __init__(
         self,
         transaction_repo: TransactionRepository,
         savings_deposit_repo: SavingsDepositRepository,
+        snapshot_repo: MonthlySnapshotRepository | None = None,
     ) -> None:
         self._tx_repo = transaction_repo
         self._savings_repo = savings_deposit_repo
+        self._snapshot_repo = snapshot_repo
 
     def execute(self, user_id: UUID, year: int) -> AnnualReportResponse:
+        today = date.today()
         monthly_items = []
+
         for m in range(1, 13):
-            income_usd, expenses_usd = self._tx_repo.get_monthly_totals_usd(user_id, year, m)
-            savings_usd = self._savings_repo.get_monthly_savings_usd(user_id, year, m)
+            # Closed months: try snapshot first
+            is_past_month = (year, m) < (today.year, today.month)
+            snapshot = None
+            if is_past_month and self._snapshot_repo:
+                snapshot = self._snapshot_repo.get_by_user_and_period(user_id, year, m)
+
+            if snapshot:
+                income_usd = snapshot.income_usd
+                expenses_usd = snapshot.expenses_usd
+                savings_usd = snapshot.savings_usd
+            else:
+                income_usd, expenses_usd = self._tx_repo.get_monthly_totals_usd(user_id, year, m)
+                savings_usd = self._savings_repo.get_monthly_savings_usd(user_id, year, m)
+
             monthly_items.append(
                 AnnualReportMonthItem(
                     month=m,
@@ -38,7 +64,7 @@ class GetAnnualReportUseCase:
         peak_expense_month = max(monthly_items, key=lambda x: x.expenses_usd, default=None)
         peak_savings_month = max(monthly_items, key=lambda x: x.savings_usd, default=None)
 
-        # Quarterly dominant category (simplified: Q1=1-3, Q2=4-6, Q3=7-9, Q4=10-12)
+        # Quarterly dominant category (Q1=1-3, Q2=4-6, Q3=7-9, Q4=10-12)
         quarterly_categories: dict[str, str | None] = {}
         for q, months_range in enumerate([(1, 3), (4, 6), (7, 9), (10, 12)], start=1):
             cat_totals: dict = {}

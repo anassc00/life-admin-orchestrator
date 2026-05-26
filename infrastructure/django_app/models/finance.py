@@ -315,3 +315,25 @@ class RecurringTransactionModel(models.Model):
 
     def __str__(self) -> str:
         return f"RecurringTransaction({self.type}, {self.amount} {self.currency}, {self.frequency})"
+
+
+# DB7 — Monthly financial snapshot for annual report optimisation
+
+
+class MonthlySnapshotModel(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user_id = models.UUIDField(db_index=True)
+    year = models.IntegerField()
+    month = models.IntegerField()
+    income_usd = models.DecimalField(max_digits=18, decimal_places=6)
+    expenses_usd = models.DecimalField(max_digits=18, decimal_places=6)
+    savings_usd = models.DecimalField(max_digits=18, decimal_places=6)
+    net_worth_usd = models.DecimalField(max_digits=18, decimal_places=6)
+    computed_at = models.DateTimeField()
+
+    class Meta:
+        db_table = "monthly_snapshots"
+        unique_together = [("user_id", "year", "month")]
+
+    def __str__(self) -> str:
+        return f"MonthlySnapshot({self.year}-{self.month:02d}, user={self.user_id})"

@@ -50,6 +50,8 @@ from adapters.api.finance.schemas import (
     CreateRecurringTransactionRequest,
     ExecuteRecurringResponse,
     ExchangeRateSchema,
+    GenerateSnapshotRequest,
+    MonthlySnapshotSchema,
     RecurringTransactionDeletedSchema,
     RecurringTransactionSchema,
     SavingsDepositDeletedResponseSchema,
@@ -178,6 +180,7 @@ from infrastructure.di import (
     get_create_recurring_transaction_use_case,
     get_delete_recurring_transaction_use_case,
     get_execute_recurring_transactions_use_case,
+    get_generate_monthly_snapshot_use_case,
     get_list_recurring_transactions_use_case,
     get_set_user_exchange_rate_use_case,
     get_upcoming_invoices_use_case,
@@ -1753,3 +1756,45 @@ def execute_recurring_transactions(request):
     uc = get_execute_recurring_transactions_use_case()
     created = uc.execute(date.today())
     return HTTPStatus.OK, ExecuteRecurringResponse(created=created)
+
+
+# ─────────────────────────────────────────────
+# DB7 — Monthly snapshots
+# ─────────────────────────────────────────────
+
+
+@router.post(
+    "/snapshots/generate",
+    response={
+        HTTPStatus.OK: MonthlySnapshotSchema,
+        HTTPStatus.UNAUTHORIZED: ErrorResponse,
+    },
+    summary="Generate (or refresh) a monthly financial snapshot",
+)
+def generate_monthly_snapshot(request, payload: GenerateSnapshotRequest):
+    """Materialise aggregated financials for the given year/month into the snapshot cache.
+
+    Idempotent — safe to call multiple times for the same period.
+    Intended for back-filling past months or manual correction.
+    """
+    user_id_str = request.session.get("user_id")
+    if not user_id_str:
+        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
+
+    from uuid import UUID
+
+    uc = get_generate_monthly_snapshot_use_case()
+    snapshot = uc.execute(
+        user_id=UUID(user_id_str),
+        year=payload.year,
+        month=payload.month,
+    )
+    return HTTPStatus.OK, MonthlySnapshotSchema(
+        year=snapshot.year,
+        month=snapshot.month,
+        income_usd=snapshot.income_usd,
+        expenses_usd=snapshot.expenses_usd,
+        savings_usd=snapshot.savings_usd,
+        net_worth_usd=snapshot.net_worth_usd,
+        computed_at=snapshot.computed_at,
+    )

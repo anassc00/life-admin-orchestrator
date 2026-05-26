@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 from enum import StrEnum
 from uuid import UUID, uuid4
@@ -229,3 +229,20 @@ class RecurringTransaction(BaseModel):
     day: int = 1
     is_active: bool = True
     last_generated: "date | None" = None
+
+
+# DB7 — Monthly financial snapshot for report optimisation
+
+
+class MonthlySnapshot(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    id: UUID = Field(default_factory=uuid4)
+    user_id: UUID
+    year: int
+    month: int
+    income_usd: Decimal
+    expenses_usd: Decimal
+    savings_usd: Decimal
+    net_worth_usd: Decimal
+    computed_at: datetime

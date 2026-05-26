@@ -55,6 +55,7 @@
 - ✅ **DB4** — FK `expense_category_id` en `ExpenseModel`; resolución automática en `CategorizeExpenseUseCase`; migración 0014 con backfill
 - ✅ **DB5** — Índice compuesto `(account_id, user_id)` en `TransactionModel` (incluido en migración 0013)
 - ✅ **DB6** — ADR `docs/adr/005-balance-cache.md` con contexto, decisión y consecuencias
+- ✅ **DB7** — `MonthlySnapshotModel(user_id, year, month, income_usd, expenses_usd, savings_usd, net_worth_usd, computed_at)`; `GenerateMonthlySnapshotUseCase`; `DjangoMonthlySnapshotRepository`; `generate_monthly_snapshot_task` Celery beat; `POST /api/finance/snapshots/generate`; `GetAnnualReportUseCase` lee snapshots para meses cerrados con fallback dinámico
 
 ---
 
@@ -74,13 +75,9 @@ El esquema tiene **13 modelos** (2 de usuario, 11 de finanzas), **12 migraciones
 
 ## Pendiente — Backlog técnico (baja prioridad)
 
-### DB7 — Tabla de snapshot mensual para reportes
+### ~~DB7~~ — Tabla de snapshot mensual para reportes ✅ Implementado 2026-05-26
 
-| Atributo | Detalle |
-|----------|---------|
-| **Problema** | `GetMonthlyFinancialSummaryUseCase` y `GenerateMonthlyReportUseCase` agregan transacciones desde cero cada vez que se llaman. Para usuarios con años de historial, este costo crece linealmente. |
-| **Propuesta** | Añadir modelo `MonthlySnapshotModel(user_id, year, month, income_usd, expenses_usd, savings_usd, net_worth_usd, computed_at)`. Generado por tarea Celery beat a fin de mes. Los reportes anuales leerían de la snapshot en vez de agregar en tiempo real. Los meses incompletos (mes actual) siguen usando agregación dinámica. |
-| **Cuando implementar** | Cuando un usuario tenga >18 meses de datos o el endpoint de reporte tarde >500 ms. |
+Implementación completa en migration `0016`. Ver sección "Completado" arriba.
 
 ---
 

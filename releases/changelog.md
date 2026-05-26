@@ -3,6 +3,20 @@ All notable changes to this project will be documented in this file.
 This project adheres to [Semantic Versioning](https://semver.org/).
 ---
 
+## [0.3.0] - 2026-05-26
+
+### New Features
+- DB7: add MonthlySnapshot entity, MonthlySnapshotRepository, and GenerateMonthlySnapshotUseCase for materialising monthly financials
+- DB7: add POST /api/finance/snapshots/generate endpoint (idempotent, supports manual back-fill and correction)
+- DB7: add generate_monthly_snapshot Celery beat task (runs 1st of each month for the previous month across all users)
+- DB7: update GetAnnualReportUseCase to read closed months from snapshot cache with live-aggregation fallback for the current month
+
+### Internal
+- DB7: add MonthlySnapshotModel and migration 0016 (monthly_snapshots table with unique_together on user_id, year, month)
+- Mark DB7 as completed in IMPROVEMENTS.md
+
+---
+
 ## [0.2.0] - 2026-05-18
 
 ### New Features
