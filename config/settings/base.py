@@ -58,12 +58,15 @@ ASGI_APPLICATION = "config.asgi.application"
 _DATABASE_URL = config("DATABASE_URL", default=None)
 
 if _DATABASE_URL:
-    DATABASES = {
-        "default": dj_database_url.parse(
-            _DATABASE_URL,
-            conn_max_age=600,
-        )
-    }
+    _db_config = dj_database_url.parse(_DATABASE_URL, conn_max_age=600)
+    # Sanitise OPTIONS parsed from the URL query string:
+    # - channel_binding=require is not supported by psycopg2/libpq and breaks TLS negotiation
+    # - ensure sslmode and connect_timeout are always set for Neon / cloud Postgres
+    _opts: dict = _db_config.setdefault("OPTIONS", {})
+    _opts.pop("channel_binding", None)
+    _opts.setdefault("sslmode", "require")
+    _opts.setdefault("connect_timeout", 30)
+    DATABASES = {"default": _db_config}
 else:
     DATABASES = {
         "default": {

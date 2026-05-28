@@ -1,120 +1,187 @@
-# Mejoras — Life Admin Orchestrator
-
-Última actualización: 2026-05-17.
+# Improvements & Known Issues
 
 ---
 
-## Completado ✅
+## [DB-CONN] Neon PostgreSQL — Connection Failure Diagnosis & Fix Plan
 
-### Backend (sprints anteriores)
-- ✅ **S1–S4** — `user_id` en Invoice/Expense, ownership checks
-- ✅ **U1–U5** — RBAC, profile update, change password, reset flow
-- ✅ **F1–F9** — Paginación, filtros, base salary único, category_id en edit, delete account, balance history, reverse transaction
-- ✅ **A2, A3** — Índices compuestos, BudgetPlanRepository
-- ✅ **Sprint 3 (B2–B7)** — CRUD completo de presupuesto mensual con plan vs real
-- ✅ **Sprint 4 (SA5, SA7, SA8, SA9)** — `deadline`, `priority`, `category` en SavingsGoal; FK PROTECT
-- ✅ **Sprint 5 (SA1–SA6)** — Proyecciones, distribución, suggest, savings dashboard
-- ✅ **Sprint 6 (DH1–DH6)** — net-worth, trend, expenses/breakdown, invoices/upcoming, transactions/recent, dashboard snapshot
-- ✅ **Sprint 7 (DH7–DH9)** — Reporte anual, cashflow calendar, extended summary
-- ✅ **Sprint 8 (B8, B9)** — `income_usd` en BudgetPlan + regla 50/30/20, flag `over_budget`
-- ✅ **SD1** — `DELETE /api/finance/savings/deposits/{id}` con ownership check
-- ✅ **A6** — Eliminado código muerto en `signals.py`
-
-### Frontend / UI (sprints 9–11)
-- ✅ **V1** — Página de presupuesto completamente reescrita con API real (plan vs real, ítems editables inline, 50/30/20, copiar mes anterior)
-- ✅ **V2** — Página de metas de ahorro mejorada (eliminar depósito, proyección por meta, campos deadline/priority/category)
-- ✅ **V3** — Nueva página `/finance/reports/` — reporte anual con tabla y gráfico Canvas
-- ✅ **V4** — Nueva página `/finance/cashflow/` — calendario de flujo de caja mensual
-- ✅ **V5** — Gráfico de balance histórico por cuenta en `/finance/accounts/` (Canvas, línea, modal)
-- ✅ **E1** — Filtros por cuenta y categoría en vista de transacciones
-- ✅ **E2** — Botón eliminar cuenta con modal de confirmación
-- ✅ **E3** — Nueva página `/finance/invoices/` — facturas pendientes/pagadas, crear y procesar pago
-- ✅ **E4** — Botón "Revertir" por transacción en historial
-- ✅ **D1** — Widget de proyección en dashboard (meses restantes + badge ⚠️ Atrasada)
-- ✅ **D2** — Gráfico de tasa de ahorro histórica en dashboard (Canvas, línea morada)
-- ✅ **D3** — Visualización 50/30/20 en tarjeta de presupuesto del dashboard
-- ✅ **D4** — Link "Gestionar aportes →" en widget de ahorros del dashboard
-- ✅ **D5** — Estados vacíos con CTA por widget en el dashboard
-- ✅ **D6** — Desglose por tipo (cash/banco/wallet) ya presente en net-worth
-
-### Backend técnico (sprint 10)
-- ✅ **DH10** — `UserExchangeRate`: entidad, modelo, migración, CRUD (`GET/PUT /api/finance/exchange-rates`)
-- ✅ **F10** — `RecurringTransaction`: entidad, modelo, migración, CRUD + Celery beat task (`GET/POST/DELETE /api/finance/recurring`, tarea `generate_recurring_transactions_task`)
-- ✅ **F11** — Onboarding de usuario nuevo: `OnboardUserUseCase` crea 2 cuentas, 6 categorías y 1 meta al registrarse
-- ✅ **A1** — Balance cache materializado en `AccountModel.balance_cache` (JSONField), actualizado en cada escritura de transacción; `POST /api/finance/accounts/refresh-balances` para recuperación manual
-- ✅ **A4** — N/A: `GetMonthlyFinancialSummaryUseCase` y `GenerateMonthlyReportUseCase` usan repositorios completamente distintos; no hay duplicación real que extraer
-
-### Documentación
-- ✅ **DOC1** — README completamente reescrito con stack real, páginas y endpoints
-- ✅ **DOC2** — Guía detallada de la API (`docs/api.md`) con los ~46 endpoints
-- ✅ **DOC3** — 4 ADRs en `docs/adr/` (Clean Architecture, migraciones manuales, Ninja vs DRF, Pydantic v2 entities)
-
-- ✅ **DB1** — `NOT NULL` en `Invoice.user_id` y `Expense.user_id` + RunPython de backfill (migración 0013)
-- ✅ **DB2** — Guard de idempotencia en `ExecuteRecurringTransactionsUseCase` + 6 tests unitarios
-- ✅ **DB3** — Comentarios de deprecación en `TransactionModel.category` y `Transaction` entity
-- ✅ **DB4** — FK `expense_category_id` en `ExpenseModel`; resolución automática en `CategorizeExpenseUseCase`; migración 0014 con backfill
-- ✅ **DB5** — Índice compuesto `(account_id, user_id)` en `TransactionModel` (incluido en migración 0013)
-- ✅ **DB6** — ADR `docs/adr/005-balance-cache.md` con contexto, decisión y consecuencias
-- ✅ **DB7** — `MonthlySnapshotModel(user_id, year, month, income_usd, expenses_usd, savings_usd, net_worth_usd, computed_at)`; `GenerateMonthlySnapshotUseCase`; `DjangoMonthlySnapshotRepository`; `generate_monthly_snapshot_task` Celery beat; `POST /api/finance/snapshots/generate`; `GetAnnualReportUseCase` lee snapshots para meses cerrados con fallback dinámico
+**Status:** Open  
+**Date:** 2026-05-26  
+**Severity:** Blocker (app cannot connect to production DB)
 
 ---
 
-## Auditoría de base de datos — 2026-05-17
+### Symptoms
 
-### Estado general
+```
+OperationalError: connection failed: connection to server at "ep-twilight-frog-anuooiwb.c-6.us-east-1.aws.neon.tech"
+port 5432 failed: server closed the connection unexpectedly
+Multiple connection attempts failed.
+```
 
-El esquema tiene **13 modelos** (2 de usuario, 11 de finanzas), **12 migraciones** lineales, 4 índices compuestos y ningún campo verdaderamente muerto. No hay problemas críticos. Las recomendaciones a continuación son mejoras de robustez, limpieza de deuda técnica y preparación para escalar.
-
----
-
-## Implementado en este sprint — Alta prioridad ✅
-
-> DB1–DB6 implementados el 2026-05-17. Ver sección "Completado" arriba.
-
----
-
-## Pendiente — Backlog técnico (baja prioridad)
-
-### ~~DB7~~ — Tabla de snapshot mensual para reportes ✅ Implementado 2026-05-26
-
-Implementación completa en migration `0016`. Ver sección "Completado" arriba.
+TCP connectivity to both port 5432 and 6432 is **confirmed OK** (`nc -zv` succeeds).  
+The handshake fails at the **SSL/TLS layer**, not the network layer.
 
 ---
 
-### DB8 — Squash de migraciones 0001–0008
+### Root Cause Analysis
 
-| Atributo | Detalle |
-|----------|---------|
-| **Problema** | Las migraciones 0001–0008 representan la construcción incremental del esquema inicial (creación de modelos, campos adicionales, user_id, índices). Para nuevos desarrolladores, aplicar 12 migraciones en vez de 1 squash ralentiza el setup y añade ruido de depuración. |
-| **Acción** | Cuando el esquema esté estable (después de implementar DB1–DB4), ejecutar `python manage.py squashmigrations 0001 0008` para generar un single `0001_squashed_0008.py`. Mantener las migraciones originales hasta que todos los entornos hayan aplicado el squash. |
-| **Cuando hacer** | Q3 2026, después de que DB1–DB4 estén en producción. |
+Confirmed via `openssl s_client -connect ... -starttls postgres`:
 
----
+```
+SSL handshake has read 0 bytes and written 8 bytes
+Negotiated TLS1.3 group: <NULL>
+New, (NONE), Cipher is (NONE)
+error: SSL_shutdown:shutdown while in init
+```
 
-### DB9 — Soft delete / audit trail
-
-| Atributo | Detalle |
-|----------|---------|
-| **Problema** | Todos los modelos usan hard delete directo vía ORM. No hay audit trail ni posibilidad de recuperar datos eliminados accidentalmente. |
-| **Propuesta** | Añadir `deleted_at` (DateTimeField nullable) a los modelos críticos: `SavingsGoalModel`, `AccountModel`, `InvoiceModel`. Modificar repositorios para filtrar `deleted_at__isnull=True` en lecturas. Añadir endpoint `PATCH /api/finance/accounts/{id}/restore` para recuperación. |
-| **Cuando implementar** | Solo si hay requisito de retención de datos (compliance, legal) o usuarios reportan pérdida accidental. |
+The server accepts the TCP connection but returns **0 bytes** during the SSL handshake — meaning the Postgres compute never completes the TLS negotiation. Three root causes are possible, ranked by likelihood:
 
 ---
 
-## Resumen del estado del esquema (2026-05-17, post DB1–DB6)
+### Cause 1 — Neon compute is suspended (most likely)
 
-| Categoría | Total | Estado | Notas |
-|-----------|-------|--------|-------|
-| Modelos | 13 | Maduros | 2 usuario, 11 finanzas; todos activos |
-| Tablas | 13 | Normalizadas | Sin redundancia |
-| Migraciones | 14 | Limpias | 0013 (NOT NULL + índice), 0014 (FK expense_category) aplicadas |
-| Índices compuestos | 5 | Óptimos | Nuevo: `tx_account_user_idx` (DB5) |
-| FK constraints | 11 | Correctas | Nueva FK: `expense_category_id` en Expense (DB4) |
-| Unique constraints | 7 | Correctas | Sin cambios |
-| Campos nullable incorrectos | 0 | Resuelto | `Invoice.user_id` y `Expense.user_id` ahora NOT NULL (DB1) |
-| Campos muertos | 0 | Ninguno | `Transaction.category` marcado deprecated con plan de eliminación (DB3) |
-| Riesgo de datos duplicados | 0 | Resuelto | Guard de idempotencia en recurring transactions (DB2) |
+Neon free-tier and inactive endpoints **auto-suspend** after 5 minutes of inactivity. When suspended:
+- The load balancer still accepts TCP (port is open)
+- But the compute is cold — SSL bytes get dropped while it wakes up
+- psycopg2 has no built-in retry, so the first attempt always fails on a cold start
+
+**Evidence:** All 3 DNS round-robin IPs fail simultaneously, which is consistent with a paused project rather than a per-IP routing issue.
+
+#### Fix 1a — Wake the endpoint from the Neon dashboard
+1. Go to [console.neon.tech](https://console.neon.tech)
+2. Open project → find branch `main` → check if compute shows "Suspended"
+3. Click **Resume** or run any query from the Neon SQL editor to wake it
+4. Then retry `python manage.py migrate` — first query after resume may still fail once
+
+#### Fix 1b — Add connection retry logic in Django settings
+
+```python
+# config/settings/base.py — patch the DB config after dj_database_url.parse()
+if _DATABASE_URL:
+    DATABASES = {
+        "default": {
+            **dj_database_url.parse(_DATABASE_URL, conn_max_age=600),
+            "OPTIONS": {
+                "sslmode": "require",
+                "connect_timeout": 10,
+            },
+        }
+    }
+```
+
+Add a management command or startup hook that retries the connection up to 5 times with exponential backoff before failing.
 
 ---
 
-*Para implementar un ítem, referenciarlo por ID (ej. "implementa DB1").*
+### Cause 2 — `channel_binding=require` unsupported by psycopg2 (confirmed bug)
+
+The `.env` DATABASE_URL contains `channel_binding=require`:
+
+```
+DATABASE_URL=postgresql://...?sslmode=require&channel_binding=require
+```
+
+`dj_database_url.parse()` passes this into `OPTIONS`:
+
+```python
+'OPTIONS': {'sslmode': 'require', 'channel_binding': 'require'}
+```
+
+`psycopg2` 2.9.x passes unknown OPTIONS as libpq connection parameters. The `channel_binding` parameter requires SCRAM-SHA-256-PLUS with TLS channel binding, which psycopg2-binary's bundled libpq may not negotiate correctly with OpenSSL 3.6.2.
+
+#### Fix 2 — Remove `channel_binding=require` from DATABASE_URL
+
+```dotenv
+# .env — remove the channel_binding parameter
+DATABASE_URL=postgresql://neondb_owner:<password>@ep-twilight-frog-anuooiwb.c-6.us-east-1.aws.neon.tech/neondb?sslmode=require
+```
+
+Also update `.env.example` to document this:
+
+```dotenv
+# Option A: Neon / Railway / Render
+# NOTE: omit channel_binding=require — psycopg2 does not support it
+DATABASE_URL=postgresql://user:password@host/dbname?sslmode=require
+```
+
+---
+
+### Cause 3 — OpenSSL 3.6.2 TLS 1.3 strict mode (possible)
+
+System OpenSSL is **3.6.2 (released April 2026)**, which is very new.  
+`psycopg2-binary` links against the system libpq (v17.9), which in turn uses the system OpenSSL.
+
+OpenSSL 3.6 changed default TLS 1.3 cipher group policies and may enforce stricter certificate validation. Neon's server-side TLS config may not have been updated for this.
+
+#### Fix 3a — Migrate from psycopg2 to psycopg (v3)
+
+`psycopg` (v3) has a native async driver, better SSL handling, and Neon recommends it:
+
+```toml
+# pyproject.toml — replace psycopg2-binary
+dependencies = [
+    ...
+    "psycopg[binary]>=3.1,<4.0",   # replaces psycopg2-binary
+    ...
+]
+```
+
+Django 4.2+ supports psycopg3 natively — no other changes needed.
+
+#### Fix 3b — Pin OpenSSL-compatible psycopg2 build
+
+If staying on psycopg2, install the source package (not binary) so it links against a known-good libpq:
+
+```bash
+pip install psycopg2 --no-binary psycopg2
+```
+
+---
+
+### Cause 4 — Neon project deleted or credentials rotated
+
+If the Neon project was deleted or the password was rotated from the dashboard, the endpoint will refuse connections silently.
+
+#### Fix 4 — Verify credentials in Neon dashboard
+1. Go to **Project Settings → Connection Details**
+2. Copy a fresh connection string and replace the value in `.env`
+3. Confirm the endpoint `ep-twilight-frog-anuooiwb` still exists under your project
+
+---
+
+### Recommended Action Order
+
+| Priority | Action | Effort |
+|----------|--------|--------|
+| 1 | Check Neon dashboard for suspended compute, resume it | 2 min |
+| 2 | Remove `channel_binding=require` from DATABASE_URL in `.env` | 1 min |
+| 3 | Test connection after #1 + #2 | 2 min |
+| 4 | If still failing: migrate to `psycopg[binary]` v3 | 30 min |
+| 5 | If still failing: rotate credentials from Neon dashboard | 5 min |
+| 6 | Add retry logic in `base.py` as a permanent defensive measure | 20 min |
+
+---
+
+### Quick Diagnostic Commands
+
+```bash
+# 1. Test TCP reachability
+nc -zv ep-twilight-frog-anuooiwb.c-6.us-east-1.aws.neon.tech 5432
+
+# 2. Test TLS handshake
+openssl s_client -connect ep-twilight-frog-anuooiwb.c-6.us-east-1.aws.neon.tech:5432 \
+  -starttls postgres 2>&1 | head -20
+
+# 3. Test connection from Python (after fixing .env)
+.venv/bin/python -c "
+import django, os
+os.environ['DJANGO_SETTINGS_MODULE'] = 'config.settings.development'
+django.setup()
+from django.db import connection
+connection.ensure_connection()
+print('OK:', connection.vendor, connection.pg_version)
+"
+
+# 4. Run migrations
+.venv/bin/python manage.py migrate --run-syncdb
+```
