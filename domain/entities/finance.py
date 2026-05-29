@@ -15,6 +15,7 @@ class SavingsGoalCategory(StrEnum):
     INVESTMENT = "investment"
     OTHER = "other"
 
+
 # --- Finance Enums ---
 
 
@@ -103,7 +104,7 @@ class Invoice(BaseModel):
     due_date: date
     is_paid: bool = False
 
-    def mark_as_paid(self) -> "Invoice":
+    def mark_as_paid(self) -> Invoice:
         return self.model_copy(update={"is_paid": True})
 
 
@@ -228,7 +229,7 @@ class RecurringTransaction(BaseModel):
     # For MONTHLY: day 1-28.  For WEEKLY: 0=Mon … 6=Sun
     day: int = 1
     is_active: bool = True
-    last_generated: "date | None" = None
+    last_generated: date | None = None
 
 
 # DB7 — Monthly financial snapshot for report optimisation

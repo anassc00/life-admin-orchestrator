@@ -1,8 +1,8 @@
 # Technical Report: clean-personal-erp
 
-**Version:** 1.0  
-**Status:** Approved for Implementation  
-**Author:** AI Solutions Architecture  
+**Version:** 1.0
+**Status:** Approved for Implementation
+**Author:** AI Solutions Architecture
 **Date:** 2026-04-25
 
 ---

@@ -4,7 +4,13 @@ from uuid import UUID
 
 from ninja import Schema
 
-from domain.entities.finance import AccountType, Currency, Frequency, IncomeCategory, TransactionType
+from domain.entities.finance import (
+    AccountType,
+    Currency,
+    Frequency,
+    IncomeCategory,
+    TransactionType,
+)
 
 
 class RegisterAccountRequest(Schema):

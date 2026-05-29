@@ -1,7 +1,7 @@
 from decimal import Decimal
 from uuid import UUID
 
-from application.dtos.finance import ExpenseBreakdownResponse, ExpenseBreakdownItem
+from application.dtos.finance import ExpenseBreakdownItem, ExpenseBreakdownResponse
 from domain.repositories.finance import ExpenseCategoryRepository, TransactionRepository
 
 
@@ -29,9 +29,7 @@ class GetExpenseBreakdownUseCase:
             else:
                 category_name = "Uncategorised"
 
-            pct = (
-                (amount / total * 100).quantize(Decimal("0.01")) if total > 0 else Decimal("0")
-            )
+            pct = (amount / total * 100).quantize(Decimal("0.01")) if total > 0 else Decimal("0")
             items.append(
                 ExpenseBreakdownItem(
                     category_id=category_id,

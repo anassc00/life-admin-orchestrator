@@ -1,5 +1,3 @@
-from uuid import UUID
-
 from application.dtos.finance import DeletePlannedItemCommand
 from domain.exceptions.finance import (
     BudgetPlanAccessForbiddenError,

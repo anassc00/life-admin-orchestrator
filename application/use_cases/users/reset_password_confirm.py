@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from application.dtos.user import ResetPasswordConfirmCommand
 from domain.exceptions.user import InvalidResetTokenError, UserNotFoundError
@@ -24,8 +24,8 @@ class ResetPasswordConfirmUseCase:
             raise InvalidResetTokenError()
 
         # Tokens expire after TOKEN_TTL_HOURS
-        expiry = token.created_at.replace(tzinfo=timezone.utc) + timedelta(hours=TOKEN_TTL_HOURS)
-        if datetime.now(tz=timezone.utc) > expiry:
+        expiry = token.created_at.replace(tzinfo=UTC) + timedelta(hours=TOKEN_TTL_HOURS)
+        if datetime.now(tz=UTC) > expiry:
             raise InvalidResetTokenError()
 
         user = self._user_repo.get_by_id(token.user_id)

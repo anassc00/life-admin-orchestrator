@@ -7,8 +7,8 @@ matches a user category by exact name.  Rows that do not match are left
 with expense_category_id=NULL; the legacy `category` string is preserved.
 """
 
-from django.db import migrations, models
 import django.db.models.deletion
+from django.db import migrations, models
 
 
 def _backfill_expense_category_fk(apps, schema_editor):
@@ -36,7 +36,6 @@ def _backfill_expense_category_fk(apps, schema_editor):
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
         ("life_admin", "0013_enforce_user_id_not_null_and_tx_account_user_idx"),
     ]
@@ -55,7 +54,6 @@ class Migration(migrations.Migration):
                 to="life_admin.expensecategorymodel",
             ),
         ),
-
         # Step 2 — backfill existing rows from the legacy category string
         migrations.RunPython(_backfill_expense_category_fk, reverse_code=migrations.RunPython.noop),
     ]

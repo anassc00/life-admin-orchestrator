@@ -1,7 +1,22 @@
 from datetime import date
 from uuid import UUID
 
-from application.dtos.finance import FinanceDashboardResponse, GetBudgetPlanQuery, GetSavingsGoalsQuery
+from application.dtos.finance import (
+    FinanceDashboardResponse,
+    GetBudgetPlanQuery,
+    GetMonthlyFinancialSummaryQuery,
+    GetSavingsGoalsQuery,
+)
+from application.use_cases.finance.get_budget_vs_actual_summary import (
+    GetBudgetVsActualSummaryUseCase,
+)
+from application.use_cases.finance.get_finance_trend import GetFinanceTrendUseCase
+from application.use_cases.finance.get_monthly_financial_summary import (
+    GetMonthlyFinancialSummaryUseCase,
+)
+from application.use_cases.finance.get_net_worth import GetNetWorthUseCase
+from application.use_cases.finance.get_savings_dashboard import GetSavingsDashboardUseCase
+from application.use_cases.finance.get_upcoming_invoices import GetUpcomingInvoicesUseCase
 from domain.exceptions.finance import BudgetPlanNotFoundError
 from domain.repositories.finance import (
     AccountRepository,
@@ -12,14 +27,6 @@ from domain.repositories.finance import (
     SavingsGoalRepository,
     TransactionRepository,
 )
-
-from application.use_cases.finance.get_net_worth import GetNetWorthUseCase
-from application.use_cases.finance.get_finance_trend import GetFinanceTrendUseCase
-from application.use_cases.finance.get_budget_vs_actual_summary import GetBudgetVsActualSummaryUseCase
-from application.use_cases.finance.get_savings_dashboard import GetSavingsDashboardUseCase
-from application.use_cases.finance.get_upcoming_invoices import GetUpcomingInvoicesUseCase
-from application.use_cases.finance.get_monthly_financial_summary import GetMonthlyFinancialSummaryUseCase
-from application.dtos.finance import GetMonthlyFinancialSummaryQuery
 
 
 class GetFinanceDashboardUseCase:
@@ -52,9 +59,7 @@ class GetFinanceDashboardUseCase:
         monthly_summary = self._summary_uc.execute(
             GetMonthlyFinancialSummaryQuery(user_id=user_id, year=year, month=month)
         )
-        savings_overview = self._savings_dashboard_uc.execute(
-            GetSavingsGoalsQuery(user_id=user_id)
-        )
+        savings_overview = self._savings_dashboard_uc.execute(GetSavingsGoalsQuery(user_id=user_id))
         upcoming_invoices = self._invoices_uc.execute(user_id)
 
         # Budget status is optional — may not have a plan for this month

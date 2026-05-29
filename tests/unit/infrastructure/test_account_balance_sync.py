@@ -60,7 +60,10 @@ class TestBalanceCacheViaRepo(TestCase):
         assert repo.list_by_user(self.user.id)[0].current_balance["USD"] == "100.00"
 
     def test_balance_updates_on_transaction_delete(self):
-        from infrastructure.repositories.finance import DjangoAccountRepository, DjangoTransactionRepository
+        from infrastructure.repositories.finance import (
+            DjangoAccountRepository,
+            DjangoTransactionRepository,
+        )
 
         tx = self._save_tx(TransactionType.INCOME, Decimal("100.00"))
         repo = DjangoAccountRepository()
@@ -130,6 +133,7 @@ class TestRefreshBalancesEndpoint(TransactionTestCase):
 
     def test_refresh_balances_recalculates_all_user_accounts(self):
         from django.test import Client
+
         from infrastructure.django_app.models.finance import AccountModel, TransactionModel
 
         account2 = AccountModel.objects.create(

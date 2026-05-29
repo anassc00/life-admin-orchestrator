@@ -23,7 +23,9 @@ class ResetPasswordRequestUseCase:
     def execute(self, command: ResetPasswordRequestCommand) -> ResetPasswordRequestResponse:
         user = self._user_repo.get_by_email(command.email)
         if user is None:
-            return ResetPasswordRequestResponse(detail="If that email exists, a reset link was sent.")
+            return ResetPasswordRequestResponse(
+                detail="If that email exists, a reset link was sent."
+            )
 
         token = PasswordResetToken(user_id=user.id)
         self._token_repo.save(token)

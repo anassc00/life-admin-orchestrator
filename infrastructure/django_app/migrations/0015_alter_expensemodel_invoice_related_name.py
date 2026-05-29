@@ -5,15 +5,20 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('life_admin', '0014_normalize_expense_category_fk'),
+        ("life_admin", "0014_normalize_expense_category_fk"),
     ]
 
     operations = [
         migrations.AlterField(
-            model_name='expensemodel',
-            name='invoice',
-            field=models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='invoice_expenses', to='life_admin.invoicemodel'),
+            model_name="expensemodel",
+            name="invoice",
+            field=models.ForeignKey(
+                blank=True,
+                null=True,
+                on_delete=django.db.models.deletion.SET_NULL,
+                related_name="invoice_expenses",
+                to="life_admin.invoicemodel",
+            ),
         ),
     ]

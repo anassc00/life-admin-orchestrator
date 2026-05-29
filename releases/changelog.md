@@ -3,6 +3,16 @@ All notable changes to this project will be documented in this file.
 This project adheres to [Semantic Versioning](https://semver.org/).
 ---
 
+## [0.4.1] - 2026-05-29
+
+### Internal
+- Add pre-commit hooks: ruff lint+format, debug-statements, trailing-whitespace, no-commit-to-main, check-migrations, and mypy on pre-push stage
+- Add pre-commit>=3.7 to dev dependencies
+- Fix ruff baseline: remove duplicate DTOs, consolidate imports, noqa annotations, move logger after imports
+- Apply ruff format and import sorting across all source files
+
+---
+
 ## [0.4.0] - 2026-05-28
 
 ### New Features

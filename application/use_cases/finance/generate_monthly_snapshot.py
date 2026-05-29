@@ -1,6 +1,6 @@
 """DB7 — Generate (or refresh) a monthly financial snapshot for a closed month."""
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from decimal import Decimal
 from uuid import UUID
 
@@ -57,7 +57,7 @@ class GenerateMonthlySnapshotUseCase:
             expenses_usd=expenses_usd,
             savings_usd=savings_usd,
             net_worth_usd=net_worth_usd,
-            computed_at=datetime.now(tz=timezone.utc),
+            computed_at=datetime.now(tz=UTC),
         )
         self._snapshot_repo.save(snapshot)
         return snapshot

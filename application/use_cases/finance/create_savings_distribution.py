@@ -28,10 +28,9 @@ class CreateMonthlySavingsDistributionUseCase:
         total = sum(i.planned_usd for i in cmd.items)
 
         # Check if plan already exists → replace it
-        existing = self._distribution_repo.get_by_user_and_period(
-            cmd.user_id, cmd.year, cmd.month
-        )
+        existing = self._distribution_repo.get_by_user_and_period(cmd.user_id, cmd.year, cmd.month)
         from uuid import uuid4
+
         plan_id = existing.id if existing else uuid4()
 
         dist_items = [
@@ -57,7 +56,5 @@ class CreateMonthlySavingsDistributionUseCase:
             year=plan.year,
             month=plan.month,
             total_planned_usd=plan.total_planned_usd,
-            items=[
-                {"goal_id": i.goal_id, "planned_usd": i.planned_usd} for i in dist_items
-            ],
+            items=[{"goal_id": i.goal_id, "planned_usd": i.planned_usd} for i in dist_items],
         )

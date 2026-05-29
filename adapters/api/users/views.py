@@ -24,7 +24,6 @@ from application.dtos.user import (
     UpdateProfileCommand,
 )
 from domain.exceptions.user import (
-    AdminRequiredError,
     EmailAlreadyTakenError,
     InvalidCredentialsError,
     InvalidCurrentPasswordError,
@@ -73,7 +72,11 @@ def _require_admin(request) -> tuple[str | None, UUID | None]:
 
 @router.post(
     "/register",
-    response={HTTPStatus.CREATED: UserResponse, HTTPStatus.CONFLICT: ErrorResponse, HTTPStatus.FORBIDDEN: ErrorResponse},
+    response={
+        HTTPStatus.CREATED: UserResponse,
+        HTTPStatus.CONFLICT: ErrorResponse,
+        HTTPStatus.FORBIDDEN: ErrorResponse,
+    },
     summary="Register a new user (admin only once users exist)",
 )
 def register(request, payload: RegisterRequest):
@@ -82,6 +85,7 @@ def register(request, payload: RegisterRequest):
     The very first registration is always allowed (bootstrapping).
     """
     from infrastructure.django_app.models.user import UserModel
+
     user_count = UserModel.objects.count()
     if user_count > 0:
         # Subsequent registrations require an existing admin session
@@ -101,6 +105,7 @@ def register(request, payload: RegisterRequest):
         )
         # Onboard the new user with default data
         from infrastructure.di import get_onboard_user_use_case
+
         try:
             get_onboard_user_use_case().execute(result.user_id)
         except Exception:

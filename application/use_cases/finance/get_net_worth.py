@@ -1,7 +1,7 @@
 from decimal import Decimal
 from uuid import UUID
 
-from application.dtos.finance import NetWorthResponse, NetWorthBreakdownItem
+from application.dtos.finance import NetWorthBreakdownItem, NetWorthResponse
 from domain.entities.finance import AccountType
 from domain.repositories.finance import AccountRepository
 
@@ -33,7 +33,9 @@ class GetNetWorthUseCase:
                 # Non-USD currencies: skip in net-worth (would need user-configured rate)
 
             total_usd += account_total_usd
-            by_type[account.type.value] = by_type.get(account.type.value, Decimal("0")) + account_total_usd
+            by_type[account.type.value] = (
+                by_type.get(account.type.value, Decimal("0")) + account_total_usd
+            )
             items.append(
                 NetWorthBreakdownItem(
                     account_id=account.id,

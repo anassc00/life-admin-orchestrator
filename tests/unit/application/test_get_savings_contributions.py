@@ -219,7 +219,9 @@ class TestGetSavingsGoalsUseCaseUsdFilter:
 
         uc = self._make_uc([goal], {goal.id: [usd_deposit, usdt_deposit]})
         result = uc.execute(
-            __import__("application.dtos.finance", fromlist=["GetSavingsGoalsQuery"]).GetSavingsGoalsQuery(user_id=user_id)
+            __import__(
+                "application.dtos.finance", fromlist=["GetSavingsGoalsQuery"]
+            ).GetSavingsGoalsQuery(user_id=user_id)
         )
 
         assert len(result) == 1
@@ -243,6 +245,7 @@ class TestGetSavingsGoalsUseCaseUsdFilter:
 
         uc = self._make_uc([goal], {goal.id: [usdt_deposit]})
         from application.dtos.finance import GetSavingsGoalsQuery
+
         result = uc.execute(GetSavingsGoalsQuery(user_id=user_id))
 
         assert result[0].deposited_usd == Decimal("0")
@@ -268,6 +271,7 @@ class TestGetSavingsGoalsUseCaseUsdFilter:
 
         uc = self._make_uc([goal], {goal.id: deposits})
         from application.dtos.finance import GetSavingsGoalsQuery
+
         result = uc.execute(GetSavingsGoalsQuery(user_id=user_id))
 
         assert result[0].deposited_usd == Decimal("500")

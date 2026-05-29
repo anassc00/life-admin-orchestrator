@@ -1,10 +1,14 @@
 """Onboard a newly registered user with default accounts, categories and a savings goal."""
+
 import uuid
 from uuid import UUID
 
 from domain.entities.finance import Account, AccountType, Currency, ExpenseCategory, SavingsGoal
-from domain.repositories.finance import AccountRepository, ExpenseCategoryRepository, SavingsGoalRepository
-
+from domain.repositories.finance import (
+    AccountRepository,
+    ExpenseCategoryRepository,
+    SavingsGoalRepository,
+)
 
 _DEFAULT_ACCOUNTS = [
     {"name": "Efectivo", "type": AccountType.CASH, "currencies": [Currency.USD]},
@@ -34,6 +38,7 @@ class OnboardUserUseCase:
 
     def execute(self, user_id: UUID) -> None:
         from decimal import Decimal
+
         # Default accounts
         for acc in _DEFAULT_ACCOUNTS:
             account = Account(

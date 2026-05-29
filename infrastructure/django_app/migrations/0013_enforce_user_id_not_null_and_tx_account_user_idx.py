@@ -44,7 +44,6 @@ def _backfill_null_user_ids(apps, schema_editor):
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
         ("life_admin", "0012_alter_recurringtransactionmodel_id_and_more"),
     ]
@@ -52,21 +51,18 @@ class Migration(migrations.Migration):
     operations = [
         # Step 1 — backfill any NULL user_id values before enforcing NOT NULL
         migrations.RunPython(_backfill_null_user_ids, reverse_code=migrations.RunPython.noop),
-
         # Step 2 — enforce NOT NULL on InvoiceModel.user_id
         migrations.AlterField(
             model_name="invoicemodel",
             name="user_id",
             field=models.UUIDField(db_index=True),
         ),
-
         # Step 3 — enforce NOT NULL on ExpenseModel.user_id
         migrations.AlterField(
             model_name="expensemodel",
             name="user_id",
             field=models.UUIDField(db_index=True),
         ),
-
         # Step 4 — add composite index (account_id, user_id) on TransactionModel (DB5)
         migrations.AddIndex(
             model_name="transactionmodel",

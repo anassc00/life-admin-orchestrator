@@ -1,6 +1,6 @@
-from contextlib import contextmanager, nullcontext
+from collections.abc import Callable, Iterator
+from contextlib import nullcontext
 from decimal import Decimal
-from typing import Callable, Iterator
 
 from application.dtos.finance import DepositToSavingsCommand, SavingsDepositCreatedResponse
 from domain.entities.finance import Currency, SavingsDeposit, Transaction, TransactionType

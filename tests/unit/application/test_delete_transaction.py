@@ -1,5 +1,5 @@
 from decimal import Decimal
-from unittest.mock import MagicMock, call
+from unittest.mock import MagicMock
 from uuid import uuid4
 
 import pytest
@@ -53,9 +53,7 @@ class TestDeleteTransactionUseCase:
         tx = self._make_tx(user_id)
         tx_repo.get_by_id.return_value = tx
 
-        cmd = DeleteTransactionCommand(
-            user_id=user_id, transaction_id=tx.id, password="secret"
-        )
+        cmd = DeleteTransactionCommand(user_id=user_id, transaction_id=tx.id, password="secret")
         result = uc.execute(cmd)
 
         tx_repo.delete.assert_called_once_with(tx.id)
@@ -72,9 +70,7 @@ class TestDeleteTransactionUseCase:
         tx = self._make_tx(user_id, TransactionType.EXCHANGE_OUT, related_id=related_id)
         tx_repo.get_by_id.return_value = tx
 
-        cmd = DeleteTransactionCommand(
-            user_id=user_id, transaction_id=tx.id, password="secret"
-        )
+        cmd = DeleteTransactionCommand(user_id=user_id, transaction_id=tx.id, password="secret")
         result = uc.execute(cmd)
 
         tx_repo.delete_pair.assert_called_once_with(tx.id, related_id)
@@ -87,9 +83,7 @@ class TestDeleteTransactionUseCase:
     def test_raises_when_transaction_not_found(self):
         uc, tx_repo, _, _ = self._make_uc()
         tx_repo.get_by_id.return_value = None
-        cmd = DeleteTransactionCommand(
-            user_id=uuid4(), transaction_id=uuid4(), password="secret"
-        )
+        cmd = DeleteTransactionCommand(user_id=uuid4(), transaction_id=uuid4(), password="secret")
         with pytest.raises(TransactionNotFoundError):
             uc.execute(cmd)
 
@@ -117,9 +111,7 @@ class TestDeleteTransactionUseCase:
         tx = self._make_tx(user_id)
         tx_repo.get_by_id.return_value = tx
 
-        cmd = DeleteTransactionCommand(
-            user_id=user_id, transaction_id=tx.id, password="wrong"
-        )
+        cmd = DeleteTransactionCommand(user_id=user_id, transaction_id=tx.id, password="wrong")
         with pytest.raises(InvalidEditionCredentialsError):
             uc.execute(cmd)
         tx_repo.delete.assert_not_called()
@@ -133,9 +125,7 @@ class TestDeleteTransactionUseCase:
         tx = self._make_tx(user_id)
         tx_repo.get_by_id.return_value = tx
 
-        cmd = DeleteTransactionCommand(
-            user_id=user_id, transaction_id=tx.id, password="secret"
-        )
+        cmd = DeleteTransactionCommand(user_id=user_id, transaction_id=tx.id, password="secret")
         with pytest.raises(InvalidEditionCredentialsError):
             uc.execute(cmd)
         tx_repo.delete.assert_not_called()

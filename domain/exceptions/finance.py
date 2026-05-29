@@ -178,7 +178,11 @@ class SavingsDepositAccessForbiddenError(Exception):
 
 class RecurringTransactionNotFoundError(Exception):
     def __init__(self, rt_id: UUID | None = None) -> None:
-        msg = f"Recurring transaction '{rt_id}' not found." if rt_id else "Recurring transaction not found."
+        msg = (
+            f"Recurring transaction '{rt_id}' not found."
+            if rt_id
+            else "Recurring transaction not found."
+        )
         super().__init__(msg)
 
 

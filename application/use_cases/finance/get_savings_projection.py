@@ -3,7 +3,6 @@ from datetime import date
 from decimal import Decimal
 
 from application.dtos.finance import GetSavingsGoalsQuery, SavingsProjectionResponse
-from domain.entities.finance import Currency
 from domain.repositories.finance import SavingsDepositRepository, SavingsGoalRepository
 
 

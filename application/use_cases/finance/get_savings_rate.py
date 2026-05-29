@@ -1,7 +1,7 @@
 from datetime import date
 from decimal import Decimal
 
-from application.dtos.finance import GetSavingsRateQuery, SavingsRateResponse, SavingsRateMonthItem
+from application.dtos.finance import GetSavingsRateQuery, SavingsRateMonthItem, SavingsRateResponse
 from domain.repositories.finance import SavingsDepositRepository, TransactionRepository
 
 
@@ -43,9 +43,7 @@ class GetSavingsRateUseCase:
                 )
             )
 
-        avg_rate = (
-            sum(i.rate_pct for i in items) / len(items) if items else Decimal("0")
-        )
+        avg_rate = sum(i.rate_pct for i in items) / len(items) if items else Decimal("0")
         return SavingsRateResponse(
             months=items,
             avg_rate_pct=avg_rate.quantize(Decimal("0.01")),

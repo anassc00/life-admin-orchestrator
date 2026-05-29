@@ -43,9 +43,7 @@ class CopyBudgetPlanUseCase:
             )
 
         # Create new PlannedItems linked to target plan (skip categories already present)
-        existing_categories = {
-            i.category_id for i in self._repo.list_planned_items(target_plan.id)
-        }
+        existing_categories = {i.category_id for i in self._repo.list_planned_items(target_plan.id)}
         new_items = []
         for prev_item in prev_items:
             if prev_item.category_id not in existing_categories:

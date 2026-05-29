@@ -8,7 +8,6 @@ from domain.entities.finance import (
     BudgetPlan,
     Expense,
     ExpenseCategory,
-    Frequency,
     Invoice,
     MonthlySnapshot,
     PlannedItem,
@@ -86,9 +85,7 @@ class TransactionRepository(ABC):
         ...
 
     @abstractmethod
-    def get_base_salary_by_period(
-        self, user_id: UUID, year: int, month: int
-    ) -> Transaction | None:
+    def get_base_salary_by_period(self, user_id: UUID, year: int, month: int) -> Transaction | None:
         """Return the base-salary income transaction for the given period, or None."""
         ...
 
@@ -113,9 +110,7 @@ class TransactionRepository(ABC):
         ...
 
     @abstractmethod
-    def get_monthly_series(
-        self, user_id: UUID, months: int
-    ) -> list[dict]:
+    def get_monthly_series(self, user_id: UUID, months: int) -> list[dict]:
         """Return the last N months of totals as a list of dicts with keys:
         year, month, income_usd, expenses_usd, savings_usd."""
         ...

@@ -6,61 +6,77 @@ intentionally stateless — they create fresh instances on each call.
 For performance-critical paths, introduce a request-scoped cache here.
 """
 
-from application.use_cases.finance.create_recurring_transaction import CreateRecurringTransactionUseCase
-from application.use_cases.finance.generate_monthly_snapshot import GenerateMonthlySnapshotUseCase
-from application.use_cases.finance.delete_recurring_transaction import DeleteRecurringTransactionUseCase
-from application.use_cases.finance.execute_recurring_transactions import ExecuteRecurringTransactionsUseCase
-from application.use_cases.finance.get_user_exchange_rate import GetUserExchangeRateUseCase
-from application.use_cases.finance.list_recurring_transactions import ListRecurringTransactionsUseCase
-from application.use_cases.finance.onboard_user import OnboardUserUseCase
-from application.use_cases.finance.set_user_exchange_rate import SetUserExchangeRateUseCase
 from application.use_cases.finance.categorize_expense import CategorizeExpenseUseCase
-from application.use_cases.finance.delete_savings_deposit import DeleteSavingsDepositUseCase
 from application.use_cases.finance.copy_budget_plan import CopyBudgetPlanUseCase
 from application.use_cases.finance.create_budget_plan import CreateBudgetPlanUseCase
-from application.use_cases.finance.create_savings_distribution import CreateMonthlySavingsDistributionUseCase
+from application.use_cases.finance.create_expense_category import CreateExpenseCategoryUseCase
+from application.use_cases.finance.create_invoice import CreateInvoiceUseCase
+from application.use_cases.finance.create_recurring_transaction import (
+    CreateRecurringTransactionUseCase,
+)
+from application.use_cases.finance.create_savings_distribution import (
+    CreateMonthlySavingsDistributionUseCase,
+)
+from application.use_cases.finance.create_savings_goal import CreateSavingsGoalUseCase
 from application.use_cases.finance.delete_account import DeleteAccountUseCase
 from application.use_cases.finance.delete_planned_item import DeletePlannedItemUseCase
+from application.use_cases.finance.delete_recurring_transaction import (
+    DeleteRecurringTransactionUseCase,
+)
+from application.use_cases.finance.delete_savings_deposit import DeleteSavingsDepositUseCase
 from application.use_cases.finance.delete_transaction import DeleteTransactionUseCase
-from application.use_cases.finance.create_expense_category import CreateExpenseCategoryUseCase
-from application.use_cases.finance.get_account_balance_history import GetAccountBalanceHistoryUseCase
-from application.use_cases.finance.get_annual_report import GetAnnualReportUseCase
-from application.use_cases.finance.get_budget_plan import GetBudgetPlanUseCase
-from application.use_cases.finance.get_budget_vs_actual_summary import GetBudgetVsActualSummaryUseCase
-from application.use_cases.finance.get_cashflow_calendar import GetCashflowCalendarUseCase
-from application.use_cases.finance.get_expense_breakdown import GetExpenseBreakdownUseCase
-from application.use_cases.finance.get_finance_dashboard import GetFinanceDashboardUseCase
-from application.use_cases.finance.get_finance_trend import GetFinanceTrendUseCase
-from application.use_cases.finance.get_net_worth import GetNetWorthUseCase
-from application.use_cases.finance.get_recent_transactions import GetRecentTransactionsUseCase
-from application.use_cases.finance.get_savings_dashboard import GetSavingsDashboardUseCase
-from application.use_cases.finance.get_savings_projection import GetSavingsProjectionUseCase
-from application.use_cases.finance.get_savings_rate import GetSavingsRateUseCase
-from application.use_cases.finance.get_upcoming_invoices import GetUpcomingInvoicesUseCase
-from application.use_cases.finance.reverse_transaction import ReverseTransactionUseCase
-from application.use_cases.finance.create_invoice import CreateInvoiceUseCase
-from application.use_cases.finance.create_savings_goal import CreateSavingsGoalUseCase
 from application.use_cases.finance.deposit_to_savings import DepositToSavingsUseCase
 from application.use_cases.finance.edit_savings_goal import EditSavingsGoalUseCase
 from application.use_cases.finance.edit_transaction import EditTransactionUseCase
+from application.use_cases.finance.execute_recurring_transactions import (
+    ExecuteRecurringTransactionsUseCase,
+)
 from application.use_cases.finance.generate_monthly_report import GenerateMonthlyReportUseCase
+from application.use_cases.finance.generate_monthly_snapshot import GenerateMonthlySnapshotUseCase
+from application.use_cases.finance.get_account_balance_history import (
+    GetAccountBalanceHistoryUseCase,
+)
 from application.use_cases.finance.get_accounts_by_user import GetAccountsByUserUseCase
+from application.use_cases.finance.get_annual_report import GetAnnualReportUseCase
+from application.use_cases.finance.get_budget_plan import GetBudgetPlanUseCase
+from application.use_cases.finance.get_budget_vs_actual_summary import (
+    GetBudgetVsActualSummaryUseCase,
+)
+from application.use_cases.finance.get_cashflow_calendar import GetCashflowCalendarUseCase
+from application.use_cases.finance.get_expense_breakdown import GetExpenseBreakdownUseCase
 from application.use_cases.finance.get_expense_categories import GetExpenseCategoriesUseCase
+from application.use_cases.finance.get_finance_dashboard import GetFinanceDashboardUseCase
+from application.use_cases.finance.get_finance_trend import GetFinanceTrendUseCase
 from application.use_cases.finance.get_monthly_financial_summary import (
     GetMonthlyFinancialSummaryUseCase,
 )
+from application.use_cases.finance.get_net_worth import GetNetWorthUseCase
+from application.use_cases.finance.get_recent_transactions import GetRecentTransactionsUseCase
+from application.use_cases.finance.get_savings_dashboard import GetSavingsDashboardUseCase
 from application.use_cases.finance.get_savings_goal_contributions import (
     GetSavingsGoalContributionsUseCase,
 )
 from application.use_cases.finance.get_savings_goals import GetSavingsGoalsUseCase
+from application.use_cases.finance.get_savings_projection import GetSavingsProjectionUseCase
+from application.use_cases.finance.get_savings_rate import GetSavingsRateUseCase
 from application.use_cases.finance.get_transactions_by_user import GetTransactionsByUserUseCase
+from application.use_cases.finance.get_upcoming_invoices import GetUpcomingInvoicesUseCase
+from application.use_cases.finance.get_user_exchange_rate import GetUserExchangeRateUseCase
+from application.use_cases.finance.list_recurring_transactions import (
+    ListRecurringTransactionsUseCase,
+)
+from application.use_cases.finance.onboard_user import OnboardUserUseCase
 from application.use_cases.finance.process_invoice import ProcessInvoiceUseCase
 from application.use_cases.finance.register_account import RegisterAccountUseCase
 from application.use_cases.finance.register_currency_exchange import RegisterCurrencyExchangeUseCase
 from application.use_cases.finance.register_expense import RegisterExpenseUseCase
 from application.use_cases.finance.register_income import RegisterIncomeUseCase
+from application.use_cases.finance.reverse_transaction import ReverseTransactionUseCase
 from application.use_cases.finance.set_planned_item import SetPlannedItemUseCase
-from application.use_cases.finance.suggest_savings_distribution import SuggestSavingsDistributionUseCase
+from application.use_cases.finance.set_user_exchange_rate import SetUserExchangeRateUseCase
+from application.use_cases.finance.suggest_savings_distribution import (
+    SuggestSavingsDistributionUseCase,
+)
 from application.use_cases.finance.update_account import UpdateAccountUseCase
 from application.use_cases.users.authenticate_user import AuthenticateUserUseCase
 from application.use_cases.users.change_password import ChangePasswordUseCase

@@ -2,9 +2,9 @@ from decimal import Decimal
 from uuid import UUID
 
 from application.dtos.finance import EditSavingsGoalCommand, SavingsGoalSummaryResponse
-from domain.entities.finance import Currency, SavingsGoal
-from domain.repositories.finance import SavingsDepositRepository, SavingsGoalRepository
+from domain.entities.finance import Currency
 from domain.exceptions.finance import SavingsGoalNotFoundError
+from domain.repositories.finance import SavingsDepositRepository, SavingsGoalRepository
 
 
 class EditSavingsGoalUseCase:

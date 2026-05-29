@@ -20,7 +20,13 @@ from domain.exceptions.finance import SavingsGoalNotFoundError
 # ---------------------------------------------------------------------------
 
 
-def _goal(user_id, goal_id=None, motive="Emergency fund", target_amount_usd=Decimal("1000"), expected_monthly_contribution=Decimal("0")):
+def _goal(
+    user_id,
+    goal_id=None,
+    motive="Emergency fund",
+    target_amount_usd=Decimal("1000"),
+    expected_monthly_contribution=Decimal("0"),
+):
     return SavingsGoal(
         id=goal_id if goal_id else uuid4(),
         user_id=user_id,
@@ -63,7 +69,9 @@ class TestSavingsGoalEntityWithExpectedMonthlyContribution:
             target_amount_usd=Decimal("100"),
             expected_monthly_contribution=Decimal("10"),
         )
-        updated = goal.model_copy(update={"expected_monthly_contribution": Decimal("50"), "motive": "Y"})
+        updated = goal.model_copy(
+            update={"expected_monthly_contribution": Decimal("50"), "motive": "Y"}
+        )
         assert updated.expected_monthly_contribution == Decimal("50")
         assert updated.motive == "Y"
         assert goal.expected_monthly_contribution == Decimal("10")
@@ -80,7 +88,9 @@ class TestEditSavingsGoalUseCase:
         deposit_repo = MagicMock()
         user_id = uuid4()
         goal_id = uuid4()
-        existing_goal = _goal(user_id, goal_id=goal_id, motive="Old", target_amount_usd=Decimal("500"))
+        existing_goal = _goal(
+            user_id, goal_id=goal_id, motive="Old", target_amount_usd=Decimal("500")
+        )
 
         repo.get_by_id.return_value = existing_goal
 

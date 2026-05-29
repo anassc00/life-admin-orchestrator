@@ -1,7 +1,6 @@
-from decimal import Decimal
 from uuid import UUID
 
-from application.dtos.finance import FinanceTrendResponse, FinanceTrendMonthItem
+from application.dtos.finance import FinanceTrendMonthItem, FinanceTrendResponse
 from domain.repositories.finance import TransactionRepository
 
 

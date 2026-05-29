@@ -1,9 +1,16 @@
 from datetime import date
 from decimal import Decimal
 
-from application.dtos.finance import GetSavingsGoalsQuery, SavingsDashboardResponse, SavingsDashboardGoalItem
-from domain.entities.finance import Currency
-from domain.repositories.finance import SavingsDepositRepository, SavingsGoalRepository, TransactionRepository
+from application.dtos.finance import (
+    GetSavingsGoalsQuery,
+    SavingsDashboardGoalItem,
+    SavingsDashboardResponse,
+)
+from domain.repositories.finance import (
+    SavingsDepositRepository,
+    SavingsGoalRepository,
+    TransactionRepository,
+)
 
 
 class GetSavingsDashboardUseCase:
