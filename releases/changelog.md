@@ -3,6 +3,24 @@ All notable changes to this project will be documented in this file.
 This project adheres to [Semantic Versioning](https://semver.org/).
 ---
 
+## [0.4.0] - 2026-05-28
+
+### New Features
+- ExecuteRecurringResponse now includes `skipped` count alongside `created` for observability of failed recurring transaction entries
+
+### Bug Fixes
+- Fix `Case/When` ORM expression in `get_monthly_totals_usd`, `get_expenses_by_category_usd`, and `get_monthly_series` — `exchange_rate=0` no longer causes a DB division-by-zero error or silently excludes rows from `SUM()`
+- Remove unused `Q` import from `get_total_deposited_usd`
+
+### Internal
+- Log failed recurring transaction entries with `logger.error` instead of silently swallowing exceptions (CQ-1)
+- Remove all intra-function `from uuid import UUID` redundant imports across `views.py` (CQ-2)
+- Consolidate scattered `django.db.models` imports to module level in `repositories/finance.py` (CQ-3)
+- Fix `_to_entity` type annotation: `dict[str, str]` → `dict[str, str] | None` (CQ-4)
+- Add 10 regression tests for `exchange_rate=0` guard across all three affected repository methods (BUG-1.4)
+
+---
+
 ## [0.3.0] - 2026-05-26
 
 ### New Features

@@ -626,6 +626,7 @@ class RecurringTransactionDeletedSchema(Schema):
 
 class ExecuteRecurringResponse(Schema):
     created: int
+    skipped: int
 
 
 # DB7 — Monthly snapshots

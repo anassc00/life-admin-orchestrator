@@ -203,8 +203,6 @@ def create_invoice(request, payload: CreateInvoiceRequest):
     user_id_str = request.session.get("user_id")
     if not user_id_str:
         return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
-    from uuid import UUID
-
     user_id = UUID(user_id_str)
     uc = get_create_invoice_use_case()
     result = uc.execute(
@@ -234,9 +232,7 @@ def process_invoice(request, invoice_id: UUID, account_id: UUID = None):
     user_id_str = request.session.get("user_id")
     if not user_id_str:
         return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
-    from uuid import UUID as _UUID
-
-    user_id = _UUID(user_id_str)
+    user_id = UUID(user_id_str)
     uc = get_process_invoice_use_case()
     try:
         result = uc.execute(
@@ -271,8 +267,6 @@ def categorize_expense(request, payload: CategorizeExpenseRequest):
     user_id_str = request.session.get("user_id")
     if not user_id_str:
         return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
-    from uuid import UUID
-
     user_id = UUID(user_id_str)
     uc = get_categorize_expense_use_case()
     result = uc.execute(
@@ -309,7 +303,6 @@ def monthly_financial_summary(request, year: int = None, month: int = None):
     user_id_str = request.session.get("user_id")
     if not user_id_str:
         return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
-    from uuid import UUID
 
     today = date.today()
     query_year = year if year is not None else today.year
@@ -347,7 +340,6 @@ def list_transactions(
     if not user_id_str:
         return []
     from decimal import Decimal
-    from uuid import UUID as _UUID
 
     from domain.entities.finance import TransactionType as TxType
 
@@ -358,7 +350,7 @@ def list_transactions(
     uc = get_transactions_by_user_use_case()
     results = uc.execute(
         GetTransactionsByUserQuery(
-            user_id=_UUID(user_id_str),
+            user_id=UUID(user_id_str),
             year=year,
             month=month,
             account_id=account_id,
@@ -385,8 +377,6 @@ def list_accounts(request):
     user_id_str = request.session.get("user_id")
     if not user_id_str:
         return []
-    from uuid import UUID
-
     user_id = UUID(user_id_str)
     uc = get_accounts_by_user_use_case()
     results = uc.execute(GetAccountsByUserQuery(user_id=user_id))
@@ -407,7 +397,6 @@ def refresh_account_balances(request):
     Useful when the cache is suspected to be stale. Returns updated account list.
     """
     from decimal import Decimal
-    from uuid import UUID
 
     from django.db.models import Sum
 
@@ -456,9 +445,7 @@ def update_account(request, account_id: UUID, payload: UpdateAccountRequest):
     user_id_str = request.session.get("user_id")
     if not user_id_str:
         return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
-    from uuid import UUID as _UUID
-
-    user_id = _UUID(user_id_str)
+    user_id = UUID(user_id_str)
     uc = get_update_account_use_case()
     try:
         result = uc.execute(
@@ -493,9 +480,7 @@ def delete_account(request, account_id: UUID):
     user_id_str = request.session.get("user_id")
     if not user_id_str:
         return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
-    from uuid import UUID as _UUID
-
-    user_id = _UUID(user_id_str)
+    user_id = UUID(user_id_str)
     uc = get_delete_account_use_case()
     try:
         result = uc.execute(DeleteAccountCommand(user_id=user_id, account_id=account_id))
@@ -522,9 +507,7 @@ def get_account_balance_history(request, account_id: UUID, months: int = 6):
     user_id_str = request.session.get("user_id")
     if not user_id_str:
         return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
-    from uuid import UUID as _UUID
-
-    user_id = _UUID(user_id_str)
+    user_id = UUID(user_id_str)
     uc = get_account_balance_history_use_case()
     try:
         result = uc.execute(
@@ -551,8 +534,6 @@ def register_account(request, payload: RegisterAccountRequest):
     user_id_str = request.session.get("user_id")
     if not user_id_str:
         return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
-    from uuid import UUID
-
     user_id = UUID(user_id_str)
     uc = get_register_account_use_case()
     try:
@@ -591,8 +572,6 @@ def register_income(request, payload: RegisterIncomeRequest):
     user_id_str = request.session.get("user_id")
     if not user_id_str:
         return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
-    from uuid import UUID
-
     user_id = UUID(user_id_str)
     uc = get_register_income_use_case()
     try:
@@ -635,8 +614,6 @@ def register_currency_exchange(request, payload: RegisterCurrencyExchangeRequest
     user_id_str = request.session.get("user_id")
     if not user_id_str:
         return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
-    from uuid import UUID
-
     user_id = UUID(user_id_str)
     uc = get_register_currency_exchange_use_case()
     try:
@@ -672,7 +649,6 @@ def get_recent_transactions(request, limit: int = 10):
     user_id_str = request.session.get("user_id")
     if not user_id_str:
         return []
-    from uuid import UUID
 
     uc = get_recent_transactions_use_case()
     results = uc.execute(UUID(user_id_str), limit=limit)
@@ -696,9 +672,7 @@ def edit_transaction(request, transaction_id: UUID, payload: EditTransactionRequ
     user_id_str = request.session.get("user_id")
     if not user_id_str:
         return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
-    from uuid import UUID as _UUID
-
-    user_id = _UUID(user_id_str)
+    user_id = UUID(user_id_str)
     uc = get_edit_transaction_use_case()
     try:
         payload_dict = payload.model_dump(exclude_none=True)
@@ -736,9 +710,7 @@ def delete_transaction(request, transaction_id: UUID, payload: DeleteTransaction
     user_id_str = request.session.get("user_id")
     if not user_id_str:
         return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
-    from uuid import UUID as _UUID
-
-    user_id = _UUID(user_id_str)
+    user_id = UUID(user_id_str)
     uc = get_delete_transaction_use_case()
     try:
         result = uc.execute(
@@ -772,9 +744,7 @@ def reverse_transaction(request, transaction_id: UUID, payload: ReverseTransacti
     user_id_str = request.session.get("user_id")
     if not user_id_str:
         return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
-    from uuid import UUID as _UUID
-
-    user_id = _UUID(user_id_str)
+    user_id = UUID(user_id_str)
     uc = get_reverse_transaction_use_case()
     try:
         result = uc.execute(
@@ -810,8 +780,6 @@ def create_expense_category(request, payload: CreateExpenseCategoryRequest):
     user_id_str = request.session.get("user_id")
     if not user_id_str:
         return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
-    from uuid import UUID
-
     user_id = UUID(user_id_str)
     uc = get_create_expense_category_use_case()
     try:
@@ -837,8 +805,6 @@ def list_expense_categories(request):
     user_id_str = request.session.get("user_id")
     if not user_id_str:
         return []
-    from uuid import UUID
-
     user_id = UUID(user_id_str)
     uc = get_expense_categories_use_case()
     results = uc.execute(GetExpenseCategoriesQuery(user_id=user_id))
@@ -862,8 +828,6 @@ def register_expense(request, expense_data: RegisterExpenseRequest = Body(...)):
     user_id_str = request.session.get("user_id")
     if not user_id_str:
         return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
-    from uuid import UUID
-
     user_id = UUID(user_id_str)
     uc = get_register_expense_use_case()
     try:
@@ -902,8 +866,6 @@ def create_savings_goal(request, payload: CreateSavingsGoalRequest):
     user_id_str = request.session.get("user_id")
     if not user_id_str:
         return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
-    from uuid import UUID
-
     user_id = UUID(user_id_str)
     uc = get_create_savings_goal_use_case()
     result = uc.execute(
@@ -925,8 +887,6 @@ def list_savings_goals(request):
     user_id_str = request.session.get("user_id")
     if not user_id_str:
         return []
-    from uuid import UUID
-
     user_id = UUID(user_id_str)
     uc = get_savings_goals_use_case()
     results = uc.execute(GetSavingsGoalsQuery(user_id=user_id))
@@ -946,8 +906,6 @@ def deposit_to_savings(request, payload: DepositToSavingsRequest):
     user_id_str = request.session.get("user_id")
     if not user_id_str:
         return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
-    from uuid import UUID
-
     user_id = UUID(user_id_str)
     uc = get_deposit_to_savings_use_case()
     try:
@@ -980,9 +938,7 @@ def edit_savings_goal(request, goal_id: UUID, payload: EditSavingsGoalRequest):
     user_id_str = request.session.get("user_id")
     if not user_id_str:
         return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
-    from uuid import UUID as _UUID
-
-    user_id = _UUID(user_id_str)
+    user_id = UUID(user_id_str)
     uc = get_edit_savings_goal_use_case()
     try:
         result = uc.execute(
@@ -1008,9 +964,7 @@ def get_savings_goal_contributions(request, goal_id: UUID):
     user_id_str = request.session.get("user_id")
     if not user_id_str:
         return []
-    from uuid import UUID as _UUID
-
-    user_id = _UUID(user_id_str)
+    user_id = UUID(user_id_str)
     uc = get_savings_goal_contributions_use_case()
     try:
         results = uc.execute(goal_id, user_id)
@@ -1033,9 +987,7 @@ def delete_savings_deposit(request, deposit_id: UUID):
     user_id_str = request.session.get("user_id")
     if not user_id_str:
         return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
-    from uuid import UUID as _UUID
-
-    user_id = _UUID(user_id_str)
+    user_id = UUID(user_id_str)
     uc = get_delete_savings_deposit_use_case()
     try:
         uc.execute(DeleteSavingsDepositCommand(user_id=user_id, deposit_id=deposit_id))
@@ -1064,8 +1016,6 @@ def create_budget_plan(request, payload: CreateBudgetPlanRequest):
     user_id_str = request.session.get("user_id")
     if not user_id_str:
         return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
-    from uuid import UUID
-
     user_id = UUID(user_id_str)
     uc = get_create_budget_plan_use_case()
     try:
@@ -1098,7 +1048,6 @@ def get_budget_plan(request, year: int = None, month: int = None):
     user_id_str = request.session.get("user_id")
     if not user_id_str:
         return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
-    from uuid import UUID
 
     today = date.today()
     year = year or today.year
@@ -1125,9 +1074,7 @@ def set_planned_item(request, plan_id: UUID, payload: SetPlannedItemRequest):
     user_id_str = request.session.get("user_id")
     if not user_id_str:
         return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
-    from uuid import UUID as _UUID
-
-    user_id = _UUID(user_id_str)
+    user_id = UUID(user_id_str)
     uc = get_set_planned_item_use_case()
     try:
         result = uc.execute(
@@ -1159,9 +1106,7 @@ def delete_planned_item(request, plan_id: UUID, category_id: UUID):
     user_id_str = request.session.get("user_id")
     if not user_id_str:
         return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
-    from uuid import UUID as _UUID
-
-    user_id = _UUID(user_id_str)
+    user_id = UUID(user_id_str)
     uc = get_delete_planned_item_use_case()
     try:
         result = uc.execute(
@@ -1190,9 +1135,7 @@ def delete_savings_bucket_item(request, plan_id: UUID):
     user_id_str = request.session.get("user_id")
     if not user_id_str:
         return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
-    from uuid import UUID as _UUID
-
-    user_id = _UUID(user_id_str)
+    user_id = UUID(user_id_str)
     uc = get_delete_planned_item_use_case()
     try:
         result = uc.execute(
@@ -1219,9 +1162,7 @@ def copy_budget_plan_from_previous(request, plan_id: UUID):
     user_id_str = request.session.get("user_id")
     if not user_id_str:
         return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
-    from uuid import UUID as _UUID
-
-    user_id = _UUID(user_id_str)
+    user_id = UUID(user_id_str)
     uc = get_copy_budget_plan_use_case()
     try:
         result = uc.execute(CopyBudgetPlanCommand(user_id=user_id, plan_id=plan_id))
@@ -1249,7 +1190,6 @@ def get_budget_summary(request, year: int = None, month: int = None):
     user_id_str = request.session.get("user_id")
     if not user_id_str:
         return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
-    from uuid import UUID
 
     today = date.today()
     year = year or today.year
@@ -1276,7 +1216,6 @@ def get_savings_projection(request):
     user_id_str = request.session.get("user_id")
     if not user_id_str:
         return []
-    from uuid import UUID
 
     uc = get_savings_projection_use_case()
     results = uc.execute(GetSavingsGoalsQuery(user_id=UUID(user_id_str)))
@@ -1295,7 +1234,6 @@ def get_savings_rate(request, months: int = 6):
     user_id_str = request.session.get("user_id")
     if not user_id_str:
         return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
-    from uuid import UUID
 
     uc = get_savings_rate_use_case()
     result = uc.execute(GetSavingsRateQuery(user_id=UUID(user_id_str), months=months))
@@ -1314,7 +1252,6 @@ def get_savings_dashboard(request):
     user_id_str = request.session.get("user_id")
     if not user_id_str:
         return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
-    from uuid import UUID
 
     uc = get_savings_dashboard_use_case()
     result = uc.execute(GetSavingsGoalsQuery(user_id=UUID(user_id_str)))
@@ -1334,8 +1271,6 @@ def create_savings_distribution(request, payload: CreateSavingsDistributionReque
     user_id_str = request.session.get("user_id")
     if not user_id_str:
         return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
-    from uuid import UUID
-
     user_id = UUID(user_id_str)
     uc = get_create_savings_distribution_use_case()
     try:
@@ -1370,7 +1305,6 @@ def suggest_savings_distribution(request, monthly_budget_usd: str = "500"):
     if not user_id_str:
         return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
     from decimal import Decimal
-    from uuid import UUID
 
     uc = get_suggest_savings_distribution_use_case()
     result = uc.execute(
@@ -1397,7 +1331,6 @@ def get_net_worth(request):
     user_id_str = request.session.get("user_id")
     if not user_id_str:
         return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
-    from uuid import UUID
 
     uc = get_net_worth_use_case()
     result = uc.execute(UUID(user_id_str))
@@ -1416,7 +1349,6 @@ def get_finance_trend(request, months: int = 6):
     user_id_str = request.session.get("user_id")
     if not user_id_str:
         return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
-    from uuid import UUID
 
     uc = get_finance_trend_use_case()
     result = uc.execute(UUID(user_id_str), months=months)
@@ -1437,7 +1369,6 @@ def get_expense_breakdown(request, year: int = None, month: int = None):
     user_id_str = request.session.get("user_id")
     if not user_id_str:
         return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
-    from uuid import UUID
 
     today = date.today()
     year = year or today.year
@@ -1459,7 +1390,6 @@ def get_upcoming_invoices(request):
     user_id_str = request.session.get("user_id")
     if not user_id_str:
         return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
-    from uuid import UUID
 
     uc = get_upcoming_invoices_use_case()
     result = uc.execute(UUID(user_id_str))
@@ -1478,7 +1408,6 @@ def get_finance_dashboard(request):
     user_id_str = request.session.get("user_id")
     if not user_id_str:
         return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
-    from uuid import UUID
 
     uc = get_finance_dashboard_use_case()
     result = uc.execute(UUID(user_id_str))
@@ -1505,7 +1434,6 @@ def extended_monthly_financial_summary(request, year: int = None, month: int = N
     user_id_str = request.session.get("user_id")
     if not user_id_str:
         return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
-    from uuid import UUID
 
     today = date.today()
     year = year or today.year
@@ -1565,7 +1493,6 @@ def get_annual_report(request, year: int = None):
     user_id_str = request.session.get("user_id")
     if not user_id_str:
         return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
-    from uuid import UUID
 
     year = year or date.today().year
     uc = get_annual_report_use_case()
@@ -1587,7 +1514,6 @@ def get_cashflow_calendar(request, year: int = None, month: int = None):
     user_id_str = request.session.get("user_id")
     if not user_id_str:
         return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
-    from uuid import UUID
 
     today = date.today()
     year = year or today.year
@@ -1608,8 +1534,6 @@ def get_cashflow_calendar(request, year: int = None, month: int = None):
     summary="List user-configured exchange rates (all months)",
 )
 def list_exchange_rates(request):
-    from uuid import UUID
-
     user_id_str = request.session.get("user_id")
     if not user_id_str:
         return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
@@ -1627,7 +1551,6 @@ def list_exchange_rates(request):
     summary="Set (upsert) exchange rate for a given year/month",
 )
 def set_exchange_rate(request, payload: SetExchangeRateRequest):
-    from uuid import UUID
 
     from application.use_cases.finance.set_user_exchange_rate import SetUserExchangeRateCommand
 
@@ -1661,8 +1584,6 @@ def set_exchange_rate(request, payload: SetExchangeRateRequest):
     summary="List recurring transaction definitions",
 )
 def list_recurring_transactions(request):
-    from uuid import UUID
-
     user_id_str = request.session.get("user_id")
     if not user_id_str:
         return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
@@ -1681,7 +1602,6 @@ def list_recurring_transactions(request):
     summary="Create a recurring transaction definition",
 )
 def create_recurring_transaction(request, payload: CreateRecurringTransactionRequest):
-    from uuid import UUID
 
     from application.use_cases.finance.create_recurring_transaction import (
         CreateRecurringTransactionCommand,
@@ -1748,14 +1668,12 @@ def delete_recurring_transaction(request, rt_id: UUID):
 )
 def execute_recurring_transactions(request):
     from datetime import date
-    from uuid import UUID
-
     user_id_str = request.session.get("user_id")
     if not user_id_str:
         return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
     uc = get_execute_recurring_transactions_use_case()
-    created = uc.execute(date.today())
-    return HTTPStatus.OK, ExecuteRecurringResponse(created=created)
+    created, skipped = uc.execute(date.today())
+    return HTTPStatus.OK, ExecuteRecurringResponse(created=created, skipped=skipped)
 
 
 # ─────────────────────────────────────────────
@@ -1781,7 +1699,6 @@ def generate_monthly_snapshot(request, payload: GenerateSnapshotRequest):
     if not user_id_str:
         return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
 
-    from uuid import UUID
 
     uc = get_generate_monthly_snapshot_use_case()
     snapshot = uc.execute(

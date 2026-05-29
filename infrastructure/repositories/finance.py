@@ -3,7 +3,16 @@ from decimal import Decimal
 from uuid import UUID
 
 from django.db import transaction
-from django.db.models import Sum
+from django.db.models import (
+    Case,
+    DecimalField as DjDecimalField,
+    ExpressionWrapper,
+    F,
+    Q,
+    Sum,
+    Value,
+    When,
+)
 
 from domain.entities.finance import (
     Account,
@@ -97,7 +106,7 @@ class DjangoAccountRepository(AccountRepository):
         ]
 
     @staticmethod
-    def _to_entity(record: AccountModel, balance: dict[str, str] = None) -> Account:
+    def _to_entity(record: AccountModel, balance: dict[str, str] | None = None) -> Account:
         return Account(
             id=record.id,
             user_id=record.user_id,
@@ -235,8 +244,6 @@ class DjangoTransactionRepository(TransactionRepository):
         return self._to_entity(record) if record else None
 
     def get_monthly_totals(self, user_id: UUID, year: int, month: int) -> tuple[Decimal, Decimal]:
-        from django.db.models import Q, Sum
-
         result = TransactionModel.objects.filter(
             user_id=user_id,
             date__year=year,
@@ -254,14 +261,14 @@ class DjangoTransactionRepository(TransactionRepository):
         self, user_id: UUID, year: int, month: int
     ) -> tuple[Decimal, Decimal]:
         """Return (base_income_usd, expenses_usd) using amount / exchange_rate."""
-        from django.db.models import Case, ExpressionWrapper, F, Q, Sum, Value
-        from django.db.models import DecimalField as DjDecimalField
 
         # Handle exchange_rate: use 1.0 if 0 or null to avoid division by zero
         safe_exchange_rate = Case(
+            When(
+                Q(exchange_rate__isnull=True) | Q(exchange_rate=0),
+                then=Value(Decimal("1")),
+            ),
             default=F("exchange_rate"),
-            condition=Q(exchange_rate__isnull=True) | Q(exchange_rate=0),
-            then=Value(1.0),
         )
         usd_expr = ExpressionWrapper(
             F("amount") / safe_exchange_rate,
@@ -289,20 +296,13 @@ class DjangoTransactionRepository(TransactionRepository):
     def get_expenses_by_category_usd(
         self, user_id: UUID, year: int, month: int
     ) -> dict[UUID | None, Decimal]:
-        from django.db.models import (
-            Case,
-            ExpressionWrapper,
-            F,
-            Q,
-            Sum,
-            Value,
-        )
-        from django.db.models import DecimalField as DjDecimalField
 
         safe_rate = Case(
+            When(
+                Q(exchange_rate__isnull=True) | Q(exchange_rate=0),
+                then=Value(Decimal("1")),
+            ),
             default=F("exchange_rate"),
-            condition=Q(exchange_rate__isnull=True) | Q(exchange_rate=0),
-            then=Value(1.0),
         )
         usd_expr = ExpressionWrapper(
             F("amount") / safe_rate,
@@ -323,16 +323,17 @@ class DjangoTransactionRepository(TransactionRepository):
     def get_monthly_series(self, user_id: UUID, months: int) -> list[dict]:
         from datetime import date
 
-        from django.db.models import (
-            Case,
-            ExpressionWrapper,
-            F,
-            Q,
-            Sum,
-            Value,
+        safe_rate = Case(
+            When(
+                Q(exchange_rate__isnull=True) | Q(exchange_rate=0),
+                then=Value(Decimal("1")),
+            ),
+            default=F("exchange_rate"),
         )
-        from django.db.models import DecimalField as DjDecimalField
-
+        usd_expr = ExpressionWrapper(
+            F("amount") / safe_rate,
+            output_field=DjDecimalField(max_digits=18, decimal_places=6),
+        )
         today = date.today()
         result = []
         for i in range(months - 1, -1, -1):
@@ -340,16 +341,6 @@ class DjangoTransactionRepository(TransactionRepository):
             total_months = today.year * 12 + today.month - 1 - i
             y = total_months // 12
             m = total_months % 12 + 1
-
-            safe_rate = Case(
-                default=F("exchange_rate"),
-                condition=Q(exchange_rate__isnull=True) | Q(exchange_rate=0),
-                then=Value(1.0),
-            )
-            usd_expr = ExpressionWrapper(
-                F("amount") / safe_rate,
-                output_field=DjDecimalField(max_digits=18, decimal_places=6),
-            )
             agg = TransactionModel.objects.filter(
                 user_id=user_id,
                 date__year=y,
@@ -649,7 +640,6 @@ class DjangoSavingsDepositRepository(SavingsDepositRepository):
         ]
 
     def get_monthly_savings_usd(self, user_id: UUID, year: int, month: int) -> Decimal:
-        from django.db.models import Sum
 
         result = SavingsDepositModel.objects.filter(
             user_id=user_id,
@@ -659,7 +649,6 @@ class DjangoSavingsDepositRepository(SavingsDepositRepository):
         return result["total"] or Decimal("0")
 
     def get_total_deposited_usd(self, goal_id: UUID) -> Decimal:
-        from django.db.models import Q, Sum
 
         result = SavingsDepositModel.objects.filter(
             goal_id=goal_id,
@@ -670,7 +659,6 @@ class DjangoSavingsDepositRepository(SavingsDepositRepository):
     def get_monthly_deposits_by_goal(
         self, user_id: UUID, year: int, month: int
     ) -> list[tuple[UUID, Decimal]]:
-        from django.db.models import Sum
 
         rows = (
             SavingsDepositModel.objects.filter(

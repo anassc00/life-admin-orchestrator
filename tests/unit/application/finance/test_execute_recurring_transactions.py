@@ -79,7 +79,7 @@ class TestExecuteRecurringTransactionsUseCase:
 
         result = self.sut.execute(TODAY)
 
-        assert result == 1
+        assert result == (1, 0)
         self.tx_repo.save.assert_called_once()
         self.rt_repo.save.assert_called_once()
 
@@ -90,7 +90,7 @@ class TestExecuteRecurringTransactionsUseCase:
 
         result = self.sut.execute(TODAY)
 
-        assert result == 0
+        assert result == (0, 0)
         self.tx_repo.save.assert_not_called()
         self.rt_repo.save.assert_not_called()
 
@@ -102,7 +102,7 @@ class TestExecuteRecurringTransactionsUseCase:
 
         result = self.sut.execute(TODAY)
 
-        assert result == 1
+        assert result == (1, 0)
         self.tx_repo.save.assert_called_once()
 
     def test_second_call_same_day_is_idempotent(self):
@@ -135,7 +135,7 @@ class TestExecuteRecurringTransactionsUseCase:
 
         result = self.sut.execute(TODAY)
 
-        assert result == 2
+        assert result == (2, 0)
         assert self.tx_repo.save.call_count == 2
 
     def test_mixed_due_list_skips_already_generated(self):
@@ -147,5 +147,5 @@ class TestExecuteRecurringTransactionsUseCase:
 
         result = self.sut.execute(TODAY)
 
-        assert result == 1
+        assert result == (1, 0)
         self.tx_repo.save.assert_called_once()

@@ -1,8 +1,11 @@
 """F10 — Generate actual transactions from active recurring definitions that are due."""
 
+import logging
 import uuid
 from datetime import date
 from decimal import Decimal
+
+logger = logging.getLogger(__name__)
 
 from domain.entities.finance import RecurringTransaction, Transaction, TransactionType
 from domain.repositories.finance import (
@@ -23,13 +26,15 @@ class ExecuteRecurringTransactionsUseCase:
         self._tx_repo = transaction_repo
         self._account_repo = account_repo
 
-    def execute(self, as_of_date: date) -> int:
+    def execute(self, as_of_date: date) -> tuple[int, int]:
         """Generate transactions for all due recurring definitions.
 
-        Returns the number of transactions created.
+        Returns (created, skipped) counts where *skipped* are entries that
+        failed and will be retried on the next run.
         """
         due = self._rt_repo.list_active_due(as_of_date)
         created = 0
+        skipped = 0
         for rt in due:
             # DB2 — Idempotency guard: skip if already generated today to prevent
             # duplicate transactions when Celery retries or fires the task twice.
@@ -40,10 +45,10 @@ class ExecuteRecurringTransactionsUseCase:
                 updated = rt.model_copy(update={"last_generated": as_of_date})
                 self._rt_repo.save(updated)
                 created += 1
-            except Exception:
-                # Skip failed entries; they will be retried next run
-                pass
-        return created
+            except Exception as exc:
+                skipped += 1
+                logger.error("Failed to generate recurring tx %s: %s", rt.id, exc)
+        return created, skipped
 
     def _generate(self, rt: RecurringTransaction, on_date: date) -> None:
         account = self._account_repo.get_by_id(rt.account_id)

@@ -27,8 +27,8 @@ def generate_recurring_transactions_task() -> dict:
     from datetime import date
 
     uc = get_execute_recurring_transactions_use_case()
-    created = uc.execute(date.today())
-    return {"created": created}
+    created, skipped = uc.execute(date.today())
+    return {"created": created, "skipped": skipped}
 
 
 @shared_task(name="tasks.finance.generate_monthly_snapshot")
