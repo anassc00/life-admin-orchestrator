@@ -308,18 +308,6 @@ class TestDepositToSavingsUseCase:
     def test_goal_is_auto_completed_when_target_reached(self):
         from domain.entities.finance import SavingsDeposit
 
-        user_id = uuid4()
-        goal_id = uuid4()
-        existing = [
-            SavingsDeposit(
-                user_id=user_id,
-                goal_id=goal_id,
-                account_id=uuid4(),
-                amount=Decimal("800"),
-                currency=Currency.USD,
-                date=date(2026, 4, 1),
-            )
-        ]
         # After depositing 200 more → total = 1000 = target
         # list_by_goal returns the combined list (existing + new)
         goal_repo = MagicMock()

@@ -11,6 +11,6 @@ if config("USE_SQLITE", default="false", cast=bool):
     DATABASES = {  # type: ignore[assignment]
         "default": {
             "ENGINE": "django.db.backends.sqlite3",
-            "NAME": BASE_DIR / "db.sqlite3",  # type: ignore[name-defined]
+            "NAME": BASE_DIR / "db.sqlite3",  # type: ignore[name-defined]  # noqa: F405
         }
     }

@@ -138,7 +138,7 @@
       const rate     = parseFloat(document.getElementById('exchange_rate').value);
       const currOut  = document.getElementById('currency_out').value;
       const currIn   = document.getElementById('currency_in').value;
-      
+
       if (out > 0 && rate > 0) {
         let result;
         // Local (VES) to Strong (USD/USDT): divide
@@ -194,7 +194,7 @@
       const amountOut = Number(parseFloat(document.getElementById('amount_out').value).toFixed(4));
       const amountIn  = Number(parseFloat(document.getElementById('amount_in').value).toFixed(4));
       const rate      = Number(parseFloat(document.getElementById('exchange_rate').value).toFixed(4));
-      
+
       btn.disabled = true; btn.textContent = 'Registrando...';
 
       const payload = {

@@ -324,27 +324,6 @@ class PlannedItemCommand(BaseModel):
     planned_amount_usd: Decimal
 
 
-class GetBudgetPlanQuery(BaseModel):
-    user_id: UUID
-    year: int
-    month: int
-
-
-class BudgetPlanResponse(BaseModel):
-    plan_id: UUID
-    user_id: UUID
-    year: int
-    month: int
-    budget_usd: Decimal
-    planned_items: list["PlannedItemResponse"]
-
-
-class PlannedItemResponse(BaseModel):
-    item_id: UUID
-    category_id: UUID | None
-    planned_amount_usd: Decimal
-
-
 # --- Expense Categories ---
 
 

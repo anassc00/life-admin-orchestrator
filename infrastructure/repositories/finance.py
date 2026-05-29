@@ -1,17 +1,19 @@
-from datetime import date, datetime
+from datetime import date
 from decimal import Decimal
 from uuid import UUID
 
 from django.db import transaction
 from django.db.models import (
     Case,
-    DecimalField as DjDecimalField,
     ExpressionWrapper,
     F,
     Q,
     Sum,
     Value,
     When,
+)
+from django.db.models import (
+    DecimalField as DjDecimalField,
 )
 
 from domain.entities.finance import (
@@ -171,18 +173,12 @@ class DjangoTransactionRepository(TransactionRepository):
         cache: dict[str, str] = {}
         for currency in account.supported_currencies:
             txs = TransactionModel.objects.filter(account_id=account_id, currency=currency)
-            income = (
-                txs.filter(
-                    type__in=[TransactionType.INCOME.value, TransactionType.EXCHANGE_IN.value]
-                ).aggregate(t=Sum("amount"))["t"]
-                or Decimal("0")
-            )
-            expense = (
-                txs.filter(
-                    type__in=[TransactionType.EXPENSE.value, TransactionType.EXCHANGE_OUT.value]
-                ).aggregate(t=Sum("amount"))["t"]
-                or Decimal("0")
-            )
+            income = txs.filter(
+                type__in=[TransactionType.INCOME.value, TransactionType.EXCHANGE_IN.value]
+            ).aggregate(t=Sum("amount"))["t"] or Decimal("0")
+            expense = txs.filter(
+                type__in=[TransactionType.EXPENSE.value, TransactionType.EXCHANGE_OUT.value]
+            ).aggregate(t=Sum("amount"))["t"] or Decimal("0")
             cache[currency] = str((income - expense).quantize(Decimal("0.01")))
         AccountModel.objects.filter(pk=account_id).update(balance_cache=cache)
 
@@ -232,9 +228,7 @@ class DjangoTransactionRepository(TransactionRepository):
     def has_transactions_for_account(self, account_id: UUID) -> bool:
         return TransactionModel.objects.filter(account_id=account_id).exists()
 
-    def get_base_salary_by_period(
-        self, user_id: UUID, year: int, month: int
-    ) -> Transaction | None:
+    def get_base_salary_by_period(self, user_id: UUID, year: int, month: int) -> Transaction | None:
         record = TransactionModel.objects.filter(
             user_id=user_id,
             date__year=year,
@@ -296,7 +290,6 @@ class DjangoTransactionRepository(TransactionRepository):
     def get_expenses_by_category_usd(
         self, user_id: UUID, year: int, month: int
     ) -> dict[UUID | None, Decimal]:
-
         safe_rate = Case(
             When(
                 Q(exchange_rate__isnull=True) | Q(exchange_rate=0),
@@ -361,13 +354,15 @@ class DjangoTransactionRepository(TransactionRepository):
                 date__month=m,
             ).aggregate(total=Sum("amount"))["total"] or Decimal("0")
 
-            result.append({
-                "year": y,
-                "month": m,
-                "income_usd": agg["income_usd"] or Decimal("0"),
-                "expenses_usd": agg["expenses_usd"] or Decimal("0"),
-                "savings_usd": savings_usd,
-            })
+            result.append(
+                {
+                    "year": y,
+                    "month": m,
+                    "income_usd": agg["income_usd"] or Decimal("0"),
+                    "expenses_usd": agg["expenses_usd"] or Decimal("0"),
+                    "savings_usd": savings_usd,
+                }
+            )
         return result
 
     @staticmethod
@@ -605,7 +600,9 @@ class DjangoSavingsGoalRepository(SavingsGoalRepository):
             is_completed=record.is_completed,
             deadline=record.deadline,
             priority=record.priority,
-            category=SavingsGoalCategory(record.category) if record.category else SavingsGoalCategory.OTHER,
+            category=SavingsGoalCategory(record.category)
+            if record.category
+            else SavingsGoalCategory.OTHER,
         )
 
 
@@ -640,7 +637,6 @@ class DjangoSavingsDepositRepository(SavingsDepositRepository):
         ]
 
     def get_monthly_savings_usd(self, user_id: UUID, year: int, month: int) -> Decimal:
-
         result = SavingsDepositModel.objects.filter(
             user_id=user_id,
             date__year=year,
@@ -649,7 +645,6 @@ class DjangoSavingsDepositRepository(SavingsDepositRepository):
         return result["total"] or Decimal("0")
 
     def get_total_deposited_usd(self, goal_id: UUID) -> Decimal:
-
         result = SavingsDepositModel.objects.filter(
             goal_id=goal_id,
             currency=Currency.USD.value,
@@ -659,7 +654,6 @@ class DjangoSavingsDepositRepository(SavingsDepositRepository):
     def get_monthly_deposits_by_goal(
         self, user_id: UUID, year: int, month: int
     ) -> list[tuple[UUID, Decimal]]:
-
         rows = (
             SavingsDepositModel.objects.filter(
                 user_id=user_id,
@@ -813,9 +807,9 @@ class DjangoSavingsDistributionRepository(SavingsDistributionRepository):
     def list_by_user(self, user_id: UUID) -> list[SavingsDistributionPlan]:
         return [
             self._to_entity(r)
-            for r in SavingsDistributionPlanModel.objects.prefetch_related("items").filter(
-                user_id=user_id
-            ).order_by("-year", "-month")
+            for r in SavingsDistributionPlanModel.objects.prefetch_related("items")
+            .filter(user_id=user_id)
+            .order_by("-year", "-month")
         ]
 
     @staticmethod
@@ -926,7 +920,6 @@ class DjangoRecurringTransactionRepository(RecurringTransactionRepository):
 
     def list_active_due(self, as_of_date: "date") -> list[RecurringTransaction]:
         """Return active recurring transactions whose next fire date is <= as_of_date."""
-        from datetime import date as date_type
 
         records = RecurringTransactionModel.objects.filter(is_active=True)
         due = []
@@ -939,8 +932,9 @@ class DjangoRecurringTransactionRepository(RecurringTransactionRepository):
     @staticmethod
     def _next_fire_date(record: RecurringTransactionModel, as_of_date: "date") -> "date":
         """Calculate the next fire date for a recurring transaction."""
-        from datetime import date as date_type, timedelta
         import calendar
+        from datetime import date as date_type
+        from datetime import timedelta
 
         if record.frequency == "monthly":
             # Day of month; clamp to last day of month

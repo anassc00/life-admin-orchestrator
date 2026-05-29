@@ -19,6 +19,7 @@ from adapters.api.finance.schemas import (
     CreateBudgetPlanRequest,
     CreateExpenseCategoryRequest,
     CreateInvoiceRequest,
+    CreateRecurringTransactionRequest,
     CreateSavingsDistributionRequest,
     CreateSavingsGoalRequest,
     CurrencyExchangeRegisteredResponseSchema,
@@ -26,6 +27,8 @@ from adapters.api.finance.schemas import (
     DepositToSavingsRequest,
     EditSavingsGoalRequest,
     EditTransactionRequest,
+    ExchangeRateSchema,
+    ExecuteRecurringResponse,
     ExpenseBreakdownSchema,
     ExpenseCategorizedResponseSchema,
     ExpenseCategoryResponseSchema,
@@ -33,13 +36,17 @@ from adapters.api.finance.schemas import (
     ExtendedMonthlyFinancialSummarySchema,
     FinanceDashboardSchema,
     FinanceTrendSchema,
+    GenerateSnapshotRequest,
     IncomeRegisteredResponseSchema,
     InvoiceCreatedResponseSchema,
     InvoiceProcessedResponseSchema,
     MonthlyFinancialSummarySchema,
     MonthlyReportResponseSchema,
+    MonthlySnapshotSchema,
     NetWorthSchema,
     PlannedItemSchema,
+    RecurringTransactionDeletedSchema,
+    RecurringTransactionSchema,
     RegisterAccountRequest,
     RegisterCurrencyExchangeRequest,
     RegisterExpenseRequest,
@@ -47,13 +54,6 @@ from adapters.api.finance.schemas import (
     ReverseTransactionRequest,
     SavingsDashboardSchema,
     SavingsDepositContributionSchema,
-    CreateRecurringTransactionRequest,
-    ExecuteRecurringResponse,
-    ExchangeRateSchema,
-    GenerateSnapshotRequest,
-    MonthlySnapshotSchema,
-    RecurringTransactionDeletedSchema,
-    RecurringTransactionSchema,
     SavingsDepositDeletedResponseSchema,
     SavingsDepositResponseSchema,
     SavingsDistributionResponseSchema,
@@ -68,8 +68,8 @@ from adapters.api.finance.schemas import (
     TransactionEditedResponseSchema,
     TransactionListItemSchema,
     TransactionReversedResponseSchema,
-    UpdateAccountRequest,
     UpcomingInvoicesSchema,
+    UpdateAccountRequest,
 )
 from adapters.api.users.schemas import ErrorResponse
 from application.dtos.finance import (
@@ -145,21 +145,26 @@ from infrastructure.di import (
     get_create_budget_plan_use_case,
     get_create_expense_category_use_case,
     get_create_invoice_use_case,
+    get_create_recurring_transaction_use_case,
     get_create_savings_distribution_use_case,
     get_create_savings_goal_use_case,
     get_delete_account_use_case,
     get_delete_planned_item_use_case,
-    get_delete_transaction_use_case,
+    get_delete_recurring_transaction_use_case,
     get_delete_savings_deposit_use_case,
+    get_delete_transaction_use_case,
     get_deposit_to_savings_use_case,
     get_edit_savings_goal_use_case,
     get_edit_transaction_use_case,
+    get_execute_recurring_transactions_use_case,
     get_expense_breakdown_use_case,
     get_expense_categories_use_case,
     get_finance_dashboard_use_case,
     get_finance_trend_use_case,
     get_generate_monthly_report_use_case,
+    get_generate_monthly_snapshot_use_case,
     get_get_budget_plan_use_case,
+    get_list_recurring_transactions_use_case,
     get_monthly_financial_summary_use_case,
     get_net_worth_use_case,
     get_process_invoice_use_case,
@@ -175,14 +180,9 @@ from infrastructure.di import (
     get_savings_projection_use_case,
     get_savings_rate_use_case,
     get_set_planned_item_use_case,
+    get_set_user_exchange_rate_use_case,
     get_suggest_savings_distribution_use_case,
     get_transactions_by_user_use_case,
-    get_create_recurring_transaction_use_case,
-    get_delete_recurring_transaction_use_case,
-    get_execute_recurring_transactions_use_case,
-    get_generate_monthly_snapshot_use_case,
-    get_list_recurring_transactions_use_case,
-    get_set_user_exchange_rate_use_case,
     get_upcoming_invoices_use_case,
     get_update_account_use_case,
     get_user_exchange_rate_use_case,
@@ -339,7 +339,6 @@ def list_transactions(
     user_id_str = request.session.get("user_id")
     if not user_id_str:
         return []
-    from decimal import Decimal
 
     from domain.entities.finance import TransactionType as TxType
 
@@ -396,7 +395,6 @@ def refresh_account_balances(request):
     """Force-recalculates the balance cache for every account owned by the current user.
     Useful when the cache is suspected to be stale. Returns updated account list.
     """
-    from decimal import Decimal
 
     from django.db.models import Sum
 
@@ -407,16 +405,20 @@ def refresh_account_balances(request):
         return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
     user_id = UUID(user_id_str)
 
-    INCOME_TYPES = ["income", "exchange_in"]
-    EXPENSE_TYPES = ["expense", "exchange_out"]
+    INCOME_TYPES = ["income", "exchange_in"]  # noqa: N806
+    EXPENSE_TYPES = ["expense", "exchange_out"]  # noqa: N806
 
     result = []
     for record in AccountModel.objects.filter(user_id=user_id):
         bal: dict[str, str] = {}
         for currency in record.supported_currencies:
             txs = TransactionModel.objects.filter(account_id=record.id, currency=currency)
-            income = txs.filter(type__in=INCOME_TYPES).aggregate(t=Sum("amount"))["t"] or Decimal("0")
-            expense = txs.filter(type__in=EXPENSE_TYPES).aggregate(t=Sum("amount"))["t"] or Decimal("0")
+            income = txs.filter(type__in=INCOME_TYPES).aggregate(t=Sum("amount"))["t"] or Decimal(
+                "0"
+            )
+            expense = txs.filter(type__in=EXPENSE_TYPES).aggregate(t=Sum("amount"))["t"] or Decimal(
+                "0"
+            )
             bal[currency] = str((income - expense).quantize(Decimal("0.01")))
         AccountModel.objects.filter(pk=record.id).update(balance_cache=bal)
         result.append(
@@ -511,9 +513,7 @@ def get_account_balance_history(request, account_id: UUID, months: int = 6):
     uc = get_account_balance_history_use_case()
     try:
         result = uc.execute(
-            GetAccountBalanceHistoryQuery(
-                user_id=user_id, account_id=account_id, months=months
-            )
+            GetAccountBalanceHistoryQuery(user_id=user_id, account_id=account_id, months=months)
         )
         return HTTPStatus.OK, result.model_dump()
     except AccountNotFoundError as exc:
@@ -1304,7 +1304,6 @@ def suggest_savings_distribution(request, monthly_budget_usd: str = "500"):
     user_id_str = request.session.get("user_id")
     if not user_id_str:
         return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
-    from decimal import Decimal
 
     uc = get_suggest_savings_distribution_use_case()
     result = uc.execute(
@@ -1429,7 +1428,6 @@ def get_finance_dashboard(request):
 )
 def extended_monthly_financial_summary(request, year: int = None, month: int = None):
     from datetime import date
-    from decimal import Decimal
 
     user_id_str = request.session.get("user_id")
     if not user_id_str:
@@ -1551,7 +1549,6 @@ def list_exchange_rates(request):
     summary="Set (upsert) exchange rate for a given year/month",
 )
 def set_exchange_rate(request, payload: SetExchangeRateRequest):
-
     from application.use_cases.finance.set_user_exchange_rate import SetUserExchangeRateCommand
 
     user_id_str = request.session.get("user_id")
@@ -1602,7 +1599,6 @@ def list_recurring_transactions(request):
     summary="Create a recurring transaction definition",
 )
 def create_recurring_transaction(request, payload: CreateRecurringTransactionRequest):
-
     from application.use_cases.finance.create_recurring_transaction import (
         CreateRecurringTransactionCommand,
     )
@@ -1668,6 +1664,7 @@ def delete_recurring_transaction(request, rt_id: UUID):
 )
 def execute_recurring_transactions(request):
     from datetime import date
+
     user_id_str = request.session.get("user_id")
     if not user_id_str:
         return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
@@ -1698,7 +1695,6 @@ def generate_monthly_snapshot(request, payload: GenerateSnapshotRequest):
     user_id_str = request.session.get("user_id")
     if not user_id_str:
         return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
-
 
     uc = get_generate_monthly_snapshot_use_case()
     snapshot = uc.execute(

@@ -5,14 +5,15 @@ the database, so use cases can be tested in complete isolation.
 """
 
 from datetime import date
+from decimal import Decimal
 from uuid import UUID
 
-from domain.entities.finance import Expense, Invoice
-from domain.repositories.finance import ExpenseRepository, InvoiceRepository
-
-
-from domain.entities.finance import SavingsDeposit
-from domain.repositories.finance import SavingsDepositRepository
+from domain.entities.finance import Expense, Invoice, SavingsDeposit
+from domain.repositories.finance import (
+    ExpenseRepository,
+    InvoiceRepository,
+    SavingsDepositRepository,
+)
 
 
 class InMemorySavingsDepositRepository(SavingsDepositRepository):
@@ -33,26 +34,36 @@ class InMemorySavingsDepositRepository(SavingsDepositRepository):
 
     def get_monthly_savings_usd(self, user_id: UUID, year: int, month: int) -> "Decimal":
         from decimal import Decimal
+
         return sum(
-            (d.amount for d in self._store.values()
-             if d.user_id == user_id and d.date.year == year and d.date.month == month),
+            (
+                d.amount
+                for d in self._store.values()
+                if d.user_id == user_id and d.date.year == year and d.date.month == month
+            ),
             Decimal("0"),
         )
 
     def get_total_deposited_usd(self, goal_id: UUID) -> "Decimal":
         from decimal import Decimal
+
         from domain.entities.finance import Currency
+
         return sum(
-            (d.amount for d in self._store.values()
-             if d.goal_id == goal_id and d.currency == Currency.USD),
+            (
+                d.amount
+                for d in self._store.values()
+                if d.goal_id == goal_id and d.currency == Currency.USD
+            ),
             Decimal("0"),
         )
 
     def get_monthly_deposits_by_goal(
         self, user_id: UUID, year: int, month: int
     ) -> list[tuple[UUID, "Decimal"]]:
-        from decimal import Decimal
         from collections import defaultdict
+        from decimal import Decimal
+
         totals: dict[UUID, Decimal] = defaultdict(Decimal)
         for d in self._store.values():
             if d.user_id == user_id and d.date.year == year and d.date.month == month:

@@ -19,21 +19,19 @@ def _backfill_balance_cache(apps, schema_editor):
     AccountModel = apps.get_model("life_admin", "AccountModel")
     TransactionModel = apps.get_model("life_admin", "TransactionModel")
 
-    INCOME_TYPES = {"income", "exchange_in"}
-    EXPENSE_TYPES = {"expense", "exchange_out"}
+    INCOME_TYPES = {"income", "exchange_in"}  # noqa: N806
+    EXPENSE_TYPES = {"expense", "exchange_out"}  # noqa: N806
 
     for account in AccountModel.objects.all():
         cache = {}
         for currency in account.supported_currencies:
             txs = TransactionModel.objects.filter(account_id=account.id, currency=currency)
-            income = (
-                txs.filter(type__in=list(INCOME_TYPES)).aggregate(t=Sum("amount"))["t"]
-                or Decimal("0")
-            )
-            expense = (
-                txs.filter(type__in=list(EXPENSE_TYPES)).aggregate(t=Sum("amount"))["t"]
-                or Decimal("0")
-            )
+            income = txs.filter(type__in=list(INCOME_TYPES)).aggregate(t=Sum("amount"))[
+                "t"
+            ] or Decimal("0")
+            expense = txs.filter(type__in=list(EXPENSE_TYPES)).aggregate(t=Sum("amount"))[
+                "t"
+            ] or Decimal("0")
             cache[currency] = str((income - expense).quantize(Decimal("0.01")))
         account.balance_cache = cache
         account.save(update_fields=["balance_cache"])

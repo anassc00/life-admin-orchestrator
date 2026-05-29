@@ -5,14 +5,14 @@ import uuid
 from datetime import date
 from decimal import Decimal
 
-logger = logging.getLogger(__name__)
-
-from domain.entities.finance import RecurringTransaction, Transaction, TransactionType
+from domain.entities.finance import RecurringTransaction, Transaction
 from domain.repositories.finance import (
     AccountRepository,
     RecurringTransactionRepository,
     TransactionRepository,
 )
+
+logger = logging.getLogger(__name__)
 
 
 class ExecuteRecurringTransactionsUseCase:

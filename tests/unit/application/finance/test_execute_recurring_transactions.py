@@ -6,10 +6,8 @@ preventing duplicate transactions when Celery retries or fires the task twice.
 
 from datetime import date
 from decimal import Decimal
-from unittest.mock import MagicMock, call
+from unittest.mock import MagicMock
 from uuid import uuid4
-
-import pytest
 
 from application.use_cases.finance.execute_recurring_transactions import (
     ExecuteRecurringTransactionsUseCase,
