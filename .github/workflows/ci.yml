@@ -1,0 +1,129 @@
+# .github/workflows/ci.yml
+# Runs on every push and on PRs targeting main.
+# Four jobs run in parallel:
+#   lint       → pre-commit run --all-files  (PC-6)
+#   type-check → mypy (mirrors the pre-push hook)
+#   migrations → makemigrations --check (no DB needed)
+#   test       → pytest against a live PostgreSQL container
+
+name: CI
+
+on:
+  push:
+  pull_request:
+    branches: [main]
+
+jobs:
+  # ── PC-6: pre-commit run --all-files ──────────────────────────────────────
+  lint:
+    name: Lint & Format
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Cache pre-commit environments
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/pre-commit
+          key: pre-commit-${{ hashFiles('.pre-commit-config.yaml') }}
+
+      - name: Install pre-commit
+        run: pip install pre-commit
+
+      - name: Run pre-commit hooks
+        # Skipped hooks (handled by dedicated jobs below):
+        #   no-commit-to-branch  → not meaningful in CI
+        #   check-migrations     → migrations job
+        #   mypy                 → type-check job
+        run: SKIP=no-commit-to-branch,check-migrations,mypy pre-commit run --all-files
+
+  # ── mypy type checking (mirrors pre-push hook) ────────────────────────────
+  type-check:
+    name: Type Check (mypy)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -e ".[dev]"
+
+      - name: Run mypy
+        run: mypy . --config-file=pyproject.toml
+        env:
+          DJANGO_SETTINGS_MODULE: config.settings.development
+          # Fake URL — mypy loads settings but never connects to the DB
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/life_admin
+
+  # ── Django migration file check ───────────────────────────────────────────
+  migrations:
+    name: Migration Check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -e ".[dev]"
+
+      - name: Check for missing migration files
+        # Exits 1 if any model change is missing a migration file.
+        # Reads migration files only — no database connection required.
+        run: python manage.py makemigrations --check --dry-run
+        env:
+          DJANGO_SETTINGS_MODULE: config.settings.development
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/life_admin
+
+  # ── pytest ────────────────────────────────────────────────────────────────
+  test:
+    name: Tests
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: life_admin
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -e ".[dev]"
+
+      - name: Apply migrations
+        run: python manage.py migrate
+        env:
+          DJANGO_SETTINGS_MODULE: config.settings.development
+          # sslmode=disable — local service container has no TLS
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/life_admin?sslmode=disable
+
+      - name: Run tests
+        run: pytest --cov=. --cov-report=term-missing -q
+        env:
+          DJANGO_SETTINGS_MODULE: config.settings.development
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/life_admin?sslmode=disable

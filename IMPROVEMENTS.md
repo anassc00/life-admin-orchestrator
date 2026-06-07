@@ -176,10 +176,10 @@ This will surface as a mypy error and can mislead callers about whether `None` i
 
 ### Tracking snapshot
 
-_Last updated: 2026-05-28 (BUG-1.4 resolved)_
+_Last updated: 2026-06-06 (PC-6 resolved)_
 
-| ID      | Status  | Sprint | Notes |
-|---------|---------|--------|-------|
+| ID      | Status   | Sprint | Notes |
+|---------|----------|--------|-------|
 | BUG-1.1 | resolved | 1      |       |
 | BUG-1.2 | resolved | 1      |       |
 | BUG-1.3 | resolved | 1      |       |
@@ -190,6 +190,7 @@ _Last updated: 2026-05-28 (BUG-1.4 resolved)_
 | CQ-2.1  | resolved | 3      |       |
 | CQ-3.1  | resolved | 3      |       |
 | CQ-4.1  | resolved | 3      |       |
+| PC-6    | resolved | 3      | .github/workflows/ci.yml — 4 parallel jobs |
 
 ---
 
@@ -354,4 +355,5 @@ And add `stages: [push]` to the mypy hook entry.
 - [x] **PC-3** mypy on `stages: [pre-push]` — does not slow down local commits
 - [x] **PC-4** `pre-commit install && pre-commit install --hook-type pre-push` — hooks live in `.git/hooks/`
 - [x] **PC-5** Baseline fixed: 63 ruff auto-fixes, 31 files formatted, 13 manual fixes (duplicate DTOs removed, noqa annotations, Decimal import, unused variables)
-- [ ] **PC-6** Add `pre-commit run --all-files` to CI pipeline (GitHub Actions / equivalent)
+- [x] **PC-6** Add `pre-commit run --all-files` to CI pipeline (GitHub Actions / equivalent)
+  - Created `.github/workflows/ci.yml` with four parallel jobs: `lint`, `type-check`, `migrations`, `test`
