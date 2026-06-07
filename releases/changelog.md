@@ -3,6 +3,14 @@ All notable changes to this project will be documented in this file.
 This project adheres to [Semantic Versioning](https://semver.org/).
 ---
 
+## [0.4.2] - 2026-06-07
+
+### Internal
+- Squash migrations 0002–0017 into a single initial migration (0001_initial.py)
+- Add IMPROVEMENTS.md, PENDING_TASK.md, and *.dump to .gitignore; remove IMPROVEMENTS.md from git tracking
+
+---
+
 ## [0.4.1] - 2026-05-29
 
 ### Internal
