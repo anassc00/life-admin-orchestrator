@@ -312,18 +312,6 @@ class SavingsDepositCreatedResponse(BaseModel):
 # --- Budget Plan ---
 
 
-class SaveBudgetPlanCommand(BaseModel):
-    user_id: UUID
-    year: int
-    month: int
-    planned_items: list["PlannedItemCommand"]
-
-
-class PlannedItemCommand(BaseModel):
-    category_id: UUID | None = None  # None = savings bucket
-    planned_amount_usd: Decimal
-
-
 # --- Expense Categories ---
 
 

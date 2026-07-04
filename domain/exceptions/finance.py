@@ -50,12 +50,6 @@ class InvoiceAccessForbiddenError(Exception):
         super().__init__("This invoice does not belong to you.")
 
 
-class ExpenseNotFoundError(Exception):
-    def __init__(self, expense_id: UUID) -> None:
-        super().__init__(f"Expense {expense_id} not found")
-        self.expense_id = expense_id
-
-
 class ExpenseCategoryNotFoundError(Exception):
     def __init__(self, category_id: UUID | None = None, category_name: str | None = None) -> None:
         if category_name:
