@@ -1,122 +1,82 @@
+{% load static %}
 <!DOCTYPE html>
-<html lang="es">
+<html lang="es" data-theme="dark-purple">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>{% block title %}Life Admin{% endblock %}</title>
-  <style>
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      min-height: 100vh;
-      font-family: 'Segoe UI', system-ui, sans-serif;
-      background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
-      color: #e0e0f0; display: flex;
-    }
-
-    /* ── Sidebar ── */
-    .sidebar {
-      width: 220px; min-height: 100vh; flex-shrink: 0;
-      background: rgba(15,12,41,0.7); backdrop-filter: blur(12px);
-      border-right: 1px solid rgba(255,255,255,0.07);
-      display: flex; flex-direction: column;
-      padding: 1.5rem 0;
-      position: sticky; top: 0; height: 100vh;
-    }
-    .sidebar-logo {
-      font-weight: 700; font-size: 0.95rem; color: #7c6ff7;
-      padding: 0 1.5rem 1.5rem; border-bottom: 1px solid rgba(255,255,255,0.07);
-      letter-spacing: 0.02em;
-    }
-    .sidebar-nav { flex: 1; padding: 1rem 0; }
-    .nav-item {
-      display: flex; align-items: center; gap: 0.65rem;
-      padding: 0.7rem 1.5rem; color: #9090b0; font-size: 0.9rem;
-      font-weight: 500; text-decoration: none; transition: color 0.15s, background 0.15s;
-      border-left: 2px solid transparent;
-    }
-    .nav-item:hover { color: #e0e0f0; background: rgba(255,255,255,0.04); }
-    .nav-item.active {
-      color: #c0b8ff; border-left-color: #7c6ff7;
-      background: rgba(124,111,247,0.08);
-    }
-    .nav-icon { font-size: 1rem; width: 1.25rem; text-align: center; }
-    .sidebar-footer { padding: 1rem 1.5rem; }
-    .btn-logout {
-      width: 100%; background: transparent;
-      border: 1px solid rgba(255,255,255,0.12); color: #9090b0;
-      font-size: 0.82rem; font-weight: 600; padding: 0.5rem;
-      border-radius: 0.5rem; cursor: pointer; transition: color 0.2s, border-color 0.2s;
-    }
-    .btn-logout:hover { color: #f87171; border-color: #f8717155; }
-
-    /* ── Main content area ── */
-    .main { flex: 1; padding: 2.5rem 2rem; overflow-y: auto; }
-    {% block extra_style %}{% endblock %}
-  </style>
+  <link rel="stylesheet" href="{% static 'css/tokens.css' %}" />
+  <link rel="stylesheet" href="{% static 'css/layout.css' %}" />
+  <link rel="stylesheet" href="{% static 'css/components.css' %}" />
+  <style>{% block extra_style %}{% endblock %}</style>
 </head>
 <body>
-  <nav class="sidebar">
-    <div class="sidebar-logo">Life Admin</div>
-    <div class="sidebar-nav">
-      <a href="/dashboard/" class="nav-item" data-route="dashboard">
-        <span class="nav-icon">🏠</span> Dashboard
-      </a>
-      <a href="/finance/accounts/" class="nav-item" data-route="accounts">
-        <span class="nav-icon">💳</span> Mis cuentas
-      </a>
-      <a href="/finance/income/" class="nav-item" data-route="income">
-        <span class="nav-icon">💰</span> Ingresos
-      </a>
-      <a href="/finance/expenses/" class="nav-item" data-route="expenses">
-        <span class="nav-icon">💸</span> Egresos
-      </a>
-      <a href="/finance/savings/" class="nav-item" data-route="savings">
-        <span class="nav-icon">🏦</span> Ahorros
-      </a>
-      <a href="/finance/planning/" class="nav-item" data-route="planning">
-        <span class="nav-icon">📊</span> Planificación
-      </a>
-      <a href="/finance/transactions/" class="nav-item" data-route="transactions">
-        <span class="nav-icon">📋</span> Transacciones
-      </a>
-      <a href="/finance/invoices/" class="nav-item" data-route="invoices">
-        <span class="nav-icon">🧾</span> Facturas
-      </a>
-      <a href="/finance/recurring/" class="nav-item" data-route="recurring">
-        <span class="nav-icon">🔁</span> Recurrentes
-      </a>
-      <a href="/finance/exchange-rates/" class="nav-item" data-route="exchange-rates">
-        <span class="nav-icon">💱</span> Tasas de cambio
-      </a>
-      <a href="/finance/reports/" class="nav-item" data-route="reports">
-        <span class="nav-icon">📈</span> Reportes
-      </a>
-      <a href="/finance/cashflow/" class="nav-item" data-route="cashflow">
-        <span class="nav-icon">📅</span> Cashflow
-      </a>
-      <a href="/profile/" class="nav-item" data-route="profile">
-        <span class="nav-icon">👤</span> Mi perfil
-      </a>
-    </div>
-    <div class="sidebar-footer">
-      <button class="btn-logout" id="btn-logout">Cerrar sesión</button>
-    </div>
-  </nav>
+  <div class="app-frame">
+    <nav class="sidebar">
+      <div class="sidebar-logo">Life Admin</div>
+      <div class="sidebar-nav">
+        <a href="/dashboard/" class="nav-item" data-route="dashboard">
+          <span class="nav-icon">🏠</span> Dashboard
+        </a>
+        <a href="/finance/accounts/" class="nav-item" data-route="accounts">
+          <span class="nav-icon">💳</span> Mis cuentas
+        </a>
+        <a href="/finance/income/" class="nav-item" data-route="income">
+          <span class="nav-icon">💰</span> Ingresos
+        </a>
+        <a href="/finance/expenses/" class="nav-item" data-route="expenses">
+          <span class="nav-icon">💸</span> Egresos
+        </a>
+        <a href="/finance/savings/" class="nav-item" data-route="savings">
+          <span class="nav-icon">🏦</span> Ahorros
+        </a>
+        <a href="/finance/planning/" class="nav-item" data-route="planning">
+          <span class="nav-icon">📊</span> Planificación
+        </a>
+        <a href="/finance/transactions/" class="nav-item" data-route="transactions">
+          <span class="nav-icon">📋</span> Transacciones
+        </a>
+        <a href="/finance/invoices/" class="nav-item" data-route="invoices">
+          <span class="nav-icon">🧾</span> Facturas
+        </a>
+        <a href="/finance/recurring/" class="nav-item" data-route="recurring">
+          <span class="nav-icon">🔁</span> Recurrentes
+        </a>
+        <a href="/finance/exchange-rates/" class="nav-item" data-route="exchange-rates">
+          <span class="nav-icon">💱</span> Tasas de cambio
+        </a>
+        <a href="/finance/reports/" class="nav-item" data-route="reports">
+          <span class="nav-icon">📈</span> Reportes
+        </a>
+        <a href="/finance/cashflow/" class="nav-item" data-route="cashflow">
+          <span class="nav-icon">📅</span> Cashflow
+        </a>
+        <a href="/profile/" class="nav-item" data-route="profile">
+          <span class="nav-icon">👤</span> Mi perfil
+        </a>
+      </div>
+      <div class="sidebar-footer">
+        <div class="theme-toggle" role="group" aria-label="Tema">
+          <button class="theme-btn active" data-theme-value="dark-purple" title="Morado oscuro">Morado</button>
+          <button class="theme-btn" data-theme-value="light" title="Claro">Claro</button>
+          <button class="theme-btn" data-theme-value="midnight" title="Medianoche">Noche</button>
+        </div>
+        <button class="btn-logout" id="btn-logout">Cerrar sesión</button>
+      </div>
+    </nav>
 
-  <main class="main">
-    {% block content %}{% endblock %}
-  </main>
+    <main class="main">
+      {% block content %}{% endblock %}
+      <footer class="site-footer">
+        Created by <a href="https://github.com/anassc00" target="_blank" rel="noopener">@anassc00</a>
+      </footer>
+    </main>
+  </div>
 
   <script>
-    // ── Set active nav item based on current path ──
-    (function() {
+    // ── Set active nav item ──
+    (function () {
       const path = window.location.pathname;
-      const navItems = document.querySelectorAll('.nav-item[data-route]');
-
-      // Remove all active classes
-      navItems.forEach(item => item.classList.remove('active'));
-
-      // Map routes to data-route values
       const routeMap = [
         { path: '/dashboard/', route: 'dashboard' },
         { path: '/finance/accounts/', route: 'accounts' },
@@ -132,24 +92,37 @@
         { path: '/finance/cashflow/', route: 'cashflow' },
         { path: '/profile/', route: 'profile' },
       ];
-
-      // Find matching route (use most specific match)
-      let matchedRoute = null;
+      let matched = null;
       for (const r of routeMap) {
         if (path.startsWith(r.path)) {
-          if (!matchedRoute || r.path.length > matchedRoute.path.length) {
-            matchedRoute = r;
-          }
+          if (!matched || r.path.length > matched.path.length) matched = r;
         }
       }
-
-      if (matchedRoute) {
-        const activeItem = document.querySelector(`.nav-item[data-route="${matchedRoute.route}"]`);
-        if (activeItem) activeItem.classList.add('active');
+      if (matched) {
+        const el = document.querySelector(`.nav-item[data-route="${matched.route}"]`);
+        if (el) el.classList.add('active');
       }
     })();
 
-    // ── Logout handler (global) ──
+    // ── Theme toggle (ST3) ──
+    (function () {
+      const html = document.documentElement;
+      const saved = localStorage.getItem('theme') || 'dark-purple';
+      html.setAttribute('data-theme', saved);
+      document.querySelectorAll('.theme-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.themeValue === saved);
+        btn.addEventListener('click', () => {
+          const t = btn.dataset.themeValue;
+          html.setAttribute('data-theme', t);
+          localStorage.setItem('theme', t);
+          document.querySelectorAll('.theme-btn').forEach(b =>
+            b.classList.toggle('active', b.dataset.themeValue === t)
+          );
+        });
+      });
+    })();
+
+    // ── Logout ──
     document.getElementById('btn-logout').addEventListener('click', async () => {
       await fetch('/api/auth/logout', { method: 'POST' });
       window.location.href = '/';

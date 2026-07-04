@@ -3,71 +3,37 @@
 {% block extra_style %}
     .main { flex: 1; display: flex; flex-direction: column; padding: 2.5rem 2rem; gap: 1.5rem; min-width: 0; }
     .page-header { display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem; }
-    .page-title-label { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; color: #7c6ff7; margin-bottom: 0.3rem; }
-    h1 { font-size: 1.4rem; font-weight: 700; color: #fff; }
+    .page-title-label { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; color: var(--c-primary); margin-bottom: 0.3rem; }
+    h1 { font-size: 1.4rem; font-weight: 700; color: var(--c-text-white); }
     .filter-bar { display: flex; gap: 0.65rem; flex-wrap: wrap; align-items: center; }
-    .filter-bar select { background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); color: #e0e0f0; border-radius: 0.55rem; padding: 0.45rem 0.8rem; font-size: 0.83rem; outline: none; cursor: pointer; }
-    .filter-bar select option { background: #1e1b4b; }
-    .filter-bar input[type="text"] { background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); color: #e0e0f0; border-radius: 0.55rem; padding: 0.45rem 0.8rem; font-size: 0.83rem; outline: none; min-width: 180px; }
-    .filter-bar input::placeholder { color: #6060a0; }
-    .tx-count { margin-left: auto; font-size: 0.78rem; color: #6060a0; white-space: nowrap; }
+    .filter-bar select { background: var(--c-surface); border: 1px solid var(--c-border); color: var(--c-text); border-radius: 0.55rem; padding: 0.45rem 0.8rem; font-size: 0.83rem; outline: none; cursor: pointer; }
+    .filter-bar select option { background: var(--c-bg-2); }
+    .filter-bar input[type="text"] { background: var(--c-surface); border: 1px solid var(--c-border); color: var(--c-text); border-radius: 0.55rem; padding: 0.45rem 0.8rem; font-size: 0.83rem; outline: none; min-width: 180px; }
+    .filter-bar input::placeholder { color: var(--c-text-dim); }
+    .tx-count { margin-left: auto; font-size: 0.78rem; color: var(--c-text-dim); white-space: nowrap; }
     .month-filter { display: flex; gap: 0.5rem; align-items: center; }
-    .month-filter select { background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); color: #e0e0f0; border-radius: 0.55rem; padding: 0.45rem 0.8rem; font-size: 0.83rem; outline: none; cursor: pointer; }
-    .table-card { background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.09); border-radius: 1rem; overflow: hidden; }
-    .table-wrap { overflow-x: auto; }
-    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
-    thead th { padding: 0.75rem 1rem; text-align: left; font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; color: #6060a0; border-bottom: 1px solid rgba(255, 255, 255, 0.07); white-space: nowrap; }
-    tbody tr { border-bottom: 1px solid rgba(255, 255, 255, 0.05); transition: background 0.12s; }
-    tbody tr:last-child { border-bottom: none; }
-    tbody tr:hover { background: rgba(255, 255, 255, 0.03); }
-    td { padding: 0.75rem 1rem; color: #c0c0d8; vertical-align: middle; white-space: nowrap; }
+    .month-filter select { background: var(--c-surface); border: 1px solid var(--c-border); color: var(--c-text); border-radius: 0.55rem; padding: 0.45rem 0.8rem; font-size: 0.83rem; outline: none; cursor: pointer; }
+    /* Table column / row overrides (generic table/td rules are in components.css) */
     td.wrap { white-space: normal; word-break: break-word; max-width: 200px; }
-    .type-badge { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.73rem; font-weight: 700; padding: 0.2rem 0.6rem; border-radius: 0.9rem; }
-    .type-income { background: rgba(52, 211, 153, 0.12); color: #34d399; border: 1px solid rgba(52, 211, 153, 0.25); }
-    .type-expense { background: rgba(248, 113, 113, 0.12); color: #f87171; border: 1px solid rgba(248, 113, 113, 0.25); }
-    .type-exchange_out { background: rgba(251, 191, 36, 0.12); color: #fbbf24; border: 1px solid rgba(251, 191, 36, 0.25); }
-    .type-exchange_in { background: rgba(96, 165, 250, 0.12); color: #60a5fa; border: 1px solid rgba(96, 165, 250, 0.25); }
-    .type-savings { background: rgba(124, 111, 247, 0.15); color: #a78bfa; border: 1px solid rgba(124, 111, 247, 0.3); font-size: 0.68rem; }
-    .amount-positive { color: #34d399; font-weight: 600; }
-    .amount-negative { color: #f87171; font-weight: 600; }
-    .amount-neutral { color: #c0c0d8; font-weight: 600; }
-    .btn-edit { background: transparent; border: 1px solid rgba(124, 111, 247, 0.3); color: #9090b0; font-size: 0.75rem; padding: 0.3rem 0.65rem; border-radius: 0.45rem; cursor: pointer; transition: color 0.15s, border-color 0.15s; }
-    .btn-edit:hover { color: #c0b8ff; border-color: rgba(124, 111, 247, 0.6); }
-    .btn-delete { background: transparent; border: 1px solid rgba(248, 113, 113, 0.25); color: #9090b0; font-size: 0.75rem; padding: 0.3rem 0.65rem; border-radius: 0.45rem; cursor: pointer; transition: color 0.15s, border-color 0.15s; }
-    .btn-delete:hover { color: #f87171; border-color: rgba(248, 113, 113, 0.55); }
-    .btn-reverse { background: transparent; border: 1px solid rgba(251, 191, 36, 0.3); color: #9090b0; font-size: 0.75rem; padding: 0.3rem 0.65rem; border-radius: 0.45rem; cursor: pointer; transition: color 0.15s, border-color 0.15s; }
-    .btn-reverse:hover { color: #fbbf24; border-color: rgba(251, 191, 36, 0.65); }
-    .btn-danger { background: #ef4444; border: none; color: #fff; font-size: 0.85rem; font-weight: 700; padding: 0.5rem 1.1rem; border-radius: 0.55rem; cursor: pointer; transition: background 0.2s; }
-    .btn-danger:hover { background: #dc2626; }
-    .btn-danger:disabled { background: rgba(239, 68, 68, 0.4); cursor: not-allowed; }
-    #toast.error { background: rgba(248, 113, 113, 0.15); border-color: rgba(248, 113, 113, 0.35); color: #f87171; }
-    .empty-state { padding: 3rem 1rem; text-align: center; color: #6060a0; font-size: 0.88rem; }
+    .type-savings { background: var(--c-savings-bg); color: var(--c-savings); border: 1px solid var(--c-savings-border); font-size: 0.68rem; }
+    .type-exchange_in { background: var(--c-info-bg); color: var(--c-info); border: 1px solid var(--c-info-bg); }
+    .amount-positive { color: var(--c-income); font-weight: 600; }
+    .amount-negative { color: var(--c-expense); font-weight: 600; }
+    .amount-neutral { color: var(--c-text-soft); font-weight: 600; }
+    .btn-edit { background: transparent; border: 1px solid var(--c-primary-border); color: var(--c-text-muted); font-size: 0.75rem; padding: 0.3rem 0.65rem; border-radius: 0.45rem; cursor: pointer; transition: color 0.15s, border-color 0.15s; }
+    .btn-edit:hover { color: var(--c-primary-light); border-color: var(--c-primary); }
+    .btn-delete { background: transparent; border: 1px solid var(--c-expense-border); color: var(--c-text-muted); font-size: 0.75rem; padding: 0.3rem 0.65rem; border-radius: 0.45rem; cursor: pointer; transition: color 0.15s, border-color 0.15s; }
+    .btn-delete:hover { color: var(--c-expense); border-color: var(--c-expense); }
+    .btn-reverse { background: transparent; border: 1px solid var(--c-exchange-border); color: var(--c-text-muted); font-size: 0.75rem; padding: 0.3rem 0.65rem; border-radius: 0.45rem; cursor: pointer; transition: color 0.15s, border-color 0.15s; }
+    .btn-reverse:hover { color: var(--c-exchange); border-color: var(--c-exchange); }
+    #toast.error { background: var(--c-expense-bg); border-color: var(--c-expense-border); color: var(--c-expense); }
     .skeleton-row td { padding: 0.85rem 1rem; }
-    .skel { height: 0.8rem; border-radius: 0.3rem; background: rgba(255, 255, 255, 0.06); animation: pulse 1.4s ease-in-out infinite; }
+    .skel { height: 0.8rem; border-radius: 0.3rem; background: var(--c-surface); animation: pulse 1.4s ease-in-out infinite; }
     @keyframes pulse { 0%, 100% { opacity: 1 } 50% { opacity: 0.4 } }
-    #toast { position: fixed; bottom: 1.5rem; right: 1.5rem; background: rgba(52, 211, 153, 0.15); border: 1px solid rgba(52, 211, 153, 0.35); color: #34d399; padding: 0.7rem 1.1rem; border-radius: 0.6rem; font-size: 0.83rem; font-weight: 600; opacity: 0; transform: translateY(8px); transition: opacity 0.25s, transform 0.25s; pointer-events: none; z-index: 999; }
+    #toast { position: fixed; bottom: 1.5rem; right: 1.5rem; background: var(--c-income-bg); border: 1px solid var(--c-income-border); color: var(--c-income); padding: 0.7rem 1.1rem; border-radius: 0.6rem; font-size: 0.83rem; font-weight: 600; opacity: 0; transform: translateY(8px); transition: opacity 0.25s, transform 0.25s; pointer-events: none; z-index: 999; }
     #toast.show { opacity: 1; transform: translateY(0); }
-    .modal-backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.6); backdrop-filter: blur(4px); display: flex; align-items: center; justify-content: center; z-index: 100; opacity: 0; pointer-events: none; transition: opacity 0.2s; }
-    .modal-backdrop.open { opacity: 1; pointer-events: auto; }
-    .modal { background: #1a1730; border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 1rem; padding: 1.75rem; width: 100%; max-width: 420px; transform: translateY(12px); transition: transform 0.2s; }
-    .modal-backdrop.open .modal { transform: translateY(0); }
-    .modal-title { font-size: 1rem; font-weight: 700; color: #fff; margin-bottom: 0.3rem; }
-    .modal-sub { font-size: 0.78rem; color: #6060a0; margin-bottom: 1.25rem; }
-    .modal label { display: block; font-size: 0.78rem; font-weight: 600; color: #9090b0; margin-bottom: 0.35rem; }
-    .modal input, .modal textarea, .modal select { width: 100%; background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.12); color: #e0e0f0; border-radius: 0.55rem; padding: 0.6rem 0.85rem; font-size: 0.92rem; outline: none; transition: border-color 0.2s; font-family: inherit; margin-bottom: 1rem; }
-    .modal input:focus, .modal textarea:focus, .modal select:focus { border-color: #7c6ff7; }
-    .modal select option { background: #1a1730; }
-    .modal textarea { resize: vertical; min-height: 80px; }
-    .modal-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
-    .modal-actions { display: flex; gap: 0.65rem; justify-content: flex-end; margin-top: 0.25rem; }
-    .btn-cancel { background: transparent; border: 1px solid rgba(255, 255, 255, 0.12); color: #9090b0; font-size: 0.85rem; font-weight: 600; padding: 0.5rem 1rem; border-radius: 0.55rem; cursor: pointer; }
-    .btn-cancel:hover { color: #e0e0f0; }
-    .btn-primary { background: #7c6ff7; border: none; color: #fff; font-size: 0.85rem; font-weight: 700; padding: 0.5rem 1.1rem; border-radius: 0.55rem; cursor: pointer; transition: background 0.2s; }
-    .btn-primary:hover { background: #6a5fe5; }
-    .btn-primary:disabled { background: rgba(124, 111, 247, 0.4); cursor: not-allowed; }
-    .modal-error { background: rgba(248, 113, 113, 0.1); border: 1px solid rgba(248, 113, 113, 0.3); color: #f87171; padding: 0.55rem 0.8rem; border-radius: 0.5rem; font-size: 0.8rem; margin-bottom: 1rem; display: none; }
     .security-icon { font-size: 2rem; text-align: center; margin-bottom: 0.75rem; }
-    .security-note { font-size: 0.78rem; color: #9090b0; background: rgba(251, 191, 36, 0.07); border: 1px solid rgba(251, 191, 36, 0.2); border-radius: 0.5rem; padding: 0.6rem 0.8rem; margin-bottom: 1rem; }
+    .security-note { font-size: 0.78rem; color: var(--c-text-muted); background: var(--c-exchange-bg); border: 1px solid var(--c-exchange-border); border-radius: 0.5rem; padding: 0.6rem 0.8rem; margin-bottom: 1rem; }
 {% endblock %}
 {% block content %}
     <div class="page-header">

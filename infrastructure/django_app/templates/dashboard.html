@@ -2,74 +2,59 @@
 {% block title %}Dashboard — Life Admin{% endblock %}
 
 {% block extra_style %}
-  /* ── Shared ── */
-  .page-title {
-    font-size: 0.75rem; font-weight: 700; text-transform: uppercase;
-    letter-spacing: 0.1em; color: #7c6ff7; margin-bottom: 0.5rem;
-  }
-  .section-label {
-    font-size: 0.72rem; font-weight: 700; text-transform: uppercase;
-    letter-spacing: 0.1em; color: #7c6ff7; margin-bottom: 1rem; display: block;
-  }
-  .card {
-    background: rgba(255,255,255,0.04);
-    border: 1px solid rgba(255,255,255,0.08);
-    border-radius: 1rem; padding: 1.5rem;
-  }
-
   /* ── Greeting ── */
   .greeting-card {
-    background: rgba(255,255,255,0.05);
-    border: 1px solid rgba(255,255,255,0.1);
+    background: var(--c-border-soft);
+    border: 1px solid var(--c-border-mid);
     border-radius: 1.25rem; padding: 2rem;
     backdrop-filter: blur(12px); margin-bottom: 2rem;
     display: flex; justify-content: space-between; align-items: center;
     gap: 1rem; flex-wrap: wrap;
   }
   .greeting-card h1 {
-    font-size: 1.75rem; font-weight: 700; color: #fff;
+    font-size: 1.75rem; font-weight: 700; color: var(--c-text-white);
     margin-bottom: 0.4rem; min-height: 2.2rem;
   }
-  .greeting-card p { color: #8080a0; font-size: 0.9rem; margin: 0; }
+  .greeting-card p { color: var(--c-text-muted); font-size: 0.9rem; margin: 0; }
 
   /* ── Net Worth ── */
   .networth-number {
-    font-size: 2.4rem; font-weight: 800; color: #fff; line-height: 1;
+    font-size: 2.4rem; font-weight: 800; color: var(--c-text-white); line-height: 1;
     margin: 0.5rem 0 0.3rem;
   }
-  .networth-sub { font-size: 0.82rem; color: #6060a0; }
+  .networth-sub { font-size: 0.82rem; color: var(--c-text-dim); }
   .networth-breakdown {
     display: flex; gap: 1.25rem; margin-top: 1rem; flex-wrap: wrap;
   }
   .nw-type {
     display: flex; flex-direction: column; gap: 0.2rem;
   }
-  .nw-type-label { font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.08em; color: #6060a0; }
-  .nw-type-value { font-size: 0.95rem; font-weight: 600; color: #c0c0e0; }
+  .nw-type-label { font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--c-text-dim); }
+  .nw-type-value { font-size: 0.95rem; font-weight: 600; color: var(--c-text-soft); }
 
   /* ── Accounts widget ── */
   .accounts-widget {
-    background: rgba(255,255,255,0.04);
-    border: 1px solid rgba(255,255,255,0.12);
+    background: var(--c-surface);
+    border: 1px solid var(--c-border-strong);
     border-radius: 1rem; padding: 1.25rem 1.5rem;
     min-width: 260px; max-width: 360px; flex-shrink: 0;
   }
   .accounts-title {
     font-size: 0.68rem; font-weight: 700; text-transform: uppercase;
-    letter-spacing: 0.1em; color: #7c6ff7; margin-bottom: 0.75rem;
+    letter-spacing: 0.1em; color: var(--c-primary); margin-bottom: 0.75rem;
   }
   .account-item {
     display: flex; justify-content: space-between; align-items: center;
     padding: 0.45rem 0;
-    border-bottom: 1px solid rgba(255,255,255,0.05);
+    border-bottom: 1px solid var(--c-border-soft);
     font-size: 0.85rem;
   }
   .account-item:last-child { border-bottom: none; }
-  .account-name { color: #c0c0d8; font-weight: 500; }
-  .account-currency { color: #6060a0; font-size: 0.72rem; margin-left: 0.3rem; }
-  .account-balance { color: #e0e0f0; font-weight: 600; font-variant-numeric: tabular-nums; }
-  .account-balance.negative { color: #f87171; }
-  .no-accounts { color: #6060a0; font-size: 0.82rem; font-style: italic; }
+  .account-name { color: var(--c-text-soft); font-weight: 500; }
+  .account-currency { color: var(--c-text-dim); font-size: 0.72rem; margin-left: 0.3rem; }
+  .account-balance { color: var(--c-text); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .account-balance.negative { color: var(--c-expense); }
+  .no-accounts { color: var(--c-text-dim); font-size: 0.82rem; font-style: italic; }
 
   /* ── Top grid ── */
   .top-grid {
@@ -87,27 +72,27 @@
     gap: 1rem; margin-bottom: 1.25rem;
   }
   .metric-card {
-    background: rgba(255,255,255,0.04);
-    border: 1px solid rgba(255,255,255,0.08);
+    background: var(--c-surface);
+    border: 1px solid var(--c-border-soft);
     border-radius: 1rem; padding: 1.25rem 1.5rem;
   }
   .metric-card .metric-label {
     font-size: 0.75rem; font-weight: 600; text-transform: uppercase;
-    letter-spacing: 0.08em; color: #7070a0; margin-bottom: 0.5rem;
+    letter-spacing: 0.08em; color: var(--c-text-dim); margin-bottom: 0.5rem;
   }
   .metric-card .metric-value {
-    font-size: 1.55rem; font-weight: 700; color: #fff; min-height: 2rem;
+    font-size: 1.55rem; font-weight: 700; color: var(--c-text-white); min-height: 2rem;
   }
-  .metric-card.income  { border-color: rgba(52,211,153,0.2); }
-  .metric-card.expense { border-color: rgba(248,113,113,0.2); }
-  .metric-card.savings { border-color: rgba(124,111,247,0.25); }
-  .metric-card.balance { border-color: rgba(96,165,250,0.25); }
-  .metric-card.income  .metric-value { color: #34d399; }
-  .metric-card.expense .metric-value { color: #f87171; }
-  .metric-card.savings .metric-value { color: #a78bfa; }
-  .metric-card.balance .metric-value { color: #60a5fa; }
+  .metric-card.income  { border-color: var(--c-income-bg); }
+  .metric-card.expense { border-color: var(--c-expense-bg); }
+  .metric-card.savings { border-color: var(--c-savings-bg); }
+  .metric-card.balance { border-color: var(--c-info-bg); }
+  .metric-card.income  .metric-value { color: var(--c-income); }
+  .metric-card.expense .metric-value { color: var(--c-expense); }
+  .metric-card.savings .metric-value { color: var(--c-savings); }
+  .metric-card.balance .metric-value { color: var(--c-info); }
   .metric-card .metric-sub {
-    font-size: 0.72rem; color: #6060a0; margin-top: 0.3rem;
+    font-size: 0.72rem; color: var(--c-text-dim); margin-top: 0.3rem;
   }
 
   /* ── Month nav ── */
@@ -115,12 +100,12 @@
     display: flex; align-items: center; gap: 0.5rem; margin-bottom: 1rem;
   }
   .month-nav button {
-    background: none; border: 1px solid rgba(255,255,255,0.2);
-    color: #9090b0; padding: 0.3rem 0.6rem; border-radius: 0.4rem;
+    background: none; border: 1px solid var(--c-border-mid);
+    color: var(--c-text-muted); padding: 0.3rem 0.6rem; border-radius: 0.4rem;
     cursor: pointer; font-size: 0.9rem;
   }
-  .month-nav button:hover { border-color: rgba(124,111,247,0.5); color: #a78bfa; }
-  .month-nav span { font-size: 0.85rem; font-weight: 500; color: #7070a0; }
+  .month-nav button:hover { border-color: var(--c-primary-border); color: var(--c-primary-light); }
+  .month-nav span { font-size: 0.85rem; font-weight: 500; color: var(--c-text-dim); }
 
   /* ── Trend chart ── */
   #trend-canvas { width: 100%; height: 140px; display: block; }
@@ -128,7 +113,7 @@
     display: flex; gap: 1rem; margin-top: 0.75rem; flex-wrap: wrap;
   }
   .trend-legend span {
-    font-size: 0.72rem; color: #8080a0;
+    font-size: 0.72rem; color: var(--c-text-muted);
     display: flex; align-items: center; gap: 0.35rem;
   }
   .legend-dot {
@@ -142,14 +127,14 @@
     display: flex; justify-content: space-between;
     font-size: 0.82rem;
   }
-  .cat-name { color: #c0c0d8; }
-  .cat-amount { color: #e0e0f0; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .cat-name { color: var(--c-text-soft); }
+  .cat-amount { color: var(--c-text); font-weight: 600; font-variant-numeric: tabular-nums; }
   .cat-bar-bg {
-    height: 5px; background: rgba(255,255,255,0.08); border-radius: 3px; overflow: hidden;
+    height: 5px; background: var(--c-surface-strong); border-radius: 3px; overflow: hidden;
   }
   .cat-bar-fill {
     height: 100%; border-radius: 3px;
-    background: linear-gradient(90deg, #7c6ff7, #a78bfa);
+    background: linear-gradient(90deg, var(--c-primary), var(--c-primary-light));
     transition: width 0.6s ease;
   }
 
@@ -157,7 +142,7 @@
   .tx-list { display: flex; flex-direction: column; gap: 0; }
   .tx-row {
     display: flex; align-items: center; justify-content: space-between;
-    padding: 0.6rem 0; border-bottom: 1px solid rgba(255,255,255,0.05);
+    padding: 0.6rem 0; border-bottom: 1px solid var(--c-border-soft);
     gap: 1rem;
   }
   .tx-row:last-child { border-bottom: none; }
@@ -167,65 +152,61 @@
     letter-spacing: 0.06em; padding: 0.15rem 0.45rem; border-radius: 0.25rem;
     display: inline-block; margin-bottom: 0.1rem;
   }
-  .badge-income  { background: rgba(52,211,153,0.15); color: #34d399; }
-  .badge-expense { background: rgba(248,113,113,0.15); color: #f87171; }
-  .badge-savings { background: rgba(124,111,247,0.15); color: #a78bfa; }
-  .badge-exchange { background: rgba(251,191,36,0.15); color: #fbbf24; }
-  .tx-desc { font-size: 0.8rem; color: #8080a0; }
-  .tx-date { font-size: 0.72rem; color: #6060a0; }
+  .tx-desc { font-size: 0.8rem; color: var(--c-text-muted); }
+  .tx-date { font-size: 0.72rem; color: var(--c-text-dim); }
   .tx-amount {
     font-size: 0.95rem; font-weight: 700;
     font-variant-numeric: tabular-nums; white-space: nowrap;
   }
-  .tx-amount.income  { color: #34d399; }
-  .tx-amount.expense { color: #f87171; }
-  .tx-amount.savings { color: #a78bfa; }
-  .tx-amount.exchange { color: #fbbf24; }
+  .tx-amount.income  { color: var(--c-income); }
+  .tx-amount.expense { color: var(--c-expense); }
+  .tx-amount.savings { color: var(--c-savings); }
+  .tx-amount.exchange { color: var(--c-exchange); }
 
   /* ── Upcoming invoices ── */
   .inv-list { display: flex; flex-direction: column; gap: 0.5rem; }
   .inv-row {
     display: flex; align-items: center; justify-content: space-between;
     padding: 0.65rem 0.75rem; border-radius: 0.6rem;
-    background: rgba(255,255,255,0.03);
-    border: 1px solid rgba(255,255,255,0.06);
+    background: var(--c-surface);
+    border: 1px solid var(--c-border);
     gap: 1rem;
   }
-  .inv-vendor { font-size: 0.88rem; font-weight: 600; color: #d0d0e8; }
-  .inv-due { font-size: 0.72rem; color: #8080a0; margin-top: 0.15rem; }
+  .inv-vendor { font-size: 0.88rem; font-weight: 600; color: var(--c-text); }
+  .inv-due { font-size: 0.72rem; color: var(--c-text-muted); margin-top: 0.15rem; }
   .inv-amount {
     font-size: 0.92rem; font-weight: 700;
     font-variant-numeric: tabular-nums; white-space: nowrap;
   }
-  .inv-overdue { color: #f87171; }
-  .inv-soon { color: #fbbf24; }
-  .inv-ok { color: #c0c0d8; }
+  .inv-overdue { color: var(--c-expense); }
+  .inv-soon { color: var(--c-exchange); }
+  .inv-ok { color: var(--c-text-soft); }
   .inv-badge {
     font-size: 0.65rem; font-weight: 700; text-transform: uppercase;
     padding: 0.15rem 0.4rem; border-radius: 0.25rem; white-space: nowrap;
   }
-  .inv-badge.overdue { background: rgba(248,113,113,0.15); color: #f87171; }
-  .inv-badge.soon { background: rgba(251,191,36,0.15); color: #fbbf24; }
-  .inv-badge.ok { background: rgba(96,165,250,0.1); color: #60a5fa; }
+  .inv-badge.overdue { background: var(--c-expense-bg); color: var(--c-expense); }
+  .inv-badge.soon { background: var(--c-exchange-bg); color: var(--c-exchange); }
+  .inv-badge.ok { background: var(--c-info-bg); color: var(--c-info); }
 
   /* ── Savings goals ── */
   .goal-list { display: flex; flex-direction: column; gap: 0.9rem; }
   .goal-row { display: flex; flex-direction: column; gap: 0.35rem; }
   .goal-header { display: flex; justify-content: space-between; align-items: baseline; }
-  .goal-name { font-size: 0.88rem; font-weight: 600; color: #d0d0e8; }
-  .goal-amounts { font-size: 0.78rem; color: #8080a0; }
+  .goal-name { font-size: 0.88rem; font-weight: 600; color: var(--c-text); }
+  .goal-amounts { font-size: 0.78rem; color: var(--c-text-muted); }
   .goal-progress-bg {
-    height: 6px; background: rgba(255,255,255,0.08); border-radius: 3px; overflow: hidden;
+    height: 6px; background: var(--c-surface-strong); border-radius: 3px; overflow: hidden;
   }
   .goal-progress-fill {
     height: 100%; border-radius: 3px;
-    background: linear-gradient(90deg, #7c6ff7, #34d399);
+    background: linear-gradient(90deg, var(--c-primary), var(--c-income));
     transition: width 0.7s ease;
   }
-  .goal-progress-fill.complete { background: #34d399; }
-  .goal-meta { font-size: 0.72rem; color: #6060a0; display: flex; gap: 0.75rem; }
-  .goal-projection { font-size: 0.7rem; color: #8080a0; margin-top: 0.1rem; }
-  .goal-projection.missed { color: #f87171; }
+  .goal-progress-fill.complete { background: var(--c-income); }
+  .goal-meta { font-size: 0.72rem; color: var(--c-text-dim); display: flex; gap: 0.75rem; }
+  .goal-projection { font-size: 0.7rem; color: var(--c-text-muted); margin-top: 0.1rem; }
+  .goal-projection.missed { color: var(--c-expense); }
 
   /* ── Savings rate chart ── */
   #savings-rate-canvas { width: 100%; height: 80px; display: block; }
@@ -239,43 +220,31 @@
   }
   .budget-pill {
     display: flex; flex-direction: column; gap: 0.15rem;
-    background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08);
+    background: var(--c-surface); border: 1px solid var(--c-border-soft);
     border-radius: 0.6rem; padding: 0.45rem 0.75rem; flex: 1; min-width: 0;
   }
-  .budget-pill-label { font-size: 0.65rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: #7070a0; }
-  .budget-pill-vals { font-size: 0.72rem; color: #c0c0d8; }
-  .budget-pill.ok   { border-color: rgba(52,211,153,0.25); }
-  .budget-pill.over { border-color: rgba(248,113,113,0.25); }
-  .budget-pill.ok   .budget-pill-label { color: #34d399; }
-  .budget-pill.over .budget-pill-label { color: #f87171; }
+  .budget-pill-label { font-size: 0.65rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--c-text-dim); }
+  .budget-pill-vals { font-size: 0.72rem; color: var(--c-text-soft); }
+  .budget-pill.ok   { border-color: var(--c-income-border); }
+  .budget-pill.over { border-color: var(--c-expense-border); }
+  .budget-pill.ok   .budget-pill-label { color: var(--c-income); }
+  .budget-pill.over .budget-pill-label { color: var(--c-expense); }
 
   /* ── Budget status ── */
   .budget-bar-bg {
-    height: 8px; background: rgba(255,255,255,0.08); border-radius: 4px;
+    height: 8px; background: var(--c-surface-strong); border-radius: 4px;
     overflow: hidden; margin: 0.75rem 0 0.5rem;
   }
   .budget-bar-fill {
     height: 100%; border-radius: 4px;
-    background: linear-gradient(90deg, #34d399, #7c6ff7);
+    background: linear-gradient(90deg, var(--c-income), var(--c-primary));
     transition: width 0.6s ease;
   }
-  .budget-bar-fill.over { background: linear-gradient(90deg, #f87171, #ef4444); }
+  .budget-bar-fill.over { background: linear-gradient(90deg, var(--c-expense), var(--c-danger)); }
   .budget-nums {
     display: flex; justify-content: space-between;
-    font-size: 0.78rem; color: #8080a0;
+    font-size: 0.78rem; color: var(--c-text-muted);
   }
-
-  /* ── Skeleton ── */
-  .skeleton {
-    display: inline-block;
-    background: linear-gradient(90deg,rgba(255,255,255,0.06) 25%,rgba(255,255,255,0.12) 50%,rgba(255,255,255,0.06) 75%);
-    background-size: 200% 100%; animation: shimmer 1.4s infinite;
-    border-radius: 0.4rem;
-  }
-  .skeleton-text  { height: 1em; width: 200px; }
-  .skeleton-value { height: 1.55rem; width: 100px; }
-  .skeleton-wide  { height: 1em; width: 100%; margin: 0.4rem 0; }
-  @keyframes shimmer { to { background-position: -200% 0; } }
 
   /* ── Bottom 3-col grid ── */
   .bottom-grid {
@@ -286,14 +255,11 @@
   @media (max-width: 1100px) { .bottom-grid { grid-template-columns: 1fr 1fr; } }
   @media (max-width: 700px)  { .bottom-grid { grid-template-columns: 1fr; } }
 
-  .empty-state { font-size: 0.82rem; color: #6060a0; font-style: italic; }
-  .empty-state a { color: #7c6ff7; text-decoration: none; font-style: normal; }
-  .empty-state a:hover { color: #a78bfa; }
   .view-all-link {
     display: block; text-align: center; margin-top: 1rem;
-    font-size: 0.78rem; color: #7c6ff7; text-decoration: none;
+    font-size: 0.78rem; color: var(--c-primary); text-decoration: none;
   }
-  .view-all-link:hover { color: #a78bfa; }
+  .view-all-link:hover { color: var(--c-primary-light); }
 {% endblock %}
 
 {% block content %}
@@ -309,7 +275,7 @@
       <div style="display:flex; justify-content:space-between; align-items:center;">
         <div class="accounts-title">Saldos actuales</div>
         <button id="refresh-balances" title="Actualizar saldos"
-          style="background:none;border:1px solid rgba(255,255,255,0.15);color:#9090b0;padding:0.35rem;border-radius:0.5rem;cursor:pointer;font-size:1rem;line-height:1;display:flex;align-items:center;justify-content:center;width:2rem;height:2rem;">
+          style="background:none;border:1px solid var(--c-border-mid);color:var(--c-text-muted);padding:0.35rem;border-radius:0.5rem;cursor:pointer;font-size:1rem;line-height:1;display:flex;align-items:center;justify-content:center;width:2rem;height:2rem;">
           🔄
         </button>
       </div>
@@ -370,9 +336,9 @@
       <div class="metric-label">Balance real</div>
       <div class="metric-value" id="val-balance"><span class="skeleton skeleton-value"></span></div>
     </div>
-    <div class="metric-card" style="border-color:rgba(251,191,36,0.2);">
-      <div class="metric-label" style="color:#9090b0;">Presupuesto</div>
-      <div class="metric-value" id="val-budget-pct" style="color:#fbbf24;"><span class="skeleton skeleton-value"></span></div>
+    <div class="metric-card" style="border-color:var(--c-exchange-border);">
+      <div class="metric-label" style="color:var(--c-text-muted);">Presupuesto</div>
+      <div class="metric-value" id="val-budget-pct" style="color:var(--c-exchange);"><span class="skeleton skeleton-value"></span></div>
       <div class="metric-sub" id="val-budget-sub"></div>
     </div>
   </div>
@@ -387,7 +353,7 @@
       <span id="budget-actual"></span>
       <span id="budget-planned"></span>
     </div>
-    <div style="margin-top:0.5rem; font-size:0.78rem; color:#8080a0;" id="budget-overrun"></div>
+    <div style="margin-top:0.5rem; font-size:0.78rem; color:var(--c-text-dim);" id="budget-overrun"></div>
     <!-- D3: 50/30/20 pills -->
     <div class="budget-pills" id="budget-pills" style="display:none;"></div>
   </div>
