@@ -20,11 +20,8 @@ Read that document first — do not rely on memorized rules.
    - Endpoints/schemas → `adapters/api/{module}/views.py` + `schemas.py`
    - ORM models, repo impls, Celery tasks, DI → `infrastructure/`
 2. **Naming** — matches the conventions table in `docs/architecture.md` (`{Verb}{Concept}UseCase`, `Django{Concept}Repository`, `{Concept}Model`, etc.).
-3. **Dependency rule** — grep the imports of affected files:
-   ```bash
-   grep -rn "^from \|^import " <files>
-   ```
-   Flag: `domain/` importing anything beyond stdlib+pydantic; `application/` importing adapters/infrastructure/django; `adapters/` instantiating concrete repos instead of using `infrastructure/di.py`; unit tests importing `infrastructure/`.
+3. **Dependency rule** — delegate to the `arch-reviewer` agent on the affected files.
+   The agent returns a `PASS` or `FAIL` verdict with file:line evidence.
 4. **Cross-cutting concerns** (auth, config, logging) live in `infrastructure/` or `config/` only — no domain/application representation.
 
 ## Report
@@ -33,7 +30,7 @@ Read that document first — do not rely on memorized rules.
 check-arch: PASS | FAIL
 Placement    : OK | <issue + correct path>
 Naming       : OK | <issue + correct name>
-Dependencies : OK | <file>:<line> — <illegal import> → fix: <move to port ABC / use DI>
+Dependencies : <arch-reviewer verdict>
 ```
 
 On FAIL: stop any code generation, explain the violation citing `docs/architecture.md`, and propose the fix. On PASS: proceed.
