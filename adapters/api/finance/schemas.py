@@ -7,6 +7,8 @@ from ninja import Schema
 from domain.entities.finance import (
     AccountType,
     Currency,
+    DebtStatus,
+    DebtType,
     Frequency,
     IncomeCategory,
     TransactionType,
@@ -465,7 +467,9 @@ class NetWorthBreakdownSchema(Schema):
 
 
 class NetWorthSchema(Schema):
-    total_usd: Decimal
+    total_usd: Decimal  # net = gross_assets - liabilities (BL2)
+    gross_assets_usd: Decimal
+    liabilities_usd: Decimal
     cash_usd: Decimal
     bank_usd: Decimal
     wallet_usd: Decimal
@@ -661,3 +665,62 @@ class MarketRateSchema(Schema):
     currency_pair: str
     rate: Decimal
     fetched_at: datetime.datetime
+
+
+# BL2 — Debt schemas
+
+
+class DebtCreateRequest(Schema):
+    creditor: str
+    type: DebtType
+    currency: Currency
+    original_amount: Decimal
+    interest_rate: Decimal = Decimal("0")
+    description: str = ""
+    due_date: datetime.date | None = None
+
+
+class DebtPaymentCreateRequest(Schema):
+    amount: Decimal
+    payment_date: datetime.date
+    note: str = ""
+
+
+class DebtSchema(Schema):
+    id: UUID
+    creditor: str
+    type: DebtType
+    currency: Currency
+    original_amount: Decimal
+    outstanding_balance: Decimal
+    interest_rate: Decimal
+    description: str
+    due_date: datetime.date | None
+    status: DebtStatus
+    created_at: datetime.datetime
+    updated_at: datetime.datetime
+
+
+class DebtPaymentSchema(Schema):
+    id: UUID
+    debt_id: UUID
+    amount: Decimal
+    payment_date: datetime.date
+    note: str
+    created_at: datetime.datetime
+
+
+class DebtProjectionItemSchema(Schema):
+    month: int
+    year: int
+    month_number: int
+    opening_balance: Decimal
+    interest_accrued: Decimal
+    closing_balance: Decimal
+
+
+class DebtProjectionSchema(Schema):
+    debt_id: UUID
+    creditor: str
+    currency: Currency
+    items: list[DebtProjectionItemSchema]

@@ -249,6 +249,51 @@ class MonthlySnapshot(BaseModel):
     computed_at: datetime
 
 
+# BL2 — Debt tracking
+
+
+class DebtType(StrEnum):
+    INFORMAL = "informal"
+    LOAN = "loan"
+    CREDIT_CARD = "credit_card"
+
+
+class DebtStatus(StrEnum):
+    ACTIVE = "active"
+    PAID = "paid"
+    CANCELLED = "cancelled"
+
+
+class Debt(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    id: UUID = Field(default_factory=uuid4)
+    user_id: UUID
+    creditor: str
+    type: DebtType
+    currency: Currency
+    original_amount: Decimal
+    outstanding_balance: Decimal
+    interest_rate: Decimal = Decimal("0")
+    description: str = ""
+    due_date: date | None = None
+    status: DebtStatus = DebtStatus.ACTIVE
+    created_at: datetime
+    updated_at: datetime
+
+
+class DebtPayment(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    id: UUID = Field(default_factory=uuid4)
+    debt_id: UUID
+    user_id: UUID
+    amount: Decimal
+    payment_date: date
+    note: str = ""
+    created_at: datetime
+
+
 # BL3 — Reference market rates fetched from external APIs (BCV, Binance)
 
 

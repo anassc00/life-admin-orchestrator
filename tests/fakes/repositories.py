@@ -8,9 +8,20 @@ from datetime import date, datetime
 from decimal import Decimal
 from uuid import UUID
 
-from domain.entities.finance import Expense, Invoice, MarketRate, RateSource, SavingsDeposit
+from domain.entities.finance import (
+    Debt,
+    DebtPayment,
+    DebtStatus,
+    Expense,
+    Invoice,
+    MarketRate,
+    RateSource,
+    SavingsDeposit,
+)
 from domain.entities.notifications import Notification
 from domain.repositories.finance import (
+    DebtPaymentRepository,
+    DebtRepository,
     ExpenseRepository,
     InvoiceRepository,
     MarketRateRepository,
@@ -181,3 +192,46 @@ class InMemoryNotificationRepository(NotificationRepository):
 
     def get_unread_count(self, user_id: UUID) -> int:
         return sum(1 for n in self._store.values() if n.user_id == user_id and not n.is_read)
+
+
+class InMemoryDebtRepository(DebtRepository):
+    def __init__(self) -> None:
+        self._store: dict[UUID, Debt] = {}
+
+    def save(self, debt: Debt) -> Debt:
+        self._store[debt.id] = debt
+        return debt
+
+    def get_by_id(self, debt_id: UUID) -> Debt | None:
+        return self._store.get(debt_id)
+
+    def list_by_user(self, user_id: UUID) -> list[Debt]:
+        return [d for d in self._store.values() if d.user_id == user_id]
+
+    def list_active_by_user(self, user_id: UUID) -> list[Debt]:
+        return [
+            d
+            for d in self._store.values()
+            if d.user_id == user_id and d.status == DebtStatus.ACTIVE
+        ]
+
+    def delete(self, debt_id: UUID) -> None:
+        self._store.pop(debt_id, None)
+
+
+class InMemoryDebtPaymentRepository(DebtPaymentRepository):
+    def __init__(self) -> None:
+        self._store: dict[UUID, DebtPayment] = {}
+
+    def save(self, payment: DebtPayment) -> DebtPayment:
+        self._store[payment.id] = payment
+        return payment
+
+    def get_by_id(self, payment_id: UUID) -> DebtPayment | None:
+        return self._store.get(payment_id)
+
+    def list_by_debt(self, debt_id: UUID) -> list[DebtPayment]:
+        return [p for p in self._store.values() if p.debt_id == debt_id]
+
+    def delete(self, payment_id: UUID) -> None:
+        self._store.pop(payment_id, None)

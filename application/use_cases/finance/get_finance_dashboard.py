@@ -21,6 +21,7 @@ from domain.exceptions.finance import BudgetPlanNotFoundError
 from domain.repositories.finance import (
     AccountRepository,
     BudgetPlanRepository,
+    DebtRepository,
     ExpenseCategoryRepository,
     InvoiceRepository,
     SavingsDepositRepository,
@@ -41,8 +42,9 @@ class GetFinanceDashboardUseCase:
         invoice_repo: InvoiceRepository,
         budget_plan_repo: BudgetPlanRepository,
         category_repo: ExpenseCategoryRepository,
+        debt_repo: DebtRepository,
     ) -> None:
-        self._net_worth_uc = GetNetWorthUseCase(account_repo)
+        self._net_worth_uc = GetNetWorthUseCase(account_repo, debt_repo)
         self._trend_uc = GetFinanceTrendUseCase(transaction_repo)
         self._summary_uc = GetMonthlyFinancialSummaryUseCase(transaction_repo, savings_deposit_repo)
         self._savings_dashboard_uc = GetSavingsDashboardUseCase(

@@ -1,10 +1,17 @@
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 from uuid import UUID
 
 from pydantic import BaseModel
 
-from domain.entities.finance import AccountType, Currency, IncomeCategory, TransactionType
+from domain.entities.finance import (
+    AccountType,
+    Currency,
+    DebtStatus,
+    DebtType,
+    IncomeCategory,
+    TransactionType,
+)
 
 # --- Account ---
 
@@ -615,7 +622,9 @@ class NetWorthBreakdownItem(BaseModel):
 
 
 class NetWorthResponse(BaseModel):
-    total_usd: Decimal
+    total_usd: Decimal  # net = gross_assets - liabilities (BL2)
+    gross_assets_usd: Decimal
+    liabilities_usd: Decimal
     cash_usd: Decimal
     bank_usd: Decimal
     wallet_usd: Decimal
@@ -711,4 +720,68 @@ class CashflowCalendarResponse(BaseModel):
 
 class DeleteSavingsDepositCommand(BaseModel):
     user_id: UUID
-    deposit_id: UUID
+
+
+# ─────────────────────────────────────────────
+# BL2 — Debt DTOs
+# ─────────────────────────────────────────────
+
+
+class RegisterDebtCommand(BaseModel):
+    user_id: UUID
+    creditor: str
+    type: DebtType
+    currency: Currency
+    original_amount: Decimal
+    interest_rate: Decimal = Decimal("0")
+    description: str = ""
+    due_date: date | None = None
+
+
+class RegisterDebtPaymentCommand(BaseModel):
+    debt_id: UUID
+    user_id: UUID
+    amount: Decimal
+    payment_date: date
+    note: str = ""
+
+
+class DebtResponse(BaseModel):
+    id: UUID
+    user_id: UUID
+    creditor: str
+    type: DebtType
+    currency: Currency
+    original_amount: Decimal
+    outstanding_balance: Decimal
+    interest_rate: Decimal
+    description: str
+    due_date: date | None
+    status: DebtStatus
+    created_at: datetime
+    updated_at: datetime
+
+
+class DebtPaymentResponse(BaseModel):
+    id: UUID
+    debt_id: UUID
+    amount: Decimal
+    payment_date: date
+    note: str
+    created_at: datetime
+
+
+class DebtProjectionItem(BaseModel):
+    month: int
+    year: int
+    month_number: int
+    opening_balance: Decimal
+    interest_accrued: Decimal
+    closing_balance: Decimal
+
+
+class DebtProjectionResponse(BaseModel):
+    debt_id: UUID
+    creditor: str
+    currency: Currency
+    items: list[DebtProjectionItem]

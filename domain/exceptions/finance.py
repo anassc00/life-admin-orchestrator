@@ -183,3 +183,36 @@ class RecurringTransactionNotFoundError(Exception):
 class RecurringTransactionAccessForbiddenError(Exception):
     def __init__(self) -> None:
         super().__init__("This recurring transaction does not belong to you.")
+
+
+# BL2 — Debt exceptions
+
+
+class DebtNotFoundError(Exception):
+    def __init__(self, debt_id: UUID | None = None) -> None:
+        msg = f"Debt '{debt_id}' not found." if debt_id else "Debt not found."
+        super().__init__(msg)
+
+
+class DebtPaymentNotFoundError(Exception):
+    def __init__(self, payment_id: UUID | None = None) -> None:
+        msg = f"Debt payment '{payment_id}' not found." if payment_id else "Debt payment not found."
+        super().__init__(msg)
+
+
+class DebtAlreadyPaidError(Exception):
+    def __init__(self, debt_id: UUID | None = None) -> None:
+        msg = (
+            f"Debt '{debt_id}' is already fully paid." if debt_id else "Debt is already fully paid."
+        )
+        super().__init__(msg)
+
+
+class DebtPaymentExceedsBalanceError(Exception):
+    def __init__(self) -> None:
+        super().__init__("Payment amount exceeds the outstanding balance.")
+
+
+class DebtNotOwnedByUserError(Exception):
+    def __init__(self) -> None:
+        super().__init__("This debt does not belong to you.")

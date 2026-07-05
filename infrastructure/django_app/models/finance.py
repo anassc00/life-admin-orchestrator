@@ -357,3 +357,50 @@ class MarketRateModel(models.Model):
 
     def __str__(self) -> str:
         return f"MarketRate({self.source}, {self.currency_pair}={self.rate})"
+
+
+# BL2 — Debt tracking
+
+
+class DebtModel(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user_id = models.UUIDField(db_index=True)
+    creditor = models.CharField(max_length=255)
+    type = models.CharField(max_length=20)
+    currency = models.CharField(max_length=10)
+    original_amount = models.DecimalField(max_digits=15, decimal_places=2)
+    outstanding_balance = models.DecimalField(max_digits=15, decimal_places=2)
+    interest_rate = models.DecimalField(max_digits=7, decimal_places=4, default=0)
+    description = models.TextField(blank=True, default="")
+    due_date = models.DateField(null=True, blank=True)
+    status = models.CharField(max_length=20, default="active")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "debts"
+        indexes = [
+            models.Index(fields=["user_id", "status"]),
+        ]
+
+    def __str__(self) -> str:
+        return f"Debt({self.creditor}, {self.outstanding_balance} {self.currency})"
+
+
+class DebtPaymentModel(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    debt = models.ForeignKey(DebtModel, on_delete=models.CASCADE, related_name="payments")
+    user_id = models.UUIDField(db_index=True)
+    amount = models.DecimalField(max_digits=15, decimal_places=2)
+    payment_date = models.DateField()
+    note = models.TextField(blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "debt_payments"
+        indexes = [
+            models.Index(fields=["debt_id", "payment_date"]),
+        ]
+
+    def __str__(self) -> str:
+        return f"DebtPayment(debt={self.debt_id}, amount={self.amount})"

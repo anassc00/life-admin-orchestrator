@@ -23,6 +23,12 @@ from adapters.api.finance.schemas import (
     CreateSavingsDistributionRequest,
     CreateSavingsGoalRequest,
     CurrencyExchangeRegisteredResponseSchema,
+    DebtCreateRequest,
+    DebtPaymentCreateRequest,
+    DebtPaymentSchema,
+    DebtProjectionItemSchema,
+    DebtProjectionSchema,
+    DebtSchema,
     DeleteTransactionRequest,
     DepositToSavingsRequest,
     EditSavingsGoalRequest,
@@ -115,6 +121,11 @@ from domain.exceptions.finance import (
     BudgetPlanAccessForbiddenError,
     BudgetPlanAlreadyExistsError,
     BudgetPlanNotFoundError,
+    DebtAlreadyPaidError,
+    DebtNotFoundError,
+    DebtNotOwnedByUserError,
+    DebtPaymentExceedsBalanceError,
+    DebtPaymentNotFoundError,
     DuplicateBaseSalaryError,
     ExpenseCategoryAlreadyExistsError,
     ExpenseCategoryNotFoundError,
@@ -150,6 +161,8 @@ from infrastructure.di import (
     get_create_savings_distribution_use_case,
     get_create_savings_goal_use_case,
     get_delete_account_use_case,
+    get_delete_debt_payment_use_case,
+    get_delete_debt_use_case,
     get_delete_planned_item_use_case,
     get_delete_recurring_transaction_use_case,
     get_delete_savings_deposit_use_case,
@@ -165,6 +178,8 @@ from infrastructure.di import (
     get_generate_monthly_report_use_case,
     get_generate_monthly_snapshot_use_case,
     get_get_budget_plan_use_case,
+    get_get_debt_projection_use_case,
+    get_get_debts_by_user_use_case,
     get_latest_market_rates_use_case,
     get_list_recurring_transactions_use_case,
     get_monthly_financial_summary_use_case,
@@ -173,6 +188,8 @@ from infrastructure.di import (
     get_recent_transactions_use_case,
     get_register_account_use_case,
     get_register_currency_exchange_use_case,
+    get_register_debt_payment_use_case,
+    get_register_debt_use_case,
     get_register_expense_use_case,
     get_register_income_use_case,
     get_reverse_transaction_use_case,
@@ -1739,3 +1756,241 @@ def get_latest_market_rates(request):
         )
         for r in rates
     ]
+
+
+# BL2 — Debt endpoints
+
+
+def _debt_to_schema(d) -> DebtSchema:
+    return DebtSchema(
+        id=d.id,
+        creditor=d.creditor,
+        type=d.type,
+        currency=d.currency,
+        original_amount=d.original_amount,
+        outstanding_balance=d.outstanding_balance,
+        interest_rate=d.interest_rate,
+        description=d.description,
+        due_date=d.due_date,
+        status=d.status,
+        created_at=d.created_at,
+        updated_at=d.updated_at,
+    )
+
+
+@router.post(
+    "/debts",
+    response={HTTPStatus.CREATED: DebtSchema, HTTPStatus.UNAUTHORIZED: ErrorResponse},
+    summary="Register a new debt",
+)
+def register_debt(request, payload: DebtCreateRequest):
+    user_id_str = request.session.get("user_id")
+    if not user_id_str:
+        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
+    from uuid import UUID
+
+    user_id = UUID(user_id_str)
+    uc = get_register_debt_use_case()
+    debt = uc.execute(
+        user_id=user_id,
+        creditor=payload.creditor,
+        type=payload.type,
+        currency=payload.currency,
+        original_amount=payload.original_amount,
+        interest_rate=payload.interest_rate,
+        description=payload.description,
+        due_date=payload.due_date,
+    )
+    return HTTPStatus.CREATED, _debt_to_schema(debt)
+
+
+@router.get(
+    "/debts",
+    response={HTTPStatus.OK: list[DebtSchema], HTTPStatus.UNAUTHORIZED: ErrorResponse},
+    summary="List all debts for the authenticated user",
+)
+def list_debts(request):
+    user_id_str = request.session.get("user_id")
+    if not user_id_str:
+        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
+    from uuid import UUID
+
+    user_id = UUID(user_id_str)
+    debts = get_get_debts_by_user_use_case().execute(user_id)
+    return HTTPStatus.OK, [_debt_to_schema(d) for d in debts]
+
+
+@router.delete(
+    "/debts/{debt_id}",
+    response={
+        HTTPStatus.NO_CONTENT: None,
+        HTTPStatus.NOT_FOUND: ErrorResponse,
+        HTTPStatus.FORBIDDEN: ErrorResponse,
+        HTTPStatus.UNAUTHORIZED: ErrorResponse,
+    },
+    summary="Delete a debt",
+)
+def delete_debt(request, debt_id: UUID):
+    user_id_str = request.session.get("user_id")
+    if not user_id_str:
+        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
+    from uuid import UUID as _UUID
+
+    user_id = _UUID(user_id_str)
+    try:
+        get_delete_debt_use_case().execute(debt_id, user_id)
+        return HTTPStatus.NO_CONTENT, None
+    except DebtNotFoundError:
+        return HTTPStatus.NOT_FOUND, ErrorResponse(detail="Debt not found.")
+    except DebtNotOwnedByUserError:
+        return HTTPStatus.FORBIDDEN, ErrorResponse(detail="Access forbidden.")
+
+
+@router.post(
+    "/debts/{debt_id}/payments",
+    response={
+        HTTPStatus.CREATED: DebtPaymentSchema,
+        HTTPStatus.NOT_FOUND: ErrorResponse,
+        HTTPStatus.CONFLICT: ErrorResponse,
+        HTTPStatus.UNPROCESSABLE_ENTITY: ErrorResponse,
+        HTTPStatus.FORBIDDEN: ErrorResponse,
+        HTTPStatus.UNAUTHORIZED: ErrorResponse,
+    },
+    summary="Register a payment against a debt",
+)
+def register_debt_payment(request, debt_id: UUID, payload: DebtPaymentCreateRequest):
+    user_id_str = request.session.get("user_id")
+    if not user_id_str:
+        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
+    from uuid import UUID as _UUID
+
+    user_id = _UUID(user_id_str)
+    try:
+        payment = get_register_debt_payment_use_case().execute(
+            debt_id=debt_id,
+            user_id=user_id,
+            amount=payload.amount,
+            payment_date=payload.payment_date,
+            note=payload.note,
+        )
+        return HTTPStatus.CREATED, DebtPaymentSchema(
+            id=payment.id,
+            debt_id=payment.debt_id,
+            amount=payment.amount,
+            payment_date=payment.payment_date,
+            note=payment.note,
+            created_at=payment.created_at,
+        )
+    except DebtNotFoundError:
+        return HTTPStatus.NOT_FOUND, ErrorResponse(detail="Debt not found.")
+    except DebtAlreadyPaidError:
+        return HTTPStatus.CONFLICT, ErrorResponse(detail="Debt is already fully paid.")
+    except DebtPaymentExceedsBalanceError:
+        return HTTPStatus.UNPROCESSABLE_ENTITY, ErrorResponse(
+            detail="Payment exceeds outstanding balance."
+        )
+    except DebtNotOwnedByUserError:
+        return HTTPStatus.FORBIDDEN, ErrorResponse(detail="Access forbidden.")
+
+
+@router.get(
+    "/debts/{debt_id}/payments",
+    response={
+        HTTPStatus.OK: list[DebtPaymentSchema],
+        HTTPStatus.NOT_FOUND: ErrorResponse,
+        HTTPStatus.UNAUTHORIZED: ErrorResponse,
+    },
+    summary="List payments for a debt",
+)
+def list_debt_payments(request, debt_id: UUID):
+    user_id_str = request.session.get("user_id")
+    if not user_id_str:
+        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
+    from infrastructure.repositories.finance import DjangoDebtPaymentRepository
+
+    payments = DjangoDebtPaymentRepository().list_by_debt(debt_id)
+    return HTTPStatus.OK, [
+        DebtPaymentSchema(
+            id=p.id,
+            debt_id=p.debt_id,
+            amount=p.amount,
+            payment_date=p.payment_date,
+            note=p.note,
+            created_at=p.created_at,
+        )
+        for p in payments
+    ]
+
+
+@router.delete(
+    "/debts/{debt_id}/payments/{payment_id}",
+    response={
+        HTTPStatus.NO_CONTENT: None,
+        HTTPStatus.NOT_FOUND: ErrorResponse,
+        HTTPStatus.FORBIDDEN: ErrorResponse,
+        HTTPStatus.UNAUTHORIZED: ErrorResponse,
+    },
+    summary="Delete a debt payment and restore outstanding balance",
+)
+def delete_debt_payment(request, debt_id: UUID, payment_id: UUID):
+    user_id_str = request.session.get("user_id")
+    if not user_id_str:
+        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
+    from uuid import UUID as _UUID
+
+    user_id = _UUID(user_id_str)
+    try:
+        get_delete_debt_payment_use_case().execute(payment_id, user_id)
+        return HTTPStatus.NO_CONTENT, None
+    except DebtPaymentNotFoundError:
+        return HTTPStatus.NOT_FOUND, ErrorResponse(detail="Payment not found.")
+    except DebtNotOwnedByUserError:
+        return HTTPStatus.FORBIDDEN, ErrorResponse(detail="Access forbidden.")
+
+
+@router.get(
+    "/debts/{debt_id}/projection",
+    response={
+        HTTPStatus.OK: DebtProjectionSchema,
+        HTTPStatus.NOT_FOUND: ErrorResponse,
+        HTTPStatus.FORBIDDEN: ErrorResponse,
+        HTTPStatus.UNAUTHORIZED: ErrorResponse,
+    },
+    summary="Get compound-interest projection for a debt (default: 12 months)",
+)
+def get_debt_projection(request, debt_id: UUID, months: int = 12):
+    user_id_str = request.session.get("user_id")
+    if not user_id_str:
+        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
+    from uuid import UUID as _UUID
+
+    from infrastructure.repositories.finance import DjangoDebtRepository
+
+    user_id = _UUID(user_id_str)
+    try:
+        uc = get_get_debt_projection_use_case()
+        raw_items = uc.execute(debt_id, user_id, months)
+        debt = DjangoDebtRepository().get_by_id(debt_id)
+        if debt is None:
+            return HTTPStatus.NOT_FOUND, ErrorResponse(detail="Debt not found.")
+        projection_items = [
+            DebtProjectionItemSchema(
+                month=item["month"],
+                year=item["year"],
+                month_number=item["month_number"],
+                opening_balance=item["opening_balance"],
+                interest_accrued=item["interest_accrued"],
+                closing_balance=item["closing_balance"],
+            )
+            for item in raw_items
+        ]
+        return HTTPStatus.OK, DebtProjectionSchema(
+            debt_id=debt_id,
+            creditor=debt.creditor,
+            currency=debt.currency,
+            items=projection_items,
+        )
+    except DebtNotFoundError:
+        return HTTPStatus.NOT_FOUND, ErrorResponse(detail="Debt not found.")
+    except DebtNotOwnedByUserError:
+        return HTTPStatus.FORBIDDEN, ErrorResponse(detail="Access forbidden.")

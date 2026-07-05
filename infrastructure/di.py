@@ -19,6 +19,8 @@ from application.use_cases.finance.create_savings_distribution import (
 )
 from application.use_cases.finance.create_savings_goal import CreateSavingsGoalUseCase
 from application.use_cases.finance.delete_account import DeleteAccountUseCase
+from application.use_cases.finance.delete_debt import DeleteDebtUseCase
+from application.use_cases.finance.delete_debt_payment import DeleteDebtPaymentUseCase
 from application.use_cases.finance.delete_planned_item import DeletePlannedItemUseCase
 from application.use_cases.finance.delete_recurring_transaction import (
     DeleteRecurringTransactionUseCase,
@@ -43,6 +45,8 @@ from application.use_cases.finance.get_budget_vs_actual_summary import (
     GetBudgetVsActualSummaryUseCase,
 )
 from application.use_cases.finance.get_cashflow_calendar import GetCashflowCalendarUseCase
+from application.use_cases.finance.get_debt_projection import GetDebtProjectionUseCase
+from application.use_cases.finance.get_debts_by_user import GetDebtsByUserUseCase
 from application.use_cases.finance.get_expense_breakdown import GetExpenseBreakdownUseCase
 from application.use_cases.finance.get_expense_categories import GetExpenseCategoriesUseCase
 from application.use_cases.finance.get_finance_dashboard import GetFinanceDashboardUseCase
@@ -70,6 +74,8 @@ from application.use_cases.finance.onboard_user import OnboardUserUseCase
 from application.use_cases.finance.process_invoice import ProcessInvoiceUseCase
 from application.use_cases.finance.register_account import RegisterAccountUseCase
 from application.use_cases.finance.register_currency_exchange import RegisterCurrencyExchangeUseCase
+from application.use_cases.finance.register_debt import RegisterDebtUseCase
+from application.use_cases.finance.register_debt_payment import RegisterDebtPaymentUseCase
 from application.use_cases.finance.register_expense import RegisterExpenseUseCase
 from application.use_cases.finance.register_income import RegisterIncomeUseCase
 from application.use_cases.finance.reverse_transaction import ReverseTransactionUseCase
@@ -95,6 +101,8 @@ from application.use_cases.users.update_profile import UpdateProfileUseCase
 from infrastructure.repositories.finance import (
     DjangoAccountRepository,
     DjangoBudgetPlanRepository,
+    DjangoDebtPaymentRepository,
+    DjangoDebtRepository,
     DjangoExpenseCategoryRepository,
     DjangoExpenseRepository,
     DjangoInvoiceRepository,
@@ -414,7 +422,10 @@ def get_suggest_savings_distribution_use_case() -> SuggestSavingsDistributionUse
 
 
 def get_net_worth_use_case() -> GetNetWorthUseCase:
-    return GetNetWorthUseCase(account_repo=DjangoAccountRepository())
+    return GetNetWorthUseCase(
+        account_repo=DjangoAccountRepository(),
+        debt_repo=DjangoDebtRepository(),
+    )
 
 
 def get_finance_trend_use_case() -> GetFinanceTrendUseCase:
@@ -445,6 +456,7 @@ def get_finance_dashboard_use_case() -> GetFinanceDashboardUseCase:
         invoice_repo=DjangoInvoiceRepository(),
         budget_plan_repo=DjangoBudgetPlanRepository(),
         category_repo=DjangoExpenseCategoryRepository(),
+        debt_repo=DjangoDebtRepository(),
     )
 
 
@@ -548,3 +560,38 @@ def get_mark_notification_read_use_case() -> MarkNotificationReadUseCase:
 
 def get_mark_all_notifications_read_use_case() -> MarkAllNotificationsReadUseCase:
     return MarkAllNotificationsReadUseCase(notification_repo=DjangoNotificationRepository())
+
+
+# ─────────────────────────────────────────────
+# BL2 — Debt
+# ─────────────────────────────────────────────
+
+
+def get_register_debt_use_case() -> RegisterDebtUseCase:
+    return RegisterDebtUseCase(debt_repo=DjangoDebtRepository())
+
+
+def get_register_debt_payment_use_case() -> RegisterDebtPaymentUseCase:
+    return RegisterDebtPaymentUseCase(
+        debt_repo=DjangoDebtRepository(),
+        payment_repo=DjangoDebtPaymentRepository(),
+    )
+
+
+def get_get_debts_by_user_use_case() -> GetDebtsByUserUseCase:
+    return GetDebtsByUserUseCase(debt_repo=DjangoDebtRepository())
+
+
+def get_get_debt_projection_use_case() -> GetDebtProjectionUseCase:
+    return GetDebtProjectionUseCase(debt_repo=DjangoDebtRepository())
+
+
+def get_delete_debt_use_case() -> DeleteDebtUseCase:
+    return DeleteDebtUseCase(debt_repo=DjangoDebtRepository())
+
+
+def get_delete_debt_payment_use_case() -> DeleteDebtPaymentUseCase:
+    return DeleteDebtPaymentUseCase(
+        debt_repo=DjangoDebtRepository(),
+        payment_repo=DjangoDebtPaymentRepository(),
+    )

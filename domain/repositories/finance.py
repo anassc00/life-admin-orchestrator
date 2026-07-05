@@ -6,6 +6,8 @@ from uuid import UUID
 from domain.entities.finance import (
     Account,
     BudgetPlan,
+    Debt,
+    DebtPayment,
     Expense,
     ExpenseCategory,
     Invoice,
@@ -314,6 +316,40 @@ class MonthlySnapshotRepository(ABC):
 
     @abstractmethod
     def list_by_user(self, user_id: UUID) -> list[MonthlySnapshot]: ...
+
+
+# BL2 — Debt repositories
+
+
+class DebtRepository(ABC):
+    @abstractmethod
+    def save(self, debt: Debt) -> Debt: ...
+
+    @abstractmethod
+    def get_by_id(self, debt_id: UUID) -> Debt | None: ...
+
+    @abstractmethod
+    def list_by_user(self, user_id: UUID) -> list[Debt]: ...
+
+    @abstractmethod
+    def list_active_by_user(self, user_id: UUID) -> list[Debt]: ...
+
+    @abstractmethod
+    def delete(self, debt_id: UUID) -> None: ...
+
+
+class DebtPaymentRepository(ABC):
+    @abstractmethod
+    def save(self, payment: DebtPayment) -> DebtPayment: ...
+
+    @abstractmethod
+    def get_by_id(self, payment_id: UUID) -> DebtPayment | None: ...
+
+    @abstractmethod
+    def list_by_debt(self, debt_id: UUID) -> list[DebtPayment]: ...
+
+    @abstractmethod
+    def delete(self, payment_id: UUID) -> None: ...
 
 
 # BL3 — Reference market rates

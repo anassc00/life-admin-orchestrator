@@ -21,6 +21,10 @@ from domain.entities.finance import (
     AccountType,
     BudgetPlan,
     Currency,
+    Debt,
+    DebtPayment,
+    DebtStatus,
+    DebtType,
     Expense,
     ExpenseCategory,
     Frequency,
@@ -43,6 +47,8 @@ from domain.entities.finance import (
 from domain.repositories.finance import (
     AccountRepository,
     BudgetPlanRepository,
+    DebtPaymentRepository,
+    DebtRepository,
     ExpenseCategoryRepository,
     ExpenseRepository,
     InvoiceRepository,
@@ -58,6 +64,8 @@ from domain.repositories.finance import (
 from infrastructure.django_app.models.finance import (
     AccountModel,
     BudgetPlanModel,
+    DebtModel,
+    DebtPaymentModel,
     ExpenseCategoryModel,
     ExpenseModel,
     InvoiceModel,
@@ -1087,4 +1095,110 @@ class DjangoMarketRateRepository(MarketRateRepository):
             currency_pair=record.currency_pair,
             rate=record.rate,
             fetched_at=record.fetched_at,
+        )
+
+
+# BL2 — Debt repositories
+
+
+class DjangoDebtRepository(DebtRepository):
+    def save(self, debt: Debt) -> Debt:
+        DebtModel.objects.update_or_create(
+            pk=debt.id,
+            defaults={
+                "user_id": debt.user_id,
+                "creditor": debt.creditor,
+                "type": debt.type.value,
+                "currency": debt.currency.value,
+                "original_amount": debt.original_amount,
+                "outstanding_balance": debt.outstanding_balance,
+                "interest_rate": debt.interest_rate,
+                "description": debt.description,
+                "due_date": debt.due_date,
+                "status": debt.status.value,
+            },
+        )
+        return debt
+
+    def get_by_id(self, debt_id: UUID) -> Debt | None:
+        try:
+            return self._to_entity(DebtModel.objects.get(pk=debt_id))
+        except DebtModel.DoesNotExist:
+            return None
+
+    def list_by_user(self, user_id: UUID) -> list[Debt]:
+        return [
+            self._to_entity(r)
+            for r in DebtModel.objects.filter(user_id=user_id).order_by("-created_at")
+        ]
+
+    def list_active_by_user(self, user_id: UUID) -> list[Debt]:
+        return [
+            self._to_entity(r)
+            for r in DebtModel.objects.filter(user_id=user_id, status="active").order_by(
+                "-created_at"
+            )
+        ]
+
+    def delete(self, debt_id: UUID) -> None:
+        DebtModel.objects.filter(pk=debt_id).delete()
+
+    @staticmethod
+    def _to_entity(record: DebtModel) -> Debt:
+        return Debt(
+            id=record.id,
+            user_id=record.user_id,
+            creditor=record.creditor,
+            type=DebtType(record.type),
+            currency=Currency(record.currency),
+            original_amount=record.original_amount,
+            outstanding_balance=record.outstanding_balance,
+            interest_rate=record.interest_rate,
+            description=record.description,
+            due_date=record.due_date,
+            status=DebtStatus(record.status),
+            created_at=record.created_at,
+            updated_at=record.updated_at,
+        )
+
+
+class DjangoDebtPaymentRepository(DebtPaymentRepository):
+    def save(self, payment: DebtPayment) -> DebtPayment:
+        DebtPaymentModel.objects.update_or_create(
+            pk=payment.id,
+            defaults={
+                "debt_id": payment.debt_id,
+                "user_id": payment.user_id,
+                "amount": payment.amount,
+                "payment_date": payment.payment_date,
+                "note": payment.note,
+            },
+        )
+        return payment
+
+    def get_by_id(self, payment_id: UUID) -> DebtPayment | None:
+        try:
+            return self._to_entity(DebtPaymentModel.objects.get(pk=payment_id))
+        except DebtPaymentModel.DoesNotExist:
+            return None
+
+    def list_by_debt(self, debt_id: UUID) -> list[DebtPayment]:
+        return [
+            self._to_entity(r)
+            for r in DebtPaymentModel.objects.filter(debt_id=debt_id).order_by("-payment_date")
+        ]
+
+    def delete(self, payment_id: UUID) -> None:
+        DebtPaymentModel.objects.filter(pk=payment_id).delete()
+
+    @staticmethod
+    def _to_entity(record: DebtPaymentModel) -> DebtPayment:
+        return DebtPayment(
+            id=record.id,
+            debt_id=record.debt_id,
+            user_id=record.user_id,
+            amount=record.amount,
+            payment_date=record.payment_date,
+            note=record.note,
+            created_at=record.created_at,
         )
