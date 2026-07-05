@@ -247,3 +247,21 @@ class MonthlySnapshot(BaseModel):
     savings_usd: Decimal
     net_worth_usd: Decimal
     computed_at: datetime
+
+
+# BL3 — Reference market rates fetched from external APIs (BCV, Binance)
+
+
+class RateSource(StrEnum):
+    BCV = "bcv"
+    BINANCE = "binance"
+
+
+class MarketRate(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    id: UUID = Field(default_factory=uuid4)
+    source: RateSource
+    currency_pair: str  # e.g. "USD/VES", "EUR/VES"
+    rate: Decimal
+    fetched_at: datetime

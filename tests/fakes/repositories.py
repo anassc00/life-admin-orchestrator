@@ -4,16 +4,19 @@ These satisfy the domain repository interfaces without touching
 the database, so use cases can be tested in complete isolation.
 """
 
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 from uuid import UUID
 
-from domain.entities.finance import Expense, Invoice, SavingsDeposit
+from domain.entities.finance import Expense, Invoice, MarketRate, RateSource, SavingsDeposit
+from domain.entities.notifications import Notification
 from domain.repositories.finance import (
     ExpenseRepository,
     InvoiceRepository,
+    MarketRateRepository,
     SavingsDepositRepository,
 )
+from domain.repositories.notifications import NotificationRepository
 
 
 class InMemorySavingsDepositRepository(SavingsDepositRepository):
@@ -115,3 +118,66 @@ class InMemoryExpenseRepository(ExpenseRepository):
 
     def list_between_dates(self, start: date, end: date) -> list[Expense]:
         return [e for e in self._store.values() if start <= e.date <= end]
+
+
+class InMemoryMarketRateRepository(MarketRateRepository):
+    """BL3 — In-memory fake for unit tests."""
+
+    def __init__(self) -> None:
+        self._store: list[MarketRate] = []
+
+    def save(self, rate: MarketRate) -> None:
+        self._store.append(rate)
+
+    def get_latest(self, source: RateSource, currency_pair: str) -> MarketRate | None:
+        matches = [
+            r for r in self._store if r.source == source and r.currency_pair == currency_pair
+        ]
+        return max(matches, key=lambda r: r.fetched_at) if matches else None
+
+    def list_latest_all(self) -> list[MarketRate]:
+        seen: dict[tuple, MarketRate] = {}
+        for rate in self._store:
+            key = (rate.source, rate.currency_pair)
+            if key not in seen or rate.fetched_at > seen[key].fetched_at:
+                seen[key] = rate
+        return list(seen.values())
+
+    def delete_older_than(self, cutoff: datetime) -> int:
+        before = len(self._store)
+        self._store = [r for r in self._store if r.fetched_at >= cutoff]
+        return before - len(self._store)
+
+
+class InMemoryNotificationRepository(NotificationRepository):
+    """BL1 — In-memory fake for unit tests."""
+
+    def __init__(self) -> None:
+        self._store: dict[UUID, Notification] = {}
+
+    def save(self, notification: Notification) -> None:
+        self._store[notification.id] = notification
+
+    def get_by_id(self, notification_id: UUID) -> Notification | None:
+        return self._store.get(notification_id)
+
+    def list_by_user(self, user_id: UUID) -> list[Notification]:
+        return [n for n in self._store.values() if n.user_id == user_id]
+
+    def mark_as_read(self, notification_id: UUID) -> None:
+        n = self._store.get(notification_id)
+        if n:
+            self._store[notification_id] = n.model_copy(update={"is_read": True})
+
+    def mark_all_as_read(self, user_id: UUID) -> None:
+        for nid, n in self._store.items():
+            if n.user_id == user_id:
+                self._store[nid] = n.model_copy(update={"is_read": True})
+
+    def delete_older_than(self, cutoff: datetime) -> int:
+        before = len(self._store)
+        self._store = {k: v for k, v in self._store.items() if v.created_at >= cutoff}
+        return before - len(self._store)
+
+    def get_unread_count(self, user_id: UUID) -> int:
+        return sum(1 for n in self._store.values() if n.user_id == user_id and not n.is_read)

@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 from uuid import UUID
 
@@ -26,8 +26,10 @@ from domain.entities.finance import (
     Frequency,
     IncomeCategory,
     Invoice,
+    MarketRate,
     MonthlySnapshot,
     PlannedItem,
+    RateSource,
     RecurringTransaction,
     SavingsDeposit,
     SavingsDistributionItem,
@@ -44,6 +46,7 @@ from domain.repositories.finance import (
     ExpenseCategoryRepository,
     ExpenseRepository,
     InvoiceRepository,
+    MarketRateRepository,
     MonthlySnapshotRepository,
     RecurringTransactionRepository,
     SavingsDepositRepository,
@@ -58,6 +61,7 @@ from infrastructure.django_app.models.finance import (
     ExpenseCategoryModel,
     ExpenseModel,
     InvoiceModel,
+    MarketRateModel,
     MonthlySnapshotModel,
     PlannedItemModel,
     RecurringTransactionModel,
@@ -1023,4 +1027,64 @@ class DjangoMonthlySnapshotRepository(MonthlySnapshotRepository):
             savings_usd=record.savings_usd,
             net_worth_usd=record.net_worth_usd,
             computed_at=record.computed_at,
+        )
+
+
+# BL3 — Reference market rates
+
+
+class DjangoMarketRateRepository(MarketRateRepository):
+    def save(self, rate: MarketRate) -> None:
+        MarketRateModel.objects.create(
+            id=rate.id,
+            source=rate.source.value,
+            currency_pair=rate.currency_pair,
+            rate=rate.rate,
+            fetched_at=rate.fetched_at,
+        )
+
+    def get_latest(self, source: RateSource, currency_pair: str) -> MarketRate | None:
+        try:
+            record = (
+                MarketRateModel.objects.filter(source=source.value, currency_pair=currency_pair)
+                .order_by("-fetched_at")
+                .first()
+            )
+            return self._to_entity(record) if record else None
+        except MarketRateModel.DoesNotExist:
+            return None
+
+    def list_latest_all(self) -> list[MarketRate]:
+        from django.db.models import Max
+
+        latest_ids = (
+            MarketRateModel.objects.values("source", "currency_pair")
+            .annotate(latest=Max("fetched_at"))
+            .values_list("source", "currency_pair", "latest")
+        )
+        result = []
+        for source, currency_pair, fetched_at in latest_ids:
+            record = (
+                MarketRateModel.objects.filter(
+                    source=source, currency_pair=currency_pair, fetched_at=fetched_at
+                )
+                .order_by("-fetched_at")
+                .first()
+            )
+            if record:
+                result.append(self._to_entity(record))
+        return result
+
+    def delete_older_than(self, cutoff: datetime) -> int:
+        deleted, _ = MarketRateModel.objects.filter(fetched_at__lt=cutoff).delete()
+        return deleted
+
+    @staticmethod
+    def _to_entity(record: MarketRateModel) -> MarketRate:
+        return MarketRate(
+            id=record.id,
+            source=RateSource(record.source),
+            currency_pair=record.currency_pair,
+            rate=record.rate,
+            fetched_at=record.fetched_at,
         )

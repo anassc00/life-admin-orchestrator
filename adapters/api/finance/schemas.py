@@ -651,3 +651,13 @@ class MonthlySnapshotSchema(Schema):
     savings_usd: Decimal
     net_worth_usd: Decimal
     computed_at: datetime.datetime
+
+
+# BL3 — Reference market rates
+
+
+class MarketRateSchema(Schema):
+    source: str
+    currency_pair: str
+    rate: Decimal
+    fetched_at: datetime.datetime

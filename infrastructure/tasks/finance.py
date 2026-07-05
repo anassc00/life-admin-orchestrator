@@ -1,3 +1,5 @@
+from datetime import UTC
+
 from celery import shared_task
 
 from infrastructure.di import (
@@ -29,6 +31,54 @@ def generate_recurring_transactions_task() -> dict:
     uc = get_execute_recurring_transactions_use_case()
     created, skipped = uc.execute(date.today())
     return {"created": created, "skipped": skipped}
+
+
+@shared_task(name="tasks.finance.fetch_market_rates", bind=True, max_retries=2)
+def fetch_market_rates_task(self) -> dict:
+    """BL3 — Fetch BCV exchange rates 3x/day and persist to DB.
+
+    Fetches USD/VES from ve.dolarapi.com/v1/dolares/oficial (BCV official rate).
+    Configure via Django admin › Periodic Tasks: cron 0 8,14,20 * * *.
+    Old records > 30 days are cleaned up on each run.
+    """
+    from datetime import datetime, timedelta
+    from decimal import Decimal
+
+    import requests
+
+    from domain.entities.finance import MarketRate, RateSource
+    from infrastructure.repositories.finance import DjangoMarketRateRepository
+
+    repo = DjangoMarketRateRepository()
+    now = datetime.now(tz=UTC)
+    fetched: list[str] = []
+    errors: list[str] = []
+
+    try:
+        response = requests.get("https://ve.dolarapi.com/v1/dolares/oficial", timeout=10)
+        response.raise_for_status()
+        data = response.json()
+        # API returns: {"promedio": "...", "compra": "...", "venta": "...", "fuente": "BCV", ...}
+        rate_value = data.get("promedio") or data.get("venta")
+        if rate_value:
+            repo.save(
+                MarketRate(
+                    source=RateSource.BCV,
+                    currency_pair="USD/VES",
+                    rate=Decimal(str(rate_value)),
+                    fetched_at=now,
+                )
+            )
+            fetched.append("USD/VES")
+    except Exception as exc:
+        errors.append(f"BCV fetch failed: {exc}")
+        raise self.retry(exc=exc, countdown=60)
+
+    # Cleanup records older than 30 days
+    cutoff = now - timedelta(days=30)
+    deleted = repo.delete_older_than(cutoff)
+
+    return {"fetched": fetched, "errors": errors, "cleaned_up": deleted}
 
 
 @shared_task(name="tasks.finance.generate_monthly_snapshot")

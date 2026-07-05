@@ -337,3 +337,23 @@ class MonthlySnapshotModel(models.Model):
 
     def __str__(self) -> str:
         return f"MonthlySnapshot({self.year}-{self.month:02d}, user={self.user_id})"
+
+
+# BL3 — Reference market rates fetched from external APIs
+
+
+class MarketRateModel(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    source = models.CharField(max_length=20)  # "bcv" or "binance"
+    currency_pair = models.CharField(max_length=20)  # e.g. "USD/VES", "EUR/VES"
+    rate = models.DecimalField(max_digits=20, decimal_places=6)
+    fetched_at = models.DateTimeField(db_index=True)
+
+    class Meta:
+        db_table = "market_rates"
+        indexes = [
+            models.Index(fields=["source", "currency_pair", "fetched_at"]),
+        ]
+
+    def __str__(self) -> str:
+        return f"MarketRate({self.source}, {self.currency_pair}={self.rate})"

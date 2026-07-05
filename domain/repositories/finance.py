@@ -1,5 +1,5 @@
 from abc import ABC, abstractmethod
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 from uuid import UUID
 
@@ -9,8 +9,10 @@ from domain.entities.finance import (
     Expense,
     ExpenseCategory,
     Invoice,
+    MarketRate,
     MonthlySnapshot,
     PlannedItem,
+    RateSource,
     RecurringTransaction,
     SavingsDeposit,
     SavingsDistributionPlan,
@@ -312,3 +314,24 @@ class MonthlySnapshotRepository(ABC):
 
     @abstractmethod
     def list_by_user(self, user_id: UUID) -> list[MonthlySnapshot]: ...
+
+
+# BL3 — Reference market rates
+
+
+class MarketRateRepository(ABC):
+    @abstractmethod
+    def save(self, rate: MarketRate) -> None: ...
+
+    @abstractmethod
+    def get_latest(self, source: RateSource, currency_pair: str) -> MarketRate | None: ...
+
+    @abstractmethod
+    def list_latest_all(self) -> list[MarketRate]:
+        """Return the latest rate per (source, currency_pair) combination."""
+        ...
+
+    @abstractmethod
+    def delete_older_than(self, cutoff: datetime) -> int:
+        """Delete records older than cutoff. Returns the count of deleted records."""
+        ...

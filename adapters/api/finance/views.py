@@ -40,6 +40,7 @@ from adapters.api.finance.schemas import (
     IncomeRegisteredResponseSchema,
     InvoiceCreatedResponseSchema,
     InvoiceProcessedResponseSchema,
+    MarketRateSchema,
     MonthlyFinancialSummarySchema,
     MonthlyReportResponseSchema,
     MonthlySnapshotSchema,
@@ -164,6 +165,7 @@ from infrastructure.di import (
     get_generate_monthly_report_use_case,
     get_generate_monthly_snapshot_use_case,
     get_get_budget_plan_use_case,
+    get_latest_market_rates_use_case,
     get_list_recurring_transactions_use_case,
     get_monthly_financial_summary_use_case,
     get_net_worth_use_case,
@@ -1711,3 +1713,29 @@ def generate_monthly_snapshot(request, payload: GenerateSnapshotRequest):
         net_worth_usd=snapshot.net_worth_usd,
         computed_at=snapshot.computed_at,
     )
+
+
+# BL3 — Reference market rates
+
+
+@router.get(
+    "/market-rates/latest",
+    response={HTTPStatus.OK: list[MarketRateSchema], HTTPStatus.UNAUTHORIZED: ErrorResponse},
+    summary="Get latest reference market rates (BCV)",
+)
+def get_latest_market_rates(request):
+    user_id_str = request.session.get("user_id")
+    if not user_id_str:
+        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
+
+    uc = get_latest_market_rates_use_case()
+    rates = uc.execute()
+    return HTTPStatus.OK, [
+        MarketRateSchema(
+            source=r.source.value,
+            currency_pair=r.currency_pair,
+            rate=r.rate,
+            fetched_at=r.fetched_at,
+        )
+        for r in rates
+    ]

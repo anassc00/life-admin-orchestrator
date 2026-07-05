@@ -47,6 +47,7 @@ from application.use_cases.finance.get_expense_breakdown import GetExpenseBreakd
 from application.use_cases.finance.get_expense_categories import GetExpenseCategoriesUseCase
 from application.use_cases.finance.get_finance_dashboard import GetFinanceDashboardUseCase
 from application.use_cases.finance.get_finance_trend import GetFinanceTrendUseCase
+from application.use_cases.finance.get_latest_market_rates import GetLatestMarketRatesUseCase
 from application.use_cases.finance.get_monthly_financial_summary import (
     GetMonthlyFinancialSummaryUseCase,
 )
@@ -78,6 +79,12 @@ from application.use_cases.finance.suggest_savings_distribution import (
     SuggestSavingsDistributionUseCase,
 )
 from application.use_cases.finance.update_account import UpdateAccountUseCase
+from application.use_cases.notifications.create_notification import CreateNotificationUseCase
+from application.use_cases.notifications.get_user_notifications import GetUserNotificationsUseCase
+from application.use_cases.notifications.mark_all_notifications_read import (
+    MarkAllNotificationsReadUseCase,
+)
+from application.use_cases.notifications.mark_notification_read import MarkNotificationReadUseCase
 from application.use_cases.users.authenticate_user import AuthenticateUserUseCase
 from application.use_cases.users.change_password import ChangePasswordUseCase
 from application.use_cases.users.get_user_profile import GetUserProfileUseCase
@@ -91,6 +98,7 @@ from infrastructure.repositories.finance import (
     DjangoExpenseCategoryRepository,
     DjangoExpenseRepository,
     DjangoInvoiceRepository,
+    DjangoMarketRateRepository,
     DjangoMonthlySnapshotRepository,
     DjangoRecurringTransactionRepository,
     DjangoSavingsDepositRepository,
@@ -99,6 +107,7 @@ from infrastructure.repositories.finance import (
     DjangoTransactionRepository,
     DjangoUserExchangeRateRepository,
 )
+from infrastructure.repositories.notifications import DjangoNotificationRepository
 from infrastructure.repositories.user import (
     DjangoPasswordHasher,
     DjangoPasswordResetTokenRepository,
@@ -509,3 +518,33 @@ def get_generate_monthly_snapshot_use_case() -> GenerateMonthlySnapshotUseCase:
         account_repo=DjangoAccountRepository(),
         snapshot_repo=DjangoMonthlySnapshotRepository(),
     )
+
+
+# ─────────────────────────────────────────────
+# BL3 — Market rates
+# ─────────────────────────────────────────────
+
+
+def get_latest_market_rates_use_case() -> GetLatestMarketRatesUseCase:
+    return GetLatestMarketRatesUseCase(market_rate_repo=DjangoMarketRateRepository())
+
+
+# ─────────────────────────────────────────────
+# BL1 — Notifications
+# ─────────────────────────────────────────────
+
+
+def get_create_notification_use_case() -> CreateNotificationUseCase:
+    return CreateNotificationUseCase(notification_repo=DjangoNotificationRepository())
+
+
+def get_user_notifications_use_case() -> GetUserNotificationsUseCase:
+    return GetUserNotificationsUseCase(notification_repo=DjangoNotificationRepository())
+
+
+def get_mark_notification_read_use_case() -> MarkNotificationReadUseCase:
+    return MarkNotificationReadUseCase(notification_repo=DjangoNotificationRepository())
+
+
+def get_mark_all_notifications_read_use_case() -> MarkAllNotificationsReadUseCase:
+    return MarkAllNotificationsReadUseCase(notification_repo=DjangoNotificationRepository())
