@@ -5,12 +5,14 @@ from ninja import Router
 
 from adapters.api.users.schemas import (
     ChangePasswordRequest,
+    CreateTokenRequest,
     ErrorResponse,
     LoginRequest,
     RegisterRequest,
     ResetPasswordConfirmSchema,
     ResetPasswordRequestResponseSchema,
     ResetPasswordRequestSchema,
+    TokenResponse,
     UpdateProfileRequest,
     UserResponse,
 )
@@ -289,3 +291,66 @@ def password_reset_confirm(request, payload: ResetPasswordConfirmSchema):
 def logout(request):
     request.session.flush()
     return HTTPStatus.OK, {"detail": "Logged out successfully."}
+
+
+@router.post(
+    "/token",
+    response={
+        HTTPStatus.CREATED: TokenResponse,
+        HTTPStatus.UNAUTHORIZED: ErrorResponse,
+    },
+    summary="Issue a bearer token for mobile / API clients (CP1)",
+)
+def create_token(request, payload: CreateTokenRequest):
+    """Authenticate with email+password and receive a long-lived bearer token.
+
+    Include the token in subsequent requests as: Authorization: Bearer <token>
+    """
+    import hashlib
+    import secrets
+
+    from infrastructure.django_app.models.api_token import APITokenModel
+
+    uc = get_authenticate_user_use_case()
+    try:
+        result = uc.execute(AuthenticateUserCommand(email=payload.email, password=payload.password))
+    except InvalidCredentialsError as exc:
+        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail=str(exc))
+
+    raw_token = secrets.token_hex(32)
+    token_hash = hashlib.sha256(raw_token.encode()).hexdigest()
+    APITokenModel.objects.create(
+        user_id=result.user_id,
+        token_hash=token_hash,
+        name=payload.name,
+    )
+    return HTTPStatus.CREATED, TokenResponse(
+        token=raw_token,
+        user_id=result.user_id,
+        email=result.email,
+        full_name=result.full_name,
+    )
+
+
+@router.delete(
+    "/token",
+    response={HTTPStatus.OK: dict, HTTPStatus.UNAUTHORIZED: ErrorResponse},
+    summary="Revoke the current bearer token",
+)
+def revoke_token(request):
+    """Deactivate the bearer token used in this request."""
+    import hashlib
+
+    from infrastructure.django_app.models.api_token import APITokenModel
+
+    auth_header = request.META.get("HTTP_AUTHORIZATION", "")
+    if not auth_header.startswith("Bearer "):
+        err, _ = _require_auth(request)
+        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail=err or "No bearer token provided.")
+
+    raw_token = auth_header[7:].strip()
+    token_hash = hashlib.sha256(raw_token.encode()).hexdigest()
+    updated = APITokenModel.objects.filter(token_hash=token_hash).update(is_active=False)
+    if not updated:
+        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Token not found.")
+    return HTTPStatus.OK, {"detail": "Token revoked."}

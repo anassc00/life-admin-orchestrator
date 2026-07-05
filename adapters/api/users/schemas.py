@@ -49,3 +49,16 @@ class ResetPasswordRequestResponseSchema(Schema):
 class ResetPasswordConfirmSchema(Schema):
     token: UUID
     new_password: str
+
+
+class CreateTokenRequest(Schema):
+    email: str
+    password: str
+    name: str = "mobile"
+
+
+class TokenResponse(Schema):
+    token: str
+    user_id: UUID
+    email: str
+    full_name: str

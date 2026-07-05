@@ -19,6 +19,7 @@ dependencies = [
     "redis>=5.0,<6.0",
     "gunicorn>=22.0,<24.0",
     "dj-database-url>=2.2,<3.0",
+    "django-cors-headers>=4.3,<5.0",
 ]
 
 [project.optional-dependencies]
