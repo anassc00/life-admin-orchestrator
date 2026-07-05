@@ -1,6 +1,6 @@
-# Life Admin Orchestrator
+# Life Admin Orchestrator ![v2.0.0](https://img.shields.io/badge/version-2.0.0-7c3aed)
 
-ERP personal de finanzas construido con Clean Architecture en Django. Controla ingresos, gastos, ahorros, presupuestos y facturas en un solo lugar, con soporte multi-moneda (USD / USDT / VES / MXN).
+ERP personal de finanzas construido con Clean Architecture en Django. Controla ingresos, gastos, ahorros, presupuestos y facturas en un solo lugar, con soporte multi-moneda (USD / USDT / VES / MXN). Incluye app móvil crossplatform con Expo / React Native.
 
 ---
 
@@ -11,7 +11,8 @@ ERP personal de finanzas construido con Clean Architecture en Django. Controla i
 | API | Django 5.2 + Django Ninja (Pydantic v2) |
 | Base de datos | PostgreSQL 16 |
 | Cola de tareas | Celery 5 + Redis |
-| Frontend | Django Templates + Vanilla JS (sin frameworks) |
+| Frontend web | Django Templates + Vanilla JS |
+| App móvil | Expo SDK 57 + React Native 0.86 (iOS / Android / Web) |
 | Tests | pytest + pytest-django |
 
 ---
@@ -61,6 +62,7 @@ life-admin-orchestrator/
 
 - Python 3.12+
 - Docker (para PostgreSQL + Redis locales)
+- Node 20+ con pnpm (para la app móvil)
 
 ### 1. Instalar dependencias
 
@@ -95,6 +97,30 @@ Abrir `http://localhost:8000/` — registrar un usuario y explorar el dashboard.
 ```bash
 .venv/bin/celery -A config worker --loglevel=info
 ```
+
+---
+
+## App móvil (Expo)
+
+El directorio `frontend/` contiene la app Expo (React Native + Expo Router v4) que consume la API en `/api/v1/`.
+
+### Prerrequisitos
+
+- Node 20+
+- pnpm (`npm install -g pnpm`)
+
+### Correr la app
+
+```bash
+cd frontend
+pnpm install      # primera vez
+pnpm start        # abre Expo Go en el dispositivo o emulador
+pnpm android      # Android
+pnpm ios          # iOS (requiere macOS + Xcode)
+pnpm web          # navegador
+```
+
+Ver `frontend/AGENTS.md` para notas sobre la versión exacta de Expo SDK.
 
 ---
 
