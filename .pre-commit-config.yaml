@@ -40,7 +40,12 @@ repos:
         name: mypy
         entry: .venv/bin/mypy
         language: system
-        types: [python]
-        args: [--config-file=pyproject.toml]
+        args:
+          - --config-file=pyproject.toml
+          - domain
+          - application
+          - adapters
+          - infrastructure
+          - config
         pass_filenames: false
         stages: [pre-push]
