@@ -5,7 +5,7 @@ import Constants from "expo-constants";
 const ENV_URL = process.env.EXPO_PUBLIC_API_URL;
 
 // Expo Go on a physical device can't reach localhost — use your LAN IP.
-const DEV_FALLBACK = "http://localhost:8000";
+const DEV_FALLBACK = "http://192.168.0.199:8081";
 
 export const API_BASE_URL = ENV_URL ?? DEV_FALLBACK;
 
