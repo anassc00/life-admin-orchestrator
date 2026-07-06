@@ -1,18 +1,27 @@
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { useDashboard } from "@/features/finance/useFinance";
-
-function StatCard({ label, value }: { label: string; value: string }) {
-  return (
-    <View style={styles.statCard}>
-      <Text style={styles.statLabel}>{label}</Text>
-      <Text style={styles.statValue}>{value}</Text>
-    </View>
-  );
-}
+import { colors as c } from "@/lib/theme/tokens";
 
 function fmt(usd: number) {
   return `$${usd.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+
+function StatCard({
+  label,
+  value,
+  accent,
+}: {
+  label: string;
+  value: string;
+  accent?: string;
+}) {
+  return (
+    <View style={styles.statCard}>
+      <Text style={styles.statLabel}>{label}</Text>
+      <Text style={[styles.statValue, accent ? { color: accent } : {}]}>{value}</Text>
+    </View>
+  );
 }
 
 export default function DashboardScreen() {
@@ -21,7 +30,7 @@ export default function DashboardScreen() {
   if (loading) {
     return (
       <View style={styles.center}>
-        <ActivityIndicator color="#a78bfa" size="large" />
+        <ActivityIndicator color={c.primaryLight} size="large" />
       </View>
     );
   }
@@ -38,15 +47,23 @@ export default function DashboardScreen() {
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
       <Text style={styles.heading}>Dashboard</Text>
 
-      <View style={styles.statsRow}>
-        <StatCard label="Net Worth" value={fmt(dashboard.total_balance_usd)} />
-        <StatCard label="Income" value={fmt(dashboard.income_this_month_usd)} />
-      </View>
-      <View style={styles.statsRow}>
-        <StatCard label="Expenses" value={fmt(dashboard.expenses_this_month_usd)} />
-        <StatCard label="Savings" value={fmt(dashboard.savings_this_month_usd)} />
+      {/* Net worth */}
+      <View style={styles.netWorthCard}>
+        <Text style={styles.netWorthLabel}>Net Worth</Text>
+        <Text style={styles.netWorthValue}>{fmt(dashboard.total_balance_usd)}</Text>
       </View>
 
+      {/* Monthly stats */}
+      <View style={styles.statsRow}>
+        <StatCard label="Income" value={fmt(dashboard.income_this_month_usd)} accent={c.income} />
+        <StatCard label="Expenses" value={fmt(dashboard.expenses_this_month_usd)} accent={c.expense} />
+      </View>
+      <View style={styles.statsRow}>
+        <StatCard label="Savings" value={fmt(dashboard.savings_this_month_usd)} accent={c.savings} />
+        <StatCard label="Accounts" value={String(dashboard.accounts.length)} />
+      </View>
+
+      {/* Account list */}
       <Text style={styles.sectionTitle}>Accounts</Text>
       {dashboard.accounts.map((acc) => (
         <View key={acc.account_id} style={styles.accountRow}>
@@ -64,31 +81,46 @@ export default function DashboardScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#1e1040" },
-  content: { padding: 20 },
-  center: { flex: 1, justifyContent: "center", alignItems: "center", backgroundColor: "#1e1040" },
-  heading: { fontSize: 24, fontWeight: "700", color: "#fff", marginBottom: 20 },
+  container: { flex: 1, backgroundColor: c.bg1 },
+  content: { padding: 20, paddingBottom: 40 },
+  center: { flex: 1, justifyContent: "center", alignItems: "center", backgroundColor: c.bg1 },
+  heading: { fontSize: 24, fontWeight: "700", color: c.textWhite, marginBottom: 20 },
+  netWorthCard: {
+    backgroundColor: c.bg2,
+    borderRadius: 16,
+    padding: 20,
+    alignItems: "center",
+    marginBottom: 16,
+    borderWidth: 1,
+    borderColor: c.primaryBorder,
+  },
+  netWorthLabel: { color: c.primaryLight, fontSize: 13, marginBottom: 6 },
+  netWorthValue: { color: c.textWhite, fontSize: 32, fontWeight: "700" },
   statsRow: { flexDirection: "row", gap: 12, marginBottom: 12 },
   statCard: {
     flex: 1,
-    backgroundColor: "#2d1f6e",
+    backgroundColor: c.bg2,
     borderRadius: 12,
     padding: 16,
+    borderWidth: 1,
+    borderColor: c.border,
   },
-  statLabel: { color: "#a78bfa", fontSize: 12, marginBottom: 4 },
-  statValue: { color: "#fff", fontSize: 18, fontWeight: "700" },
-  sectionTitle: { color: "#fff", fontSize: 16, fontWeight: "600", marginTop: 16, marginBottom: 12 },
+  statLabel: { color: c.textMuted, fontSize: 12, marginBottom: 4 },
+  statValue: { color: c.textWhite, fontSize: 18, fontWeight: "700" },
+  sectionTitle: { color: c.textSoft, fontSize: 13, fontWeight: "600", marginTop: 16, marginBottom: 12, textTransform: "uppercase", letterSpacing: 0.5 },
   accountRow: {
-    backgroundColor: "#2d1f6e",
+    backgroundColor: c.bg2,
     borderRadius: 10,
     padding: 14,
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
     marginBottom: 8,
+    borderWidth: 1,
+    borderColor: c.border,
   },
-  accountName: { color: "#fff", fontWeight: "600" },
-  accountType: { color: "#9ca3af", fontSize: 12, marginTop: 2 },
-  accountBalance: { color: "#a78bfa", fontWeight: "700" },
-  errorText: { color: "#f87171" },
+  accountName: { color: c.text, fontWeight: "600" },
+  accountType: { color: c.textMuted, fontSize: 12, marginTop: 2 },
+  accountBalance: { color: c.primaryLight, fontWeight: "700" },
+  errorText: { color: c.expense },
 });

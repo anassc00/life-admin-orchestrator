@@ -1,13 +1,17 @@
-import { ActivityIndicator, FlatList, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from "react-native";
+import { useRouter } from "expo-router";
 
 import { useAccounts } from "@/features/finance/useFinance";
+import { colors as c } from "@/lib/theme/tokens";
 import type { AccountSummary } from "@/lib/api/types";
 
 function AccountCard({ item }: { item: AccountSummary }) {
   return (
     <View style={styles.card}>
-      <Text style={styles.name}>{item.name}</Text>
-      <Text style={styles.type}>{item.account_type}</Text>
+      <View style={styles.cardLeft}>
+        <Text style={styles.name}>{item.name}</Text>
+        <Text style={styles.type}>{item.account_type}</Text>
+      </View>
       <Text style={styles.balance}>
         {item.balance.toLocaleString("en-US", { minimumFractionDigits: 2 })} {item.currency}
       </Text>
@@ -15,48 +19,84 @@ function AccountCard({ item }: { item: AccountSummary }) {
   );
 }
 
-export default function FinanceScreen() {
-  const { accounts, loading, error } = useAccounts();
-
-  if (loading) {
-    return (
-      <View style={styles.center}>
-        <ActivityIndicator color="#a78bfa" size="large" />
-      </View>
-    );
-  }
-
-  if (error) {
-    return (
-      <View style={styles.center}>
-        <Text style={styles.errorText}>{error}</Text>
-      </View>
-    );
-  }
+export default function AccountsScreen() {
+  const router = useRouter();
+  const { accounts, loading, error, refresh } = useAccounts();
 
   return (
-    <FlatList
-      data={accounts}
-      keyExtractor={(a) => a.account_id}
-      renderItem={({ item }) => <AccountCard item={item} />}
-      contentContainerStyle={styles.list}
-      ListHeaderComponent={<Text style={styles.heading}>Accounts</Text>}
-    />
+    <View style={styles.container}>
+      {loading ? (
+        <View style={styles.center}>
+          <ActivityIndicator color={c.primaryLight} size="large" />
+        </View>
+      ) : error ? (
+        <View style={styles.center}>
+          <Text style={styles.errorText}>{error}</Text>
+          <Pressable style={styles.retryBtn} onPress={refresh}>
+            <Text style={styles.retryText}>Retry</Text>
+          </Pressable>
+        </View>
+      ) : (
+        <FlatList
+          data={accounts}
+          keyExtractor={(a) => a.account_id}
+          renderItem={({ item }) => <AccountCard item={item} />}
+          contentContainerStyle={styles.list}
+          ListHeaderComponent={<Text style={styles.heading}>Accounts</Text>}
+          ListEmptyComponent={
+            <Text style={styles.emptyText}>No accounts yet. Tap + to create one.</Text>
+          }
+          onRefresh={refresh}
+          refreshing={loading}
+        />
+      )}
+
+      {/* FAB: new account */}
+      <Pressable
+        style={styles.fab}
+        onPress={() => router.push("/(app)/finance/new-account")}
+      >
+        <Text style={styles.fabText}>+</Text>
+      </Pressable>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  center: { flex: 1, justifyContent: "center", alignItems: "center" },
-  list: { padding: 20 },
-  heading: { fontSize: 22, fontWeight: "700", color: "#fff", marginBottom: 16 },
+  container: { flex: 1, backgroundColor: c.bg1 },
+  center: { flex: 1, justifyContent: "center", alignItems: "center", gap: 12 },
+  list: { padding: 20, paddingBottom: 100 },
+  heading: { fontSize: 22, fontWeight: "700", color: c.textWhite, marginBottom: 16 },
   card: {
-    backgroundColor: "#2d1f6e",
+    backgroundColor: c.bg2,
     borderRadius: 12,
     padding: 16,
-    marginBottom: 12,
+    marginBottom: 10,
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    borderWidth: 1,
+    borderColor: c.border,
   },
-  name: { color: "#fff", fontWeight: "600", fontSize: 16 },
-  type: { color: "#9ca3af", fontSize: 12, marginTop: 2 },
-  balance: { color: "#a78bfa", fontWeight: "700", fontSize: 18, marginTop: 8 },
-  errorText: { color: "#f87171" },
+  cardLeft: { flex: 1 },
+  name: { color: c.text, fontWeight: "600", fontSize: 15 },
+  type: { color: c.textMuted, fontSize: 12, marginTop: 2 },
+  balance: { color: c.primaryLight, fontWeight: "700", fontSize: 16 },
+  emptyText: { color: c.textMuted, textAlign: "center", marginTop: 40 },
+  errorText: { color: c.expense },
+  retryBtn: { marginTop: 12, paddingHorizontal: 20, paddingVertical: 8, backgroundColor: c.bg2, borderRadius: 8 },
+  retryText: { color: c.text },
+  fab: {
+    position: "absolute",
+    bottom: 28,
+    right: 24,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: c.primary,
+    justifyContent: "center",
+    alignItems: "center",
+    elevation: 8,
+  },
+  fabText: { color: "#fff", fontSize: 28, lineHeight: 32 },
 });

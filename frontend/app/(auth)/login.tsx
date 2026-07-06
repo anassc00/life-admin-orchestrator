@@ -9,11 +9,14 @@ import {
   TextInput,
   View,
 } from "react-native";
+import { useRouter } from "expo-router";
 
 import { useAuth } from "@/features/auth/authStore";
+import { colors as c } from "@/lib/theme/tokens";
 
 export default function LoginScreen() {
   const { state, signIn } = useAuth();
+  const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
 
@@ -36,7 +39,7 @@ export default function LoginScreen() {
         <TextInput
           style={styles.input}
           placeholder="Email"
-          placeholderTextColor="#9ca3af"
+          placeholderTextColor={c.textMuted}
           keyboardType="email-address"
           autoCapitalize="none"
           autoComplete="email"
@@ -46,7 +49,7 @@ export default function LoginScreen() {
         <TextInput
           style={styles.input}
           placeholder="Password"
-          placeholderTextColor="#9ca3af"
+          placeholderTextColor={c.textMuted}
           secureTextEntry
           autoComplete="current-password"
           value={password}
@@ -64,6 +67,10 @@ export default function LoginScreen() {
             <Text style={styles.buttonText}>Sign in</Text>
           )}
         </Pressable>
+
+        <Pressable style={styles.link} onPress={() => router.push("/(auth)/register")}>
+          <Text style={styles.linkText}>New user? Create an account</Text>
+        </Pressable>
       </View>
     </KeyboardAvoidingView>
   );
@@ -72,38 +79,40 @@ export default function LoginScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#1e1040",
+    backgroundColor: c.bg1,
     justifyContent: "center",
     padding: 24,
   },
   card: {
-    backgroundColor: "#2d1f6e",
+    backgroundColor: c.bg2,
     borderRadius: 16,
     padding: 28,
   },
   title: {
     fontSize: 28,
     fontWeight: "700",
-    color: "#fff",
+    color: c.textWhite,
     textAlign: "center",
     marginBottom: 4,
   },
   subtitle: {
     fontSize: 14,
-    color: "#a78bfa",
+    color: c.primaryLight,
     textAlign: "center",
     marginBottom: 28,
   },
   input: {
-    backgroundColor: "#1e1040",
+    backgroundColor: c.bg1,
     borderRadius: 8,
     padding: 14,
-    color: "#fff",
+    color: c.text,
     marginBottom: 12,
     fontSize: 15,
+    borderWidth: 1,
+    borderColor: c.border,
   },
   button: {
-    backgroundColor: "#7c3aed",
+    backgroundColor: c.primary,
     borderRadius: 8,
     padding: 15,
     alignItems: "center",
@@ -117,8 +126,16 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     fontSize: 16,
   },
+  link: {
+    marginTop: 16,
+    alignItems: "center",
+  },
+  linkText: {
+    color: c.primaryLight,
+    fontSize: 13,
+  },
   error: {
-    color: "#f87171",
+    color: c.expense,
     marginBottom: 12,
     fontSize: 13,
     textAlign: "center",

@@ -1,18 +1,23 @@
 import { Tabs } from "expo-router";
+import { colors as c } from "@/lib/theme/tokens";
 
 export default function AppLayout() {
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarStyle: { backgroundColor: "#1e1040", borderTopColor: "#2d1f6e" },
-        tabBarActiveTintColor: "#a78bfa",
-        tabBarInactiveTintColor: "#6b7280",
+        tabBarStyle: { backgroundColor: c.bg1, borderTopColor: c.bg2 },
+        tabBarActiveTintColor: c.primaryLight,
+        tabBarInactiveTintColor: c.textDim,
       }}
     >
       <Tabs.Screen name="index" options={{ title: "Dashboard" }} />
-      <Tabs.Screen name="finance" options={{ title: "Finance" }} />
+      <Tabs.Screen name="transactions" options={{ title: "Transactions" }} />
+      <Tabs.Screen name="finance" options={{ title: "Accounts" }} />
+      <Tabs.Screen name="savings" options={{ title: "Savings" }} />
       <Tabs.Screen name="profile" options={{ title: "Profile" }} />
+      {/* Reports is accessible from Profile — not a standalone tab */}
+      <Tabs.Screen name="reports" options={{ href: null }} />
     </Tabs>
   );
 }

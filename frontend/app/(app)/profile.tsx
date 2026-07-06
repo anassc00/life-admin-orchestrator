@@ -1,13 +1,16 @@
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useRouter } from "expo-router";
 
 import { useAuth } from "@/features/auth/authStore";
+import { colors as c } from "@/lib/theme/tokens";
 
 export default function ProfileScreen() {
   const { state, signOut } = useAuth();
+  const router = useRouter();
   const user = state.user;
 
   return (
-    <View style={styles.container}>
+    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
       <Text style={styles.heading}>Profile</Text>
 
       {user && (
@@ -18,36 +21,60 @@ export default function ProfileScreen() {
         </View>
       )}
 
+      {/* Reports link */}
+      <Pressable style={styles.menuItem} onPress={() => router.push("/(app)/reports/")}>
+        <Text style={styles.menuLabel}>Annual Report</Text>
+        <Text style={styles.menuArrow}>›</Text>
+      </Pressable>
+
+      <View style={styles.divider} />
+
       <Pressable style={styles.logoutButton} onPress={signOut}>
         <Text style={styles.logoutText}>Sign out</Text>
       </Pressable>
-    </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#1e1040", padding: 24 },
-  heading: { fontSize: 24, fontWeight: "700", color: "#fff", marginBottom: 20 },
+  container: { flex: 1, backgroundColor: c.bg1 },
+  content: { padding: 24, paddingBottom: 60 },
+  heading: { fontSize: 24, fontWeight: "700", color: c.textWhite, marginBottom: 20 },
   card: {
-    backgroundColor: "#2d1f6e",
+    backgroundColor: c.bg2,
     borderRadius: 12,
     padding: 20,
     marginBottom: 24,
+    borderWidth: 1,
+    borderColor: c.border,
   },
-  name: { color: "#fff", fontSize: 18, fontWeight: "700" },
-  email: { color: "#9ca3af", marginTop: 4 },
+  name: { color: c.text, fontSize: 18, fontWeight: "700" },
+  email: { color: c.textMuted, marginTop: 4 },
   badge: {
     marginTop: 8,
-    color: "#a78bfa",
+    color: c.primaryLight,
     fontWeight: "600",
     fontSize: 12,
     textTransform: "uppercase",
   },
+  menuItem: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingVertical: 16,
+    borderBottomWidth: 1,
+    borderColor: c.border,
+  },
+  menuLabel: { color: c.text, fontSize: 15 },
+  menuArrow: { color: c.textMuted, fontSize: 18 },
+  divider: { height: 24 },
   logoutButton: {
-    backgroundColor: "#7f1d1d",
+    backgroundColor: "rgba(239, 68, 68, 0.12)",
     borderRadius: 8,
     padding: 15,
     alignItems: "center",
+    borderWidth: 1,
+    borderColor: c.danger,
   },
-  logoutText: { color: "#fff", fontWeight: "600" },
+  logoutText: { color: c.danger, fontWeight: "600" },
 });
