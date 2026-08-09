@@ -4,6 +4,7 @@
  * All requests go to /api/v1/ (CP2 stable contract) and include the
  * bearer token from secure storage (CP1).
  */
+import { Platform } from "react-native";
 import * as SecureStore from "expo-secure-store";
 
 import { API_V1 } from "@/constants/config";
@@ -34,15 +35,26 @@ const TOKEN_KEY = "api_token";
 // ---------- Token helpers ----------
 
 export async function saveToken(token: string): Promise<void> {
-  await SecureStore.setItemAsync(TOKEN_KEY, token);
+  if (Platform.OS === "web") {
+    localStorage.setItem(TOKEN_KEY, token);
+  } else {
+    await SecureStore.setItemAsync(TOKEN_KEY, token);
+  }
 }
 
 export async function getToken(): Promise<string | null> {
+  if (Platform.OS === "web") {
+    return localStorage.getItem(TOKEN_KEY);
+  }
   return SecureStore.getItemAsync(TOKEN_KEY);
 }
 
 export async function deleteToken(): Promise<void> {
-  await SecureStore.deleteItemAsync(TOKEN_KEY);
+  if (Platform.OS === "web") {
+    localStorage.removeItem(TOKEN_KEY);
+  } else {
+    await SecureStore.deleteItemAsync(TOKEN_KEY);
+  }
 }
 
 // ---------- Core fetch wrapper ----------

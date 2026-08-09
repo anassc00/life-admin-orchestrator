@@ -1,0 +1,32 @@
+# Secrets — NEVER bake into the image
+.env
+.env.*
+
+# VCS / envs / caches
+.git
+.github
+.venv
+.mypy_cache
+.pytest_cache
+.ruff_cache
+__pycache__
+*.py[cod]
+*.sqlite3
+*.dump
+
+# Frontend (built separately with EAS)
+frontend
+
+# Local tooling / docs
+.claude
+.opencode
+docs
+releases
+tests
+staticfiles
+*.egg-info
+docker-compose.yml
+Dockerfile
+IMPROVEMENTS.md
+PENDING_TASK.md
+README.md

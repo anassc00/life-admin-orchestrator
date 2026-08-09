@@ -1,0 +1,76 @@
+# Render Blueprint — provisions Postgres, Key Value (Valkey), web, and worker.
+# Docs: https://render.com/docs/blueprint-spec
+#
+# NOTE (verified 2026-07): background workers have NO free plan (~$7/mo),
+# so Celery beat runs EMBEDDED in the worker (--beat) to keep it to one
+# paid service. Split beat into its own service only if you scale to >1 worker.
+
+databases:
+  - name: life-admin-db
+    databaseName: life_admin
+    user: life_admin
+    plan: free # expires after 30 days (+14 grace) — upgrade for real use
+
+services:
+  # ── Key Value (Valkey — drop-in Redis replacement) ─────────────────────────
+  - type: keyvalue
+    name: life-admin-redis
+    plan: free
+    ipAllowList: []
+
+  # ── Django Web ──────────────────────────────────────────────────────────────
+  - type: web
+    name: life-admin-web
+    plan: free
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health/
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: life-admin-db
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          name: life-admin-redis
+          type: keyvalue
+          property: connectionString
+      - key: DJANGO_SETTINGS_MODULE
+        value: config.settings.production
+      - key: SECRET_KEY
+        generateValue: true
+      - key: ALLOWED_HOSTS
+        value: life-admin-web.onrender.com
+      - key: CORS_ALLOWED_ORIGINS
+        value: https://life-admin-web.onrender.com
+      - key: DEBUG
+        value: "False"
+      - key: ANTHROPIC_API_KEY
+        sync: false # set manually in Render dashboard
+
+  # ── Celery Worker (+ embedded beat) ─────────────────────────────────────────
+  - type: worker
+    name: life-admin-worker
+    plan: starter # workers have no free tier
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    dockerCommand: celery -A config worker --beat --loglevel=info --concurrency=2 --scheduler django_celery_beat.schedulers:DatabaseScheduler
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: life-admin-db
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          name: life-admin-redis
+          type: keyvalue
+          property: connectionString
+      - key: DJANGO_SETTINGS_MODULE
+        value: config.settings.production
+      - key: SECRET_KEY
+        fromService:
+          name: life-admin-web
+          type: web
+          envVarKey: SECRET_KEY
+      - key: ANTHROPIC_API_KEY
+        sync: false

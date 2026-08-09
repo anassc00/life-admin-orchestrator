@@ -60,42 +60,46 @@ life-admin-orchestrator/
 
 ### Prerrequisitos
 
-- Python 3.12+
+- Python 3.12+ y [uv](https://docs.astral.sh/uv/)
 - Docker (para PostgreSQL + Redis locales)
 - Node 20+ con pnpm (para la app móvil)
 
-### 1. Instalar dependencias
+### Inicio rápido (recomendado)
+
+Un solo script levanta todo — Postgres + Redis (Docker), dependencias, migraciones, backend en `:8001` y la app Expo:
 
 ```bash
-python -m venv .venv
-source .venv/bin/activate    # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
+scripts/dev.sh                 # backend + frontend
+scripts/dev.sh --backend-only  # solo Django (+ servicios)
+scripts/dev.sh --frontend-only # solo Expo
+scripts/dev.sh --celery        # además, worker Celery (+beat embebido)
 ```
 
-### 2. Iniciar servicios
+`Ctrl+C` detiene todos los procesos. El backend corre en `0.0.0.0:8001` para que dispositivos físicos en la LAN puedan alcanzarlo (es el puerto que espera la app móvil).
+
+### Paso a paso (manual)
 
 ```bash
+# 1. Dependencias
+uv sync --extra dev
+
+# 2. Servicios
 docker compose up db redis -d
+
+# 3. Migraciones
+uv run python manage.py migrate
+
+# 4. Servidor
+uv run python manage.py runserver 0.0.0.0:8001
 ```
 
-### 3. Aplicar migraciones
+Abrir `http://localhost:8001/` — registrar un usuario y explorar el dashboard. Health check en `/health/`.
+
+### (Opcional) Worker Celery
 
 ```bash
-.venv/bin/python manage.py migrate
-```
-
-### 4. Correr el servidor
-
-```bash
-.venv/bin/python manage.py runserver
-```
-
-Abrir `http://localhost:8000/` — registrar un usuario y explorar el dashboard.
-
-### 5. (Opcional) Worker Celery
-
-```bash
-.venv/bin/celery -A config worker --loglevel=info
+uv run celery -A config worker --beat --loglevel=info \
+  --scheduler django_celery_beat.schedulers:DatabaseScheduler
 ```
 
 ---
@@ -130,10 +134,10 @@ Los tests unitarios no necesitan base de datos — usan repositorios en memoria.
 
 ```bash
 # Unit tests (rápidos, sin DB)
-.venv/bin/pytest tests/unit/ -q
+uv run pytest tests/unit/ -q
 
 # Suite completa (necesita DB corriendo)
-.venv/bin/pytest -q
+uv run pytest -q
 ```
 
 ---
@@ -255,4 +259,20 @@ SECRET_KEY=your-secret-key
 DATABASE_URL=postgresql://user:pass@localhost:5432/life_admin
 REDIS_URL=redis://localhost:6379/0
 DEBUG=True
+ALLOWED_HOSTS=localhost,127.0.0.1
+CORS_ALLOWED_ORIGINS=            # ej: https://mi-dominio.com (vacío en dev)
+ANTHROPIC_API_KEY=sk-ant-...
 ```
+
+---
+
+## Deploy (Render.com)
+
+El proyecto incluye infraestructura como código para [Render](https://render.com):
+
+- **`render.yaml`** — blueprint que provisiona Postgres, Key Value (Valkey), el web service (Docker + gunicorn) y el worker Celery con beat embebido.
+- **`Dockerfile`** — build reproducible con `uv sync --frozen`, `collectstatic` en build y arranque vía `scripts/start.sh` (migraciones + gunicorn).
+- **`/health/`** — endpoint de health check que usa Render.
+- **App móvil** — los perfiles `preview` y `production` de `frontend/eas.json` apuntan a la URL de Render vía `EXPO_PUBLIC_API_URL`.
+
+Guía completa (pasos, variables, caveats del free tier y auditoría del repo): ver **[IMPROVEMENTS.md](IMPROVEMENTS.md)**.

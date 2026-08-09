@@ -3,6 +3,7 @@ from django.urls import path
 from ninja import NinjaAPI
 
 from adapters.api.finance.views import router as finance_router
+from adapters.api.health import health
 from adapters.api.notifications.views import router as notifications_router
 from adapters.api.users.views import router as users_router
 from infrastructure.django_app import views as v
@@ -30,6 +31,7 @@ api_v1.add_router("/finance", finance_router)
 api_v1.add_router("/notifications", notifications_router)
 
 urlpatterns = [
+    path("health/", health, name="health"),
     path("", v.landing, name="landing"),
     path("register/", v.register_page, name="register"),
     path("login/", v.login_page, name="login"),

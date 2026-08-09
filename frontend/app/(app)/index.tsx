@@ -3,8 +3,8 @@ import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from "react-nat
 import { useDashboard } from "@/features/finance/useFinance";
 import { colors as c } from "@/lib/theme/tokens";
 
-function fmt(usd: number) {
-  return `$${usd.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+function fmt(usd: number | undefined | null) {
+  return `$${(usd ?? 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
 function StatCard({
@@ -60,19 +60,19 @@ export default function DashboardScreen() {
       </View>
       <View style={styles.statsRow}>
         <StatCard label="Savings" value={fmt(dashboard.savings_this_month_usd)} accent={c.savings} />
-        <StatCard label="Accounts" value={String(dashboard.accounts.length)} />
+        <StatCard label="Accounts" value={String(dashboard.accounts?.length ?? 0)} />
       </View>
 
       {/* Account list */}
       <Text style={styles.sectionTitle}>Accounts</Text>
-      {dashboard.accounts.map((acc) => (
+      {(dashboard.accounts ?? []).map((acc) => (
         <View key={acc.account_id} style={styles.accountRow}>
           <View>
             <Text style={styles.accountName}>{acc.name}</Text>
             <Text style={styles.accountType}>{acc.account_type}</Text>
           </View>
           <Text style={styles.accountBalance}>
-            {acc.balance.toLocaleString("en-US", { minimumFractionDigits: 2 })} {acc.currency}
+            {(acc.balance ?? 0).toLocaleString("en-US", { minimumFractionDigits: 2 })} {acc.currency}
           </Text>
         </View>
       ))}
