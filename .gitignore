@@ -59,8 +59,6 @@ postgres_data/
 .ipynb_checkpoints/
 
 # Personal notes / local scratch files
-IMPROVEMENTS.md
-PENDING_TASK.md
 *.dump
 
 # Expo / Node
