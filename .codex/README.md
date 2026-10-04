@@ -13,6 +13,7 @@ Suggested commands in a Codex chat:
 - `$fix-backend` — diagnose and fix a backend failure.
 - `$check-arch` — check placement, naming, and imports.
 - `$code-review` — review the pending diff against project invariants.
+- `$strict-code-reviewer` — perform an adversarial review focused on real production faults.
 - `$test-gen` — write a failing unit test before implementation.
 - `$update-docs` — synchronize README, API, and architecture docs.
 - `$commit-pro` — stage, propose a Conventional Commit, and wait for confirmation.
