@@ -38,10 +38,11 @@ Django ORM models, concrete repositories, DI, Celery, external clients, and migr
 - `infrastructure/django_app/migrations/`: hand-written migrations.
 - `infrastructure/di.py`: use-case factories.
 - `tests/fakes/repositories.py`: in-memory implementations of every repository ABC.
-- `docs/architecture.md`: structural source of truth; `.opencode/` contains workflow
-  notes that should be kept consistent with it.
+- `docs/architecture.md`: structural source of truth for the application architecture.
 - `frontend/`: Expo SDK 57 client; its local `AGENTS.md` is authoritative for frontend
   edits.
+- Local development uses SQLite by default through `USE_SQLITE=true`; PostgreSQL remains
+  the deployment database and an opt-in local alternative.
 
 ## Quality commands
 
@@ -53,8 +54,9 @@ uv run ruff format .
 uv run mypy .
 ```
 
-Use the unit suite for domain/application work. The full suite may require the Docker
-database and Redis services. Do not run `manage.py migrate` as part of ordinary checks.
+Use the unit suite for domain/application work. Local development uses SQLite, while
+Docker PostgreSQL and Redis are available for full integration or production-like checks.
+Do not run `manage.py migrate` as part of ordinary checks.
 
 ## Change sequence
 

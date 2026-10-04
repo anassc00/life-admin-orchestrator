@@ -9,7 +9,7 @@ ERP personal de finanzas construido con Clean Architecture en Django. Controla i
 | Capa | Tecnología |
 |------|-----------|
 | API | Django 5.2 + Django Ninja (Pydantic v2) |
-| Base de datos | PostgreSQL 16 |
+| Base de datos | SQLite local / PostgreSQL 16 en despliegue |
 | Cola de tareas | Celery 5 + Redis |
 | Frontend web | Django Templates + Vanilla JS |
 | App móvil | Expo SDK 57 + React Native 0.86 (iOS / Android / Web) |
@@ -61,12 +61,12 @@ life-admin-orchestrator/
 ### Prerrequisitos
 
 - Python 3.12+ y [uv](https://docs.astral.sh/uv/)
-- Docker (para PostgreSQL + Redis locales)
+- Docker (solo Redis local; SQLite se usa para la base de datos de desarrollo)
 - Node 20+ con pnpm (para la app móvil)
 
 ### Inicio rápido (recomendado)
 
-Un solo script levanta todo — Postgres + Redis (Docker), dependencias, migraciones, backend en `:8001` y la app Expo:
+Un solo script levanta todo — SQLite, Redis (Docker), dependencias, migraciones, backend en `:8001` y la app Expo:
 
 ```bash
 scripts/dev.sh                 # backend + frontend
@@ -83,8 +83,9 @@ scripts/dev.sh --celery        # además, worker Celery (+beat embebido)
 # 1. Dependencias
 uv sync --extra dev
 
-# 2. Servicios
-docker compose up db redis -d
+# 2. Configuración local
+# .env.example ya selecciona SQLite con USE_SQLITE=true
+# Si habilitas Celery, el script inicia Redis automáticamente.
 
 # 3. Migraciones
 uv run python manage.py migrate
@@ -256,7 +257,9 @@ Copiar `.env.example` → `.env` y configurar:
 
 ```env
 SECRET_KEY=your-secret-key
-DATABASE_URL=postgresql://user:pass@localhost:5432/life_admin
+USE_SQLITE=true
+# Para usar PostgreSQL local deliberadamente, cambia USE_SQLITE=false y configura DATABASE_URL.
+# DATABASE_URL=postgresql://user:pass@localhost:5432/life_admin
 REDIS_URL=redis://localhost:6379/0
 DEBUG=True
 ALLOWED_HOSTS=localhost,127.0.0.1

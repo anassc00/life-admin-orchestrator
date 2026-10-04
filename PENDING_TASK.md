@@ -1,56 +1,81 @@
-/# Diagnostico profundo: Mobile app no conecta al backend
+# Deep diagnostic: mobile app cannot reach the backend
 
-## Contexto
+## Context
 
-La app Expo/React Native (`frontend/`) arranca pero no logra comunicarse con el backend Django (`backend/`). Necesito un diagnostico exhaustivo end-to-end que identifique la causa raiz y proponga fixes concretos.
+The Expo/React Native app in `frontend/` starts but may fail to communicate with the
+Django backend. This checklist diagnoses the complete path from the effective Expo URL
+to the backend response. It is written for the current repository layout.
 
-## Pasos del diagnostico
+## Diagnostic steps
 
-### 1. Variables de entorno y configuracion de red
+### 1. Effective URL and environment
 
-- Leer `.env` (raiz) y `frontend/.env` — verificar que `EXPO_PUBLIC_API_URL` apunta a una IP LAN valida y al puerto correcto del backend Django.
-- Ejecutar `ifconfig | grep "inet "` y confirmar que la IP configurada (`192.168.0.199`) coincide con la IP actual de la maquina. Si cambio, reportarlo.
-- Leer `frontend/constants/config.ts` — verificar que `API_BASE_URL` y `API_V1` se construyen correctamente a partir del env.
-- Leer `frontend/eas.json` — verificar que los `env` de cada perfil de build son coherentes.
+- Read the root `.env`, `frontend/.env*`, `frontend/constants/config.ts`, and
+  `frontend/eas.json`.
+- Confirm that `EXPO_PUBLIC_API_URL` points to the backend, not the Expo/Metro server.
+  The local backend launched by `scripts/dev.sh` listens on `0.0.0.0:8001`; the app's
+  development fallback must therefore use port `8001`.
+- Confirm the LAN address is current before using the fallback. On macOS, inspect
+  `ifconfig` and compare the active interface address with the configured URL.
+- Confirm every EAS profile has an intentional API URL. Production and preview should
+  use HTTPS; local development may use the LAN URL.
 
-### 2. Backend Django — verificar que esta corriendo y accesible
+### 2. Backend settings and reachability
 
-- Revisar `config/settings/base.py` y `config/settings/local.py` (si existe):
-  - `ALLOWED_HOSTS` debe incluir `*` o la IP LAN.
-  - `CORS_ALLOWED_ORIGINS` o `CORS_ALLOW_ALL_ORIGINS` debe permitir requests desde la app mobile.
-  - `DEBUG` y `DJANGO_SETTINGS_MODULE` deben estar configurados para desarrollo local.
-- Verificar la `DATABASE_URL` en `.env` (raiz): `postgresql://asantos@localhost:5432/life_admin_local?sslmode=disable` — confirmar que la DB existe y el servidor Postgres esta corriendo (`pg_isready`).
-- Ejecutar `curl -s http://192.168.0.199:8001/api/v1/auth/me` (o el health endpoint) desde la terminal para confirmar que el backend responde en esa IP:puerto.
-- Si el backend no corre, verificar como se lanza (`python manage.py runserver 0.0.0.0:8001`) — debe bindearse a `0.0.0.0`, no a `127.0.0.1`.
+- Read `config/settings/development.py` (not `config/settings/local.py`) and
+  `config/settings/production.py`.
+- For local development, verify `ALLOWED_HOSTS`, `CORS_ALLOWED_ORIGINS`,
+  `DJANGO_SETTINGS_MODULE`, and the selected database configuration.
+- Check the database only when the selected settings require it. For PostgreSQL, verify
+  the configured `DATABASE_URL` and run `pg_isready`; for `USE_SQLITE=true`, do not
+  diagnose a missing PostgreSQL service as the root cause.
+- Start the backend with `scripts/dev.sh --backend-only`, or explicitly with
+  `uv run python manage.py runserver 0.0.0.0:8001`.
+- Test the unauthenticated health endpoint first:
+  `curl -i http://<LAN-IP>:8001/health/`.
+  Test `/api/v1/auth/me` only with a valid bearer token; a 401 response proves the
+  backend is reachable and is not itself a network failure.
 
-### 3. Frontend Expo — verificar el flujo de red
+### 3. Expo request flow
 
-- Leer `frontend/lib/api/client.ts` — verificar que el `fetch` wrapper envia los headers correctos (`Content-Type: application/json`, `Authorization: Bearer ...`).
-- Revisar `frontend/features/auth/authStore.ts` — verificar que el bootstrap de auth (getToken -> getMe) maneja correctamente el caso donde no hay token.
-- Leer `frontend/app/(auth)/login.tsx` y `frontend/app/(auth)/register.tsx` — verificar que llaman correctamente al API client.
-- Comprobar si hay un proxy, firewall, o VPN que pueda bloquear la conexion LAN entre el dispositivo/emulador y la maquina de desarrollo.
+- Read `frontend/lib/api/client.ts` and verify the URL, JSON headers, and bearer token
+  behavior.
+- Read `frontend/features/auth/authStore.ts` and verify that no-token bootstrap avoids
+  an API call while an invalid token is cleared or reported as unauthenticated.
+- Read the login and registration screens and confirm they call the API client paths.
+- Check the device/emulator network route, firewall, VPN, and whether the Django server
+  is bound to `0.0.0.0` rather than `127.0.0.1`.
 
-### 4. Android — permisos y seguridad de red
+### 4. Android and Expo configuration
 
-- Leer `frontend/android/app/src/main/AndroidManifest.xml`:
-  - Verificar que tiene `<uses-permission android:name="android.permission.INTERNET"/>`.
-  - Verificar si hay `android:usesCleartextTraffic="true"` en `<application>` (necesario para HTTP sin TLS en Android 9+).
-- Verificar si existe `frontend/android/app/src/main/res/xml/network_security_config.xml` — si no existe y la API usa HTTP (no HTTPS), Android bloqueara las requests silenciosamente.
-- Si falta cleartext traffic, crear la network security config y referenciarla en el manifest.
+- This repository uses Expo configuration and does not currently contain a tracked
+  `frontend/android/` project. Do not create or edit native Android manifests as a first
+  fix.
+- For local HTTP builds, inspect `frontend/app.json` or an eventual `app.config.*` and
+  use Expo's supported Android cleartext configuration only for development. Keep
+  production builds on HTTPS.
+- If a native `frontend/android/` directory is later committed, inspect its manifest
+  and network security config as part of that separate workflow.
 
-### 5. Expo SecureStore y compatibilidad de plataforma
+### 5. Token storage and platform behavior
 
-- Confirmar que `expo-secure-store` funciona en el entorno actual (nativo vs web).
-- Verificar que el fallback a `localStorage` en web (recien agregado en `client.ts`) funciona correctamente.
+- Confirm `expo-secure-store` is available in native builds and that web uses the
+  browser storage branch intentionally.
+- Verify that login persists the token, authenticated requests send it, logout removes
+  it, and an invalid token does not leave the app stuck in a loading state.
 
-### 6. Logs y errores en runtime
+### 6. Runtime evidence
 
-- Revisar si hay errores en la consola de Metro cuando la app intenta hacer fetch.
-- Si es posible, ejecutar `adb logcat | grep -i "network\|fetch\|http\|cleartext"` para capturar errores de red en Android.
+- Inspect Metro logs and the device console for the effective request URL and error type.
+- On Android, use `adb logcat` only when an Android device/emulator is available, for
+  example: `adb logcat | grep -i "network\|fetch\|http\|cleartext"`.
+- Compare the observed status code with the expected layer: DNS/connectivity failure,
+  TLS failure, CORS rejection, HTTP 401/403, or an application 5xx are different causes.
 
-## Entregable
+## Deliverable
 
-Al finalizar el diagnostico, entregar:
-1. Lista de problemas encontrados, ordenados por probabilidad de ser la causa raiz.
-2. Fix concreto para cada problema (con los cambios de codigo exactos).
-3. Comandos para verificar que cada fix funciona.
+Report:
+
+1. Problems ordered by probability of being the root cause.
+2. A concrete fix for each confirmed problem, including exact files.
+3. Commands or runtime checks that verify each fix.

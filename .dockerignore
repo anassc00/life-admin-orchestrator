@@ -19,7 +19,6 @@ frontend
 
 # Local tooling / docs
 .claude
-.opencode
 docs
 releases
 tests

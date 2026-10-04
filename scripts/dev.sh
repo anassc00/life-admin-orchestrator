@@ -64,7 +64,8 @@ if $BACKEND; then
   # ── 2. Postgres + Redis (docker compose) ──────────────────────────────────
   USE_SQLITE="$(grep -E '^USE_SQLITE=' .env | cut -d= -f2 | tr '[:upper:]' '[:lower:]' || true)"
   if [[ "$USE_SQLITE" == "true" ]]; then
-    echo "▶ USE_SQLITE=true — skipping Docker services (Postgres)"
+    echo "▶ USE_SQLITE=true — skipping PostgreSQL and starting Redis only"
+    docker compose up -d --wait redis
   elif docker info >/dev/null 2>&1; then
     echo "▶ Starting Postgres + Redis (docker compose)..."
     docker compose up -d --wait db redis
