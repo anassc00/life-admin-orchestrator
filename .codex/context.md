@@ -50,7 +50,7 @@ Django ORM models, concrete repositories, DI, Celery, external clients, and migr
 uv run pytest tests/unit/ -q
 uv run pytest -q
 uv run ruff check .
-uv run ruff format .
+uv run ruff format --check .
 uv run mypy .
 ```
 

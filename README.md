@@ -61,18 +61,19 @@ life-admin-orchestrator/
 ### Prerrequisitos
 
 - Python 3.12+ y [uv](https://docs.astral.sh/uv/)
-- Docker (solo Redis local; SQLite se usa para la base de datos de desarrollo)
+- Docker (opcional: Redis con Celery o PostgreSQL local)
 - Node 20+ con pnpm (para la app móvil)
 
 ### Inicio rápido (recomendado)
 
-Un solo script levanta todo — SQLite, Redis (Docker), dependencias, migraciones, backend en `:8001` y la app Expo:
+Un solo script instala dependencias y levanta el backend en `:8001` y la app Expo. SQLite no necesita Docker; Redis se inicia con `--celery`. Las migraciones requieren `--migrate` explícito:
 
 ```bash
 scripts/dev.sh                 # backend + frontend
 scripts/dev.sh --backend-only  # solo Django (+ servicios)
 scripts/dev.sh --frontend-only # solo Expo
 scripts/dev.sh --celery        # además, worker Celery (+beat embebido)
+scripts/dev.sh --backend-only --migrate # primera ejecución: aplicar migraciones
 ```
 
 `Ctrl+C` detiene todos los procesos. El backend corre en `0.0.0.0:8001` para que dispositivos físicos en la LAN puedan alcanzarlo (es el puerto que espera la app móvil).
@@ -84,6 +85,7 @@ scripts/dev.sh --celery        # además, worker Celery (+beat embebido)
 uv sync --extra dev
 
 # 2. Configuración local
+cp .env.example .env  # solo si todavía no existe .env
 # .env.example ya selecciona SQLite con USE_SQLITE=true
 # Si habilitas Celery, el script inicia Redis automáticamente.
 
@@ -131,13 +133,16 @@ Ver `frontend/AGENTS.md` para notas sobre la versión exacta de Expo SDK.
 
 ## Tests
 
-Los tests unitarios no necesitan base de datos — usan repositorios en memoria.
+Los tests de dominio usan repositorios en memoria. Los tests de infraestructura y algunos tests existentes de aplicación requieren la base de datos de pruebas de Django.
 
 ```bash
-# Unit tests (rápidos, sin DB)
+# Dominio y aplicación (repositorios en memoria; algunos tests existentes usan Django)
+uv run pytest tests/unit/domain/ tests/unit/application/ -q
+
+# Todos los tests unitarios (incluye infraestructura y base de datos de pruebas)
 uv run pytest tests/unit/ -q
 
-# Suite completa (necesita DB corriendo)
+# Suite completa (SQLite local o PostgreSQL según configuración)
 uv run pytest -q
 ```
 

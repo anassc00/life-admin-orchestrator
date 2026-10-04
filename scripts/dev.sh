@@ -3,9 +3,8 @@
 # Local development launcher — life-admin-orchestrator
 #
 # Starts everything needed to work locally:
-#   1. Postgres + Redis via docker compose (skipped if Docker is unavailable
-#      or if USE_SQLITE=true in .env)
-#   2. Python deps (uv sync) + migrations
+#   1. Postgres when requested; Redis only with --celery
+#   2. Python deps (uv sync); migrations only with --migrate
 #   3. Django backend on 0.0.0.0:8001 (the port the mobile app expects)
 #   4. Celery worker with embedded beat (only with --celery)
 #   5. Expo frontend (pnpm + expo start)
@@ -15,6 +14,7 @@
 #   scripts/dev.sh --backend-only  # only Django (+ services)
 #   scripts/dev.sh --frontend-only # only Expo
 #   scripts/dev.sh --celery        # also start the Celery worker (+beat)
+#   scripts/dev.sh --migrate       # explicitly apply database migrations
 #
 # Ctrl+C stops every process it started.
 # ─────────────────────────────────────────────────────────────────────────────
@@ -26,6 +26,7 @@ cd "$ROOT"
 BACKEND=true
 FRONTEND=true
 CELERY=false
+MIGRATE=false
 BACKEND_PORT="${BACKEND_PORT:-8001}"
 
 for arg in "$@"; do
@@ -33,9 +34,22 @@ for arg in "$@"; do
     --backend-only) FRONTEND=false ;;
     --frontend-only) BACKEND=false ;;
     --celery) CELERY=true ;;
+    --migrate) MIGRATE=true ;;
+    --help|-h)
+      echo "Usage: scripts/dev.sh [--backend-only | --frontend-only] [--celery] [--migrate]"
+      exit 0 ;;
     *) echo "Unknown option: $arg" >&2; exit 1 ;;
   esac
 done
+
+if ! $BACKEND && ! $FRONTEND; then
+  echo "✗ --backend-only and --frontend-only cannot be combined" >&2
+  exit 1
+fi
+if ! $BACKEND && { $CELERY || $MIGRATE; }; then
+  echo "✗ --celery and --migrate require the backend" >&2
+  exit 1
+fi
 
 PIDS=()
 cleanup() {
@@ -49,26 +63,37 @@ cleanup() {
 trap cleanup EXIT INT TERM
 
 # ── 0. Prerequisites ─────────────────────────────────────────────────────────
-command -v uv >/dev/null || { echo "✗ uv not found (https://docs.astral.sh/uv/)"; exit 1; }
+if $BACKEND; then
+  command -v uv >/dev/null || { echo "✗ uv not found (https://docs.astral.sh/uv/)"; exit 1; }
+fi
 if $FRONTEND; then
   command -v pnpm >/dev/null || { echo "✗ pnpm not found (npm i -g pnpm)"; exit 1; }
 fi
 
 # ── 1. .env ──────────────────────────────────────────────────────────────────
-if [[ ! -f .env ]]; then
+if $BACKEND && [[ ! -f .env ]]; then
   echo "▶ No .env found — creating one from .env.example (edit it afterwards)"
   cp .env.example .env
 fi
 
 if $BACKEND; then
   # ── 2. Postgres + Redis (docker compose) ──────────────────────────────────
-  USE_SQLITE="$(grep -E '^USE_SQLITE=' .env | cut -d= -f2 | tr '[:upper:]' '[:lower:]' || true)"
+  USE_SQLITE="${USE_SQLITE:-$(grep -E '^USE_SQLITE=' .env | cut -d= -f2 | tr '[:upper:]' '[:lower:]' || true)}"
   if [[ "$USE_SQLITE" == "true" ]]; then
-    echo "▶ USE_SQLITE=true — skipping PostgreSQL and starting Redis only"
-    docker compose up -d --wait redis
+    echo "▶ USE_SQLITE=true — using local SQLite"
+    if $CELERY; then
+      if command -v docker >/dev/null && docker info >/dev/null 2>&1; then
+        docker compose up -d --wait redis
+      else
+        echo "⚠ Docker is unavailable — assuming external REDIS_URL from .env"
+      fi
+    fi
   elif docker info >/dev/null 2>&1; then
-    echo "▶ Starting Postgres + Redis (docker compose)..."
-    docker compose up -d --wait db redis
+    echo "▶ Starting PostgreSQL (docker compose)..."
+    docker compose up -d --wait db
+    if $CELERY; then
+      docker compose up -d --wait redis
+    fi
   else
     echo "⚠ Docker is not running — assuming external DATABASE_URL/REDIS_URL from .env"
   fi
@@ -77,8 +102,10 @@ if $BACKEND; then
   echo "▶ Installing Python dependencies (uv sync)..."
   uv sync --extra dev
 
-  echo "▶ Applying migrations..."
-  uv run python manage.py migrate --noinput
+  if $MIGRATE; then
+    echo "▶ Applying explicitly requested migrations..."
+    uv run python manage.py migrate --noinput
+  fi
 
   # ── 4. Django dev server ───────────────────────────────────────────────────
   # 0.0.0.0:8001 → reachable from physical devices on the LAN

@@ -20,3 +20,13 @@ Suggested commands in a Codex chat:
 
 If the current Codex client does not discover project-local `$` skills automatically,
 open the corresponding `.codex/skills/<name>/SKILL.md` and use it as the task contract.
+
+These are chat instructions, not shell executables. The Markdown files in
+`.codex/agents/` define review roles; they do not register or launch agents automatically.
+Codex can read them directly, or delegate a focused check when delegation is requested.
+
+Run shell commands from the repository root. Install backend tooling with
+`uv sync --extra dev`; install frontend dependencies with `cd frontend && pnpm install`.
+For a read-only format check, use `uv run ruff format --check .`; `ruff format .`
+rewrites files. Ordinary reviews must not run `scripts/dev.sh --migrate` or
+`scripts/start.sh`, which apply database migrations.
