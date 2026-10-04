@@ -1,0 +1,71 @@
+# life-admin-orchestrator — Codex context
+
+## Purpose
+
+This project is a personal administration system. Its current domains are finance and
+users, with an architecture prepared for calendar, documents, and contacts. AI agents
+coordinate workflows; they do not own business rules or persistence.
+
+## Runtime shape
+
+```text
+HTTP / event / Celery task
+          |
+          v
+adapters/api  ->  application  ->  domain
+      |              |             |
+      +---------- infrastructure --+
+                         |
+                   Django/PostgreSQL
+```
+
+The dependency direction is inward. `domain` defines entities, typed exceptions, and
+repository interfaces. `application` defines DTOs, use cases, and approved agent
+orchestration. `adapters` translates HTTP and external payloads. `infrastructure` owns
+Django ORM models, concrete repositories, DI, Celery, external clients, and migrations.
+
+## Repository map
+
+- `domain/entities/`: frozen Pydantic entities.
+- `domain/exceptions/`: typed business failures.
+- `domain/repositories/`: abstract persistence ports and unit-of-work contracts.
+- `application/dtos/`: command, query, and response DTOs.
+- `application/use_cases/<module>/`: one use case per file, with `execute()`.
+- `application/agents/`: LangGraph orchestration that delegates to use cases.
+- `adapters/api/<module>/`: Django Ninja views and schemas.
+- `infrastructure/repositories/`: ORM-to-entity adapters.
+- `infrastructure/django_app/models/`: persistence models.
+- `infrastructure/django_app/migrations/`: hand-written migrations.
+- `infrastructure/di.py`: use-case factories.
+- `tests/fakes/repositories.py`: in-memory implementations of every repository ABC.
+- `docs/architecture.md`: structural source of truth; `.opencode/` contains workflow
+  notes that should be kept consistent with it.
+- `frontend/`: Expo SDK 57 client; its local `AGENTS.md` is authoritative for frontend
+  edits.
+
+## Quality commands
+
+```bash
+uv run pytest tests/unit/ -q
+uv run pytest -q
+uv run ruff check .
+uv run ruff format .
+uv run mypy .
+```
+
+Use the unit suite for domain/application work. The full suite may require the Docker
+database and Redis services. Do not run `manage.py migrate` as part of ordinary checks.
+
+## Change sequence
+
+For a new feature, work from the inside out: domain entity/exception/port, application
+DTO/use case, infrastructure model/repository/DI and hand-written migration, API view
+and schema, then tests and documentation. Keep the change small and preserve existing
+contracts unless the user explicitly requests a breaking change.
+
+## Known architectural nuance
+
+The project documentation treats LangGraph agent orchestration as an allowed exception
+inside `application/agents/`, while the strictest generic dependency checks may flag
+all external imports in `application/`. When reviewing an agent, apply the explicit
+project convention and call out this discrepancy instead of silently ignoring it.
