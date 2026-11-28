@@ -78,7 +78,8 @@ fi
 
 if $BACKEND; then
   # ── 2. Postgres + Redis (docker compose) ──────────────────────────────────
-  USE_SQLITE="${USE_SQLITE:-$(grep -E '^USE_SQLITE=' .env | cut -d= -f2 | tr '[:upper:]' '[:lower:]' || true)}"
+  USE_SQLITE="${USE_SQLITE:-$(grep -E '^USE_SQLITE=' .env | cut -d= -f2 || true)}"
+  USE_SQLITE="$(printf '%s' "$USE_SQLITE" | tr '[:upper:]' '[:lower:]' | xargs)"
   if [[ "$USE_SQLITE" == "true" ]]; then
     echo "▶ USE_SQLITE=true — using local SQLite"
     if $CELERY; then
