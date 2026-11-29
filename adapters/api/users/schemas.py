@@ -2,12 +2,14 @@ from uuid import UUID
 
 from ninja import Schema
 
+from application.dtos.user import UserAlias
+
 
 class RegisterRequest(Schema):
-    first_name: str
-    last_name: str
+    alias: UserAlias
     email: str
     password: str
+    issue_token: bool = False
 
 
 class LoginRequest(Schema):
@@ -20,6 +22,10 @@ class UserResponse(Schema):
     email: str
     full_name: str
     is_admin: bool
+
+
+class RegisterResponse(UserResponse):
+    token: str | None = None
 
 
 class ErrorResponse(Schema):

@@ -18,6 +18,10 @@ export interface UserResponse {
   is_admin: boolean;
 }
 
+export interface RegisterResponse extends UserResponse {
+  token: string | null;
+}
+
 export interface ErrorResponse {
   detail: string;
 }
@@ -32,9 +36,14 @@ export type TransactionType = "income" | "expense" | "exchange_out" | "exchange_
 export interface AccountSummary {
   account_id: string;
   name: string;
-  currency: string;
-  balance: number;
-  account_type: string;
+  type: AccountType;
+  supported_currencies: Currency[];
+  default_currencies: Currency[];
+  current_balance?: Record<string, string>;
+  /** Legacy dashboard shape retained while API consumers migrate. */
+  currency?: string;
+  balance?: number;
+  account_type?: string;
 }
 
 export interface CreateAccountInput {

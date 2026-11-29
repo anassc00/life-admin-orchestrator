@@ -1,3 +1,4 @@
+import { useFocusEffect } from "expo-router";
 /**
  * Finance feature hooks — data fetching for accounts, transactions, dashboard,
  * savings, and reports. Each hook manages its own loading/error state; replace
@@ -37,13 +38,13 @@ export function useAccounts() {
     try {
       setAccounts(await getAccounts());
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load accounts");
+      setError(err instanceof Error ? err.message : "No se pudieron cargar las cuentas");
     } finally {
       setLoading(false);
     }
   }, []);
 
-  useEffect(() => { refresh(); }, [refresh]);
+  useFocusEffect(useCallback(() => { void refresh(); }, [refresh]));
 
   return { accounts, loading, error, refresh };
 }

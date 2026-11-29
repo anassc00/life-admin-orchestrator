@@ -30,6 +30,6 @@ class UpdateProfileUseCase:
         return UpdateProfileResponse(
             user_id=updated.id,
             email=updated.email,
-            full_name=f"{updated.first_name} {updated.last_name}",
+            full_name=updated.display_name,
             is_admin=updated.is_admin,
         )

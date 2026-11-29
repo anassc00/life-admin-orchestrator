@@ -1,16 +1,19 @@
+{% load static %}
 <!DOCTYPE html>
 <html lang="es">
 <head>
+  <script src="/static/js/spanish-labels.js"></script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Crear cuenta — Life Admin</title>
+  <link rel="stylesheet" href="{% static 'css/tokens.css' %}" />
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
     body {
       min-height: 100vh;
       font-family: 'Segoe UI', system-ui, sans-serif;
-      background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
+      background: linear-gradient(135deg, var(--c-bg-1), var(--c-brand), var(--c-bg-3));
       display: flex;
       align-items: center;
       justify-content: center;
@@ -31,13 +34,13 @@
       display: inline-flex;
       align-items: center;
       gap: 0.4rem;
-      color: #9090b0;
+      color: var(--c-text-muted);
       font-size: 0.88rem;
       text-decoration: none;
       margin-bottom: 1.75rem;
       transition: color 0.2s;
     }
-    .back:hover { color: #e0e0f0; }
+    .back:hover { color: var(--c-text); }
 
     h2 {
       font-size: 1.5rem;
@@ -47,7 +50,7 @@
     }
 
     .subtitle {
-      color: #7070a0;
+      color: var(--c-text-muted);
       font-size: 0.9rem;
       margin-bottom: 2rem;
     }
@@ -62,7 +65,7 @@
       font-weight: 600;
       text-transform: uppercase;
       letter-spacing: 0.06em;
-      color: #9090b0;
+      color: var(--c-text-muted);
       margin-bottom: 0.4rem;
     }
 
@@ -77,8 +80,8 @@
       outline: none;
       transition: border-color 0.2s;
     }
-    input::placeholder { color: #505070; }
-    input:focus { border-color: #7c6ff7; }
+    input::placeholder { color: var(--c-text-dim); }
+    input:focus { border-color: var(--c-primary); }
 
     .btn-submit {
       width: 100%;
@@ -89,8 +92,8 @@
       font-size: 0.95rem;
       font-weight: 600;
       cursor: pointer;
-      background: linear-gradient(135deg, #7c6ff7, #5b58e0);
-      color: #fff;
+      background: linear-gradient(135deg, var(--c-primary), var(--c-primary-hover));
+      color: var(--c-on-primary);
       transition: opacity 0.2s, transform 0.15s;
     }
     .btn-submit:hover  { opacity: 0.9; }
@@ -103,7 +106,7 @@
       font-size: 0.88rem;
       display: none;
     }
-    .message.success { background: rgba(29,185,123,0.15); color: #1db97b; border: 1px solid #1db97b55; }
+    .message.success { background: var(--c-income-bg); color: var(--c-primary); border: 1px solid var(--c-income-border); }
     .message.error   { background: rgba(239,68,68,0.15);  color: #f87171; border: 1px solid #f8717155; }
     .message.show    { display: block; }
   </style>
@@ -111,19 +114,13 @@
 <body>
   <div class="card">
     <a href="/" class="back">← Volver</a>
-    <h2>Crear mi administrador</h2>
+    <h2>Crear mi cuenta</h2>
     <p class="subtitle">Completa los datos para configurar tu cuenta.</p>
 
-    <form id="register-form" novalidate>
-      <div class="row">
-        <div class="form-group">
-          <label for="first-name">Nombre</label>
-          <input id="first-name" type="text" placeholder="Ana" required />
-        </div>
-        <div class="form-group">
-          <label for="last-name">Apellido</label>
-          <input id="last-name" type="text" placeholder="Santos" required />
-        </div>
+    <form id="register-form">
+      <div class="form-group">
+        <label for="alias">Alias de usuario</label>
+        <input id="alias" type="text" placeholder="anita" autocomplete="username" maxlength="150" required />
       </div>
       <div class="form-group">
         <label for="email">Correo electrónico</label>
@@ -133,7 +130,7 @@
         <label for="password">Contraseña</label>
         <input id="password" type="password" placeholder="Mínimo 8 caracteres" required />
       </div>
-      <button type="submit" class="btn-submit">Crear cuenta</button>
+      <button type="submit" class="btn-submit">Crear cuenta y entrar</button>
       <div id="msg" class="message"></div>
     </form>
   </div>
@@ -146,8 +143,7 @@
       btn.textContent = 'Creando cuenta...';
 
       const body = {
-        first_name: document.getElementById('first-name').value.trim(),
-        last_name:  document.getElementById('last-name').value.trim(),
+        alias:      document.getElementById('alias').value.trim(),
         email:      document.getElementById('email').value.trim(),
         password:   document.getElementById('password').value,
       };
@@ -162,9 +158,9 @@
 
         if (res.status === 201) {
           showMsg('¡Cuenta creada! Redirigiendo...', 'success');
-          setTimeout(() => { window.location.href = '/dashboard/'; }, 800);
+          window.location.replace('/dashboard/');
         } else {
-          showMsg(data.detail || 'Error al crear la cuenta.', 'error');
+          showMsg(typeof data.detail === 'string' ? data.detail : 'Revisa el alias, el correo y la contraseña.', 'error');
           btn.disabled = false;
           btn.textContent = 'Crear cuenta';
         }
@@ -181,5 +177,6 @@
       el.className = `message ${type} show`;
     }
   </script>
+<script src="/static/js/password-toggle.js" defer></script>
 </body>
 </html>

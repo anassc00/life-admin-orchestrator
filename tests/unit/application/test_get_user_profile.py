@@ -44,8 +44,7 @@ def repo_with_user() -> tuple[InMemoryUserRepository, UUID]:
     hasher = FakePasswordHasher()
     result = RegisterUserUseCase(user_repo=repo, password_hasher=hasher).execute(
         RegisterUserCommand(
-            first_name="Ana",
-            last_name="Santos",
+            alias="anita",
             email="ana@example.com",
             password="securepassword",
         )
@@ -63,8 +62,8 @@ class TestGetUserProfileUseCase:
         result = uc.execute(GetUserProfileQuery(user_id=user_id))
 
         assert result.email == "ana@example.com"
-        assert result.full_name == "Ana Santos"
-        assert result.is_admin is True
+        assert result.full_name == "anita"
+        assert result.is_admin is False
         assert result.user_id == user_id
 
     def test_raises_when_user_not_found(

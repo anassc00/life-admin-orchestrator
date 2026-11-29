@@ -4,7 +4,7 @@
  */
 import { createContext, useContext, useReducer, useEffect } from "react";
 
-import { getToken, getMe, login as apiLogin, logout as apiLogout } from "@/lib/api/client";
+import { getToken, getMe, login as apiLogin, logout as apiLogout, register as apiRegister } from "@/lib/api/client";
 import type { UserResponse } from "@/lib/api/types";
 
 // ---------- State ----------
@@ -75,17 +75,26 @@ export function useAuthReducer() {
         },
       });
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Login failed";
+      const msg = err instanceof Error ? err.message : "No se pudo iniciar sesión";
       dispatch({ type: "ERROR", error: msg });
     }
   }
 
   async function signOut() {
-    await apiLogout();
-    dispatch({ type: "UNAUTHENTICATED" });
+    try { await apiLogout(); } finally { dispatch({ type: "UNAUTHENTICATED" }); }
   }
 
-  return { state, signIn, signOut };
+  async function signUp(alias: string, email: string, password: string) {
+    dispatch({ type: "LOAD_START" });
+    try {
+      const user = await apiRegister(alias, email, password);
+      dispatch({ type: "AUTHENTICATED", user });
+    } catch (err) {
+      dispatch({ type: "ERROR", error: err instanceof Error ? err.message : "No se pudo crear la cuenta." });
+    }
+  }
+
+  return { state, signIn, signUp, signOut };
 }
 
 // ---------- Context (optional — use if lifting state up) ----------
@@ -93,6 +102,7 @@ export function useAuthReducer() {
 export interface AuthContextValue {
   state: AuthState;
   signIn: (email: string, password: string) => Promise<void>;
+  signUp: (alias: string, email: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
 }
 

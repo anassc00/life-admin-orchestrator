@@ -15,7 +15,6 @@ import type {
   CreateAccountInput,
   CreateSavingsGoalInput,
   DepositToSavingsInput,
-  ErrorResponse,
   FinanceDashboard,
   MarketRate,
   NetWorth,
@@ -23,6 +22,7 @@ import type {
   RegisterExchangeInput,
   RegisterExpenseInput,
   RegisterIncomeInput,
+  RegisterResponse,
   SavingsDashboard,
   SavingsGoal,
   TokenResponse,
@@ -70,11 +70,17 @@ async function request<T>(
     ...options.headers,
   };
 
-  const res = await fetch(`${API_V1}${path}`, { ...options, headers });
+  let res: Response;
+  try { res = await fetch(`${API_V1}${path}`, { ...options, headers }); }
+  catch { throw new APIError("No se pudo conectar con el servidor. Revisa la conexión e intenta de nuevo.", 0); }
   const json = await res.json().catch(() => null);
 
   if (!res.ok) {
-    const err = (json as ErrorResponse | null)?.detail ?? `HTTP ${res.status}`;
+    const detail = json?.detail;
+    const err = typeof detail === "string" ? detail : res.status === 422
+      ? "Revisa los datos del formulario: hay campos incompletos o inválidos."
+      : res.status === 401 ? "Tu sesión venció. Inicia sesión de nuevo."
+      : "No se pudo completar la operación. Intenta de nuevo.";
     throw new APIError(err, res.status);
   }
 
@@ -94,16 +100,20 @@ export class APIError extends Error {
 // ---------- Auth ----------
 
 export async function register(
-  first_name: string,
-  last_name: string,
+  alias: string,
   email: string,
   password: string
 ): Promise<UserResponse> {
-  const { data } = await request<UserResponse>("/auth/register", {
+  const { data } = await request<RegisterResponse>("/auth/register", {
     method: "POST",
-    body: JSON.stringify({ first_name, last_name, email, password }),
+    body: JSON.stringify({ alias, email, password, issue_token: true }),
   });
-  return data;
+  const { token, ...user } = data;
+  if (!token) {
+    throw new Error("La cuenta se creó, pero no se recibió la sesión. Inicia sesión para continuar.");
+  }
+  await saveToken(token);
+  return user;
 }
 
 export async function login(email: string, password: string): Promise<TokenResponse> {

@@ -33,7 +33,7 @@
     .checkboxes input[type="checkbox"] { width: auto; margin: 0; accent-color: var(--c-primary); }
     .checkboxes label:has(input:checked) { background: var(--c-primary-dim); border-color: var(--c-primary-border); }
     .modal-actions { display: flex; gap: 0.6rem; justify-content: flex-end; margin-top: 0.5rem; }
-    .btn-save { background: var(--c-primary); border: none; color: var(--c-text-white); font-size: 0.88rem; font-weight: 700; padding: 0.5rem 1.25rem; border-radius: 0.5rem; cursor: pointer; transition: background 0.2s; }
+    .btn-save { background: var(--c-primary); border: none; color: var(--c-on-primary); font-size: 0.88rem; font-weight: 700; padding: 0.5rem 1.25rem; border-radius: 0.5rem; cursor: pointer; transition: background 0.2s; }
     .btn-save:hover { background: var(--c-primary-hover); }
     .btn-save:disabled { background: var(--c-savings-bg); cursor: not-allowed; }
     #modal-error { color: var(--c-expense); font-size: 0.82rem; margin-bottom: 0.75rem; display: none; }
@@ -67,14 +67,13 @@
         <tr>
           <th>Nombre</th>
           <th>Tipo</th>
-          <th>Divisas soportadas</th>
-          <th>Por defecto</th>
+          <th>Moneda</th>
           <th></th>
           <th>Historial</th>
         </tr>
       </thead>
       <tbody id="accounts-body">
-        <tr><td colspan="6" class="empty">Cargando cuentas...</td></tr>
+        <tr><td colspan="5" class="empty">Cargando cuentas...</td></tr>
       </tbody>
     </table>
 
@@ -110,19 +109,8 @@
           <option value="cash">Efectivo</option>
         </select>
 
-        <label>Divisas soportadas</label>
-        <div class="checkboxes" id="m-supported">
-          <label><input type="checkbox" value="USD" /> USD</label>
-          <label><input type="checkbox" value="USDT" /> USDT</label>
-          <label><input type="checkbox" value="VES" /> VES</label>
-        </div>
-
-        <label>Divisas por defecto</label>
-        <div class="checkboxes" id="m-defaults">
-          <label><input type="checkbox" value="USD" /> USD</label>
-          <label><input type="checkbox" value="USDT" /> USDT</label>
-          <label><input type="checkbox" value="VES" /> VES</label>
-        </div>
+        <label for="m-currency">Moneda de la cuenta</label>
+        <select id="m-currency"><option>USD</option><option>VES</option><option>USDT</option></select>
 
         <div class="modal-actions">
           <button class="btn-cancel" id="btn-cancel">Cancelar</button>
@@ -134,7 +122,7 @@
     <!-- Balance History Modal -->
     <div class="history-modal-backdrop" id="history-backdrop">
       <div class="history-modal">
-        <h3 id="history-account-name">Historial de balance</h3>
+        <h3 id="history-account-name">Historial de saldo</h3>
         <div class="history-subtitle">Evolución del saldo — últimos 12 meses</div>
         <canvas id="balance-chart"></canvas>
         <button class="history-close" onclick="closeBalanceHistory()">Cerrar</button>
@@ -169,25 +157,24 @@
       const countEl = document.getElementById('account-count');
       countEl.textContent = `${data.length} cuenta${data.length !== 1 ? 's' : ''} registrada${data.length !== 1 ? 's' : ''}`;
       if (!data.length) {
-        tbody.innerHTML = '<tr><td colspan="6" class="empty">Sin cuentas. Crea una para empezar.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="5" class="empty">Sin cuentas. Crea una para empezar.</td></tr>';
         return;
       }
       tbody.innerHTML = data.map(a => `
-        <tr data-id="${a.account_id}" data-name="${a.name}" data-type="${a.type}"
+        <tr data-id="${a.account_id}" data-name="${escapeHtml(a.name)}" data-type="${a.type}"
             data-supported='${JSON.stringify(a.supported_currencies)}'
             data-defaults='${JSON.stringify(a.default_currencies)}'>
-          <td style="font-weight:600;color:#e0e0f0;">${a.name}</td>
+          <td style="font-weight:600;color:var(--c-text);">${escapeHtml(a.name)}</td>
           <td>${typeBadge(a.type)}</td>
           <td class="currencies-pill">${a.supported_currencies.join(' · ')}</td>
-          <td class="currencies-pill">${a.default_currencies.join(' · ')}</td>
           <td>
             <div style="display:flex;gap:0.4rem">
               <button class="btn-edit" onclick="openEdit(this)">Editar</button>
-              <button class="btn-delete" onclick="deleteAccount('${a.account_id}', '${a.name.replace(/'/g, &quot;&#39;&quot;)}')">Eliminar</button>
+              <button class="btn-delete" onclick="deleteAccount(this.closest('tr').dataset.id, this.closest('tr').dataset.name)">Eliminar</button>
             </div>
           </td>
           <td>
-            <button class="btn-history" onclick="openBalanceHistory('${a.account_id}', '${escapeHtml(a.name)}')">Historial</button>
+            <button class="btn-history" onclick="openBalanceHistory(this.closest('tr').dataset.id, this.closest('tr').dataset.name)">Historial</button>
           </td>
         </tr>
       `).join('');
@@ -197,12 +184,7 @@
       document.getElementById('modal-title').textContent = title;
       document.getElementById('m-name').value = name;
       document.getElementById('m-type').value = type;
-      document.querySelectorAll('#m-supported input').forEach(cb => {
-        cb.checked = supported.includes(cb.value);
-      });
-      document.querySelectorAll('#m-defaults input').forEach(cb => {
-        cb.checked = defaults.includes(cb.value);
-      });
+      document.getElementById('m-currency').value = supported[0] || 'USD';
       document.getElementById('modal-error').style.display = 'none';
       document.getElementById('modal-backdrop').classList.add('open');
       document.getElementById('m-name').focus();
@@ -240,8 +222,8 @@
 
       const name = document.getElementById('m-name').value.trim();
       const type = document.getElementById('m-type').value;
-      const supported = [...document.querySelectorAll('#m-supported input:checked')].map(i => i.value);
-      const defaults = [...document.querySelectorAll('#m-defaults input:checked')].map(i => i.value);
+      const supported = [document.getElementById('m-currency').value];
+      const defaults = supported;
 
       if (!name) { errEl.textContent = 'El nombre es obligatorio.'; errEl.style.display = 'block'; return; }
       if (!supported.length) { errEl.textContent = 'Selecciona al menos una divisa soportada.'; errEl.style.display = 'block'; return; }
@@ -419,8 +401,8 @@
       ctx.lineTo(pad.left, pad.top + chartH);
       ctx.closePath();
       const grad = ctx.createLinearGradient(0, pad.top, 0, pad.top + chartH);
-      grad.addColorStop(0, 'rgba(124,111,247,0.35)');
-      grad.addColorStop(1, 'rgba(124,111,247,0.02)');
+      grad.addColorStop(0, 'rgba(141,182,0,0.35)');
+      grad.addColorStop(1, 'rgba(141,182,0,0.02)');
       ctx.fillStyle = grad; ctx.fill();
 
       // Line
@@ -430,14 +412,14 @@
         const y = pad.top + chartH * (1 - (parseFloat(d.balance_usd) - minVal) / range);
         i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
       });
-      ctx.strokeStyle = '#7c6ff7'; ctx.lineWidth = 2; ctx.stroke();
+      ctx.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue('--c-primary').trim(); ctx.lineWidth = 2; ctx.stroke();
 
       // Dots + labels
       data.forEach((d, i) => {
         const x = pad.left + i * xStep;
         const y = pad.top + chartH * (1 - (parseFloat(d.balance_usd) - minVal) / range);
         ctx.beginPath(); ctx.arc(x, y, 3, 0, Math.PI * 2);
-        ctx.fillStyle = '#a78bfa'; ctx.fill();
+        ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--c-savings').trim(); ctx.fill();
         ctx.fillStyle = '#5050a0'; ctx.font = '10px sans-serif'; ctx.textAlign = 'center';
         ctx.fillText(MONTHS_ES[(d.month - 1) % 12], x, H - 8);
       });

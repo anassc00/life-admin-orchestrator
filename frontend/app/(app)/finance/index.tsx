@@ -1,3 +1,4 @@
+import { label } from "@/lib/labels";
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 
@@ -10,10 +11,10 @@ function AccountCard({ item }: { item: AccountSummary }) {
     <View style={styles.card}>
       <View style={styles.cardLeft}>
         <Text style={styles.name}>{item.name}</Text>
-        <Text style={styles.type}>{item.account_type}</Text>
+        <Text style={styles.type}>{label(item.type)}</Text>
       </View>
       <Text style={styles.balance}>
-        {item.balance.toLocaleString("en-US", { minimumFractionDigits: 2 })} {item.currency}
+        {Number(item.current_balance?.[item.supported_currencies[0]] ?? 0).toLocaleString("es-VE", { minimumFractionDigits: 2 })} {item.supported_currencies[0]}
       </Text>
     </View>
   );
@@ -33,7 +34,7 @@ export default function AccountsScreen() {
         <View style={styles.center}>
           <Text style={styles.errorText}>{error}</Text>
           <Pressable style={styles.retryBtn} onPress={refresh}>
-            <Text style={styles.retryText}>Retry</Text>
+            <Text style={styles.retryText}>Reintentar</Text>
           </Pressable>
         </View>
       ) : (
@@ -42,9 +43,9 @@ export default function AccountsScreen() {
           keyExtractor={(a) => a.account_id}
           renderItem={({ item }) => <AccountCard item={item} />}
           contentContainerStyle={styles.list}
-          ListHeaderComponent={<Text style={styles.heading}>Accounts</Text>}
+          ListHeaderComponent={<Text style={styles.heading}>Cuentas</Text>}
           ListEmptyComponent={
-            <Text style={styles.emptyText}>No accounts yet. Tap + to create one.</Text>
+            <Text style={styles.emptyText}>Todavía no tienes cuentas. Pulsa + para crear una.</Text>
           }
           onRefresh={refresh}
           refreshing={loading}
@@ -98,5 +99,5 @@ const styles = StyleSheet.create({
     alignItems: "center",
     elevation: 8,
   },
-  fabText: { color: "#fff", fontSize: 28, lineHeight: 32 },
+  fabText: { color: c.onPrimary, fontSize: 28, lineHeight: 32 },
 });

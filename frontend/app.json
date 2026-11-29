@@ -5,17 +5,16 @@
     "version": "1.0.0",
     "scheme": "life-admin",
     "orientation": "portrait",
-    "icon": "./assets/icon.png",
+    "icon": "./assets/life-admin-icon.png",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.anonymous.lifeadmin"
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#1e1040",
-        "foregroundImage": "./assets/android-icon-foreground.png",
-        "backgroundImage": "./assets/android-icon-background.png",
-        "monochromeImage": "./assets/android-icon-monochrome.png"
+        "backgroundColor": "#681D3D",
+        "foregroundImage": "./assets/life-admin-icon.png"
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.anonymous.lifeadmin"
@@ -26,11 +25,12 @@
     "web": {
       "bundler": "metro",
       "output": "static",
-      "favicon": "./assets/favicon.png"
+      "favicon": "./assets/life-admin-icon.png"
     },
     "plugins": [
       "expo-router",
-      "expo-secure-store"
+      "expo-secure-store",
+      "expo-notifications"
     ]
   }
 }

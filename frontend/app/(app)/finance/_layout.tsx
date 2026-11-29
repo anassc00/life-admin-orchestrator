@@ -1,13 +1,18 @@
 import { Stack } from "expo-router";
+import { colors as c } from "@/lib/theme/tokens";
 
 export default function FinanceLayout() {
   return (
     <Stack
       screenOptions={{
-        headerStyle: { backgroundColor: "#1e1040" },
+        headerStyle: { backgroundColor: c.brand },
         headerTintColor: "#fff",
-        contentStyle: { backgroundColor: "#1e1040" },
+        headerBackTitle: "Volver",
+        contentStyle: { backgroundColor: c.bg1 },
       }}
-    />
+    >
+      <Stack.Screen name="index" options={{ title: "Cuentas" }} />
+      <Stack.Screen name="new-account" options={{ title: "Nueva cuenta" }} />
+    </Stack>
   );
 }

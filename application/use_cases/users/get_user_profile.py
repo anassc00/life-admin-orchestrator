@@ -15,6 +15,6 @@ class GetUserProfileUseCase:
         return UserProfileResponse(
             user_id=user.id,
             email=user.email,
-            full_name=f"{user.first_name} {user.last_name}",
+            full_name=user.display_name,
             is_admin=user.is_admin,
         )

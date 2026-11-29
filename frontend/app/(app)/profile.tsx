@@ -11,26 +11,30 @@ export default function ProfileScreen() {
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      <Text style={styles.heading}>Profile</Text>
+      <Text style={styles.heading}>Perfil</Text>
 
       {user && (
         <View style={styles.card}>
           <Text style={styles.name}>{user.full_name}</Text>
           <Text style={styles.email}>{user.email}</Text>
-          {user.is_admin && <Text style={styles.badge}>Admin</Text>}
+          {user.is_admin && <Text style={styles.badge}>Administrador</Text>}
         </View>
       )}
 
-      {/* Reports link */}
+      <Pressable accessibilityRole="button" style={styles.menuItem} onPress={() => router.push("/(app)/finance/")}>
+        <Text style={styles.menuLabel}>Cuentas</Text>
+        <Text style={styles.menuArrow}>›</Text>
+      </Pressable>
+
       <Pressable style={styles.menuItem} onPress={() => router.push("/(app)/reports/")}>
-        <Text style={styles.menuLabel}>Annual Report</Text>
+        <Text style={styles.menuLabel}>Informe anual</Text>
         <Text style={styles.menuArrow}>›</Text>
       </Pressable>
 
       <View style={styles.divider} />
 
       <Pressable style={styles.logoutButton} onPress={signOut}>
-        <Text style={styles.logoutText}>Sign out</Text>
+        <Text style={styles.logoutText}>Cerrar sesión</Text>
       </Pressable>
     </ScrollView>
   );

@@ -1,5 +1,13 @@
 # Deep diagnostic: mobile app cannot reach the backend
 
+## Bloque de acceso y cuentas — 2026-11-29
+
+Usuario autorizó un commit limitado. Alcance, comprobaciones y dependencias que
+quedan pendientes: [bloque aprobado](docs/approved-access-accounts.md).
+Siguiente validación manual: ingresos, gastos e intercambios, comenzando por un
+ingreso de sueldo de 100 USD en una cuenta USD vacía.
+
+
 ## Context
 
 The Expo/React Native app in `frontend/` starts but may fail to communicate with the

@@ -3,25 +3,27 @@
    Sprint 3 (ST2) — 2026-07-04
 ═══════════════════════════════════════════ */
 
-/* ── Default theme: dark-purple ── */
+/* ── Default theme: Cherry Cola (internal key kept for compatibility) ── */
 :root,
 [data-theme="dark-purple"] {
+  --c-on-primary: #260F1D;
+  --c-brand: #681D3D;
   /* Brand */
-  --c-primary:         #7c6ff7;
-  --c-primary-hover:   #6a5fe5;
-  --c-primary-light:   #a78bfa;
-  --c-primary-dim:     rgba(124, 111, 247, 0.08);
-  --c-primary-border:  rgba(124, 111, 247, 0.3);
+  --c-primary:         #8DB600;
+  --c-primary-hover:   #A7C636;
+  --c-primary-light:   #B8D94F;
+  --c-primary-dim:     rgba(141, 182, 0, 0.14);
+  --c-primary-border:  rgba(141, 182, 0, 0.45);
 
   /* Backgrounds */
-  --c-bg-1:            #0f0c29;
-  --c-bg-2:            #302b63;
-  --c-bg-3:            #24243e;
+  --c-bg-1:            #260F1D;
+  --c-bg-2:            #3B182D;
+  --c-bg-3:            #4E203B;
   --c-surface:         rgba(255, 255, 255, 0.04);
   --c-surface-hover:   rgba(255, 255, 255, 0.06);
   --c-surface-strong:  rgba(255, 255, 255, 0.08);
-  --c-modal-bg:        #1a1730;
-  --c-sidebar-bg:      rgba(15, 12, 41, 0.7);
+  --c-modal-bg:        #3B182D;
+  --c-sidebar-bg:      rgba(38, 15, 29, 0.92);
 
   /* Borders */
   --c-border:          rgba(255, 255, 255, 0.07);
@@ -30,16 +32,16 @@
   --c-border-strong:   rgba(255, 255, 255, 0.12);
 
   /* Text */
-  --c-text:            #e0e0f0;
-  --c-text-muted:      #9090b0;
-  --c-text-dim:        #6060a0;
+  --c-text:            #F5E9EF;
+  --c-text-muted:      #C8A6B8;
+  --c-text-dim:        #AC8399;
   --c-text-white:      #fff;
-  --c-text-soft:       #c0c0d8;
+  --c-text-soft:       #E2C5D4;
 
   /* Semantic — income */
-  --c-income:          #34d399;
-  --c-income-bg:       rgba(52, 211, 153, 0.12);
-  --c-income-border:   rgba(52, 211, 153, 0.25);
+  --c-income:          #8DB600;
+  --c-income-bg:       rgba(141, 182, 0, 0.14);
+  --c-income-border:   rgba(141, 182, 0, 0.3);
 
   /* Semantic — expense */
   --c-expense:         #f87171;
@@ -47,9 +49,9 @@
   --c-expense-border:  rgba(248, 113, 113, 0.25);
 
   /* Semantic — savings */
-  --c-savings:         #a78bfa;
-  --c-savings-bg:      rgba(124, 111, 247, 0.15);
-  --c-savings-border:  rgba(124, 111, 247, 0.3);
+  --c-savings:         #A7C636;
+  --c-savings-bg:      rgba(141, 182, 0, 0.15);
+  --c-savings-border:  rgba(141, 182, 0, 0.3);
 
   /* Semantic — exchange */
   --c-exchange:        #fbbf24;
@@ -79,43 +81,45 @@
 
 /* ── Theme: light ── */
 [data-theme="light"] {
-  --c-primary:         #5b58e0;
-  --c-primary-hover:   #4a47c8;
-  --c-primary-light:   #7c6ff7;
-  --c-primary-dim:     rgba(91, 88, 224, 0.08);
-  --c-primary-border:  rgba(91, 88, 224, 0.3);
+  --c-on-primary: #FFFFFF;
+  --c-brand: #681D3D;
+  --c-primary:         #4F6800;
+  --c-primary-hover:   #415600;
+  --c-primary-light:   #4F6800;
+  --c-primary-dim:     rgba(141, 182, 0, 0.12);
+  --c-primary-border:  rgba(79, 104, 0, 0.35);
 
-  --c-bg-1:            #f0f0ff;
-  --c-bg-2:            #eaeaff;
-  --c-bg-3:            #f5f5ff;
+  --c-bg-1:            #fff7f8;
+  --c-bg-2:            #f9edef;
+  --c-bg-3:            #fffdfd;
   --c-surface:         rgba(0, 0, 0, 0.03);
   --c-surface-hover:   rgba(0, 0, 0, 0.05);
   --c-surface-strong:  rgba(0, 0, 0, 0.06);
   --c-modal-bg:        #ffffff;
-  --c-sidebar-bg:      rgba(235, 235, 255, 0.92);
+  --c-sidebar-bg:      rgba(249, 237, 239, 0.96);
 
   --c-border:          rgba(0, 0, 0, 0.07);
   --c-border-soft:     rgba(0, 0, 0, 0.08);
   --c-border-mid:      rgba(0, 0, 0, 0.1);
   --c-border-strong:   rgba(0, 0, 0, 0.15);
 
-  --c-text:            #1a1a2e;
-  --c-text-muted:      #4a4a6a;
-  --c-text-dim:        #6a6a8a;
-  --c-text-white:      #1a1a2e;
-  --c-text-soft:       #3a3a5a;
+  --c-text:            #301422;
+  --c-text-muted:      #674A5A;
+  --c-text-dim:        #765C69;
+  --c-text-white:      #301422;
+  --c-text-soft:       #503143;
 
-  --c-income:          #059669;
-  --c-income-bg:       rgba(5, 150, 105, 0.1);
-  --c-income-border:   rgba(5, 150, 105, 0.25);
+  --c-income:          #4F6800;
+  --c-income-bg:       rgba(141, 182, 0, 0.1);
+  --c-income-border:   rgba(110, 143, 0, 0.25);
 
   --c-expense:         #dc2626;
   --c-expense-bg:      rgba(220, 38, 38, 0.1);
   --c-expense-border:  rgba(220, 38, 38, 0.25);
 
-  --c-savings:         #5b58e0;
-  --c-savings-bg:      rgba(91, 88, 224, 0.12);
-  --c-savings-border:  rgba(91, 88, 224, 0.3);
+  --c-savings:         #4F6800;
+  --c-savings-bg:      rgba(141, 182, 0, 0.12);
+  --c-savings-border:  rgba(110, 143, 0, 0.3);
 
   --c-exchange:        #d97706;
   --c-exchange-bg:     rgba(217, 119, 6, 0.1);
@@ -131,15 +135,17 @@
   --c-modal-bg:        #ffffff;
 }
 
-/* ── Theme: midnight ── */
+/* ── Theme: Cherry Cola nocturno (internal key kept for compatibility) ── */
 [data-theme="midnight"] {
-  --c-bg-1:            #000000;
-  --c-bg-2:            #080818;
-  --c-bg-3:            #050512;
+  --c-on-primary: #260F1D;
+  --c-brand: #681D3D;
+  --c-bg-1:            #10060C;
+  --c-bg-2:            #20101B;
+  --c-bg-3:            #2D1423;
   --c-surface:         rgba(255, 255, 255, 0.025);
   --c-surface-hover:   rgba(255, 255, 255, 0.045);
   --c-surface-strong:  rgba(255, 255, 255, 0.06);
-  --c-modal-bg:        #0a0a18;
+  --c-modal-bg:        #2D1423;
   --c-sidebar-bg:      rgba(0, 0, 0, 0.82);
 
   --c-border:          rgba(255, 255, 255, 0.05);
@@ -147,29 +153,29 @@
   --c-border-mid:      rgba(255, 255, 255, 0.08);
   --c-border-strong:   rgba(255, 255, 255, 0.1);
 
-  --c-text:            #c8c8e0;
-  --c-text-muted:      #5a5a8a;
-  --c-text-dim:        #3a3a60;
+  --c-text:            #F0E0E9;
+  --c-text-muted:      #C2A0B4;
+  --c-text-dim:        #A78298;
   --c-text-white:      #e0e0f0;
-  --c-text-soft:       #9090b8;
+  --c-text-soft:       #DABDD0;
 
-  --c-primary:         #7c6ff7;
-  --c-primary-hover:   #6a5fe5;
-  --c-primary-light:   #a78bfa;
-  --c-primary-dim:     rgba(124, 111, 247, 0.06);
-  --c-primary-border:  rgba(124, 111, 247, 0.25);
+  --c-primary:         #8DB600;
+  --c-primary-hover:   #A7C636;
+  --c-primary-light:   #B8D94F;
+  --c-primary-dim:     rgba(141, 182, 0, 0.14);
+  --c-primary-border:  rgba(141, 182, 0, 0.45);
 
-  --c-income:          #22d37c;
-  --c-income-bg:       rgba(34, 211, 124, 0.1);
-  --c-income-border:   rgba(34, 211, 124, 0.2);
+  --c-income:          #a7c636;
+  --c-income-bg:       rgba(141, 182, 0, 0.1);
+  --c-income-border:   rgba(141, 182, 0, 0.2);
 
   --c-expense:         #f06060;
   --c-expense-bg:      rgba(240, 96, 96, 0.1);
   --c-expense-border:  rgba(240, 96, 96, 0.2);
 
-  --c-savings:         #9a7ff5;
-  --c-savings-bg:      rgba(154, 127, 245, 0.12);
-  --c-savings-border:  rgba(154, 127, 245, 0.25);
+  --c-savings:         #a7c636;
+  --c-savings-bg:      rgba(141, 182, 0, 0.12);
+  --c-savings-border:  rgba(141, 182, 0, 0.25);
 
   --c-exchange:        #e8a820;
   --c-exchange-bg:     rgba(232, 168, 32, 0.1);

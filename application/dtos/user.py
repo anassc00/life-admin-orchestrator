@@ -1,6 +1,9 @@
+from typing import Annotated
 from uuid import UUID
 
-from pydantic import BaseModel
+from pydantic import BaseModel, StringConstraints
+
+UserAlias = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=150)]
 
 # --- Update Profile ---
 
@@ -49,10 +52,11 @@ class ResetPasswordConfirmCommand(BaseModel):
 
 
 class RegisterUserCommand(BaseModel):
-    first_name: str
-    last_name: str
+    alias: UserAlias
     email: str
     password: str
+    # Assigned by the server during first-account bootstrap; never supplied by clients.
+    is_admin: bool = False
 
 
 class AuthenticateUserCommand(BaseModel):

@@ -1,3 +1,4 @@
+import { PasswordToggle } from "@/components/PasswordToggle";
 import { useState } from "react";
 import {
   ActivityIndicator,
@@ -12,49 +13,27 @@ import {
 } from "react-native";
 import { useRouter } from "expo-router";
 
-import { register } from "@/lib/api/client";
+import { useAuth } from "@/features/auth/authStore";
 import { colors as c } from "@/lib/theme/tokens";
 
 export default function RegisterScreen() {
   const router = useRouter();
-  const [firstName, setFirstName] = useState("");
-  const [lastName, setLastName] = useState("");
+  const { state, signUp } = useAuth();
+  const [alias, setAlias] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [loading, setLoading] = useState(false);
+  const loading = state.status === "loading";
   const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState(false);
 
   async function handleRegister() {
-    if (!firstName || !lastName || !email || !password) {
-      setError("All fields are required.");
+    if (loading) return;
+    if (!alias.trim() || !email.trim() || !password) {
+      setError("Completa el alias, el correo y la contraseña.");
       return;
     }
-    setLoading(true);
     setError(null);
-    try {
-      await register(firstName, lastName, email, password);
-      setSuccess(true);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Registration failed.");
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  if (success) {
-    return (
-      <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === "ios" ? "padding" : "height"}>
-        <ScrollView contentContainerStyle={styles.inner}>
-          <Text style={styles.title}>Account created</Text>
-          <Text style={styles.subtitle}>You can now sign in with your credentials.</Text>
-          <Pressable style={styles.button} onPress={() => router.replace("/(auth)/login")}>
-            <Text style={styles.buttonText}>Go to sign in</Text>
-          </Pressable>
-        </ScrollView>
-      </KeyboardAvoidingView>
-    );
+    await signUp(alias.trim(), email.trim(), password);
   }
 
   return (
@@ -63,30 +42,26 @@ export default function RegisterScreen() {
       behavior={Platform.OS === "ios" ? "padding" : "height"}
     >
       <ScrollView contentContainerStyle={styles.inner} keyboardShouldPersistTaps="handled">
-        <Text style={styles.title}>Create account</Text>
+        <Text style={styles.title}>Crear cuenta</Text>
         <Text style={styles.subtitle}>Life Admin</Text>
 
-        {error ? <Text style={styles.error}>{error}</Text> : null}
+        {error || state.error ? <Text style={styles.error}>{error || state.error}</Text> : null}
 
         <TextInput
           style={styles.input}
-          placeholder="First name"
+          placeholder="Alias de usuario"
+          accessibilityLabel="Alias de usuario"
           placeholderTextColor={c.textMuted}
-          autoCapitalize="words"
-          value={firstName}
-          onChangeText={setFirstName}
+          autoCapitalize="none"
+          autoCorrect={false}
+          autoComplete="username"
+          maxLength={150}
+          value={alias}
+          onChangeText={setAlias}
         />
         <TextInput
           style={styles.input}
-          placeholder="Last name"
-          placeholderTextColor={c.textMuted}
-          autoCapitalize="words"
-          value={lastName}
-          onChangeText={setLastName}
-        />
-        <TextInput
-          style={styles.input}
-          placeholder="Email"
+          placeholder="Correo electrónico"
           placeholderTextColor={c.textMuted}
           keyboardType="email-address"
           autoCapitalize="none"
@@ -97,19 +72,17 @@ export default function RegisterScreen() {
         <View style={styles.passwordRow}>
           <TextInput
             style={styles.passwordInput}
-            placeholder="Password"
+            placeholder="Contraseña"
             placeholderTextColor={c.textMuted}
             secureTextEntry={!showPassword}
+            autoCapitalize="none"
+            autoCorrect={false}
+            accessibilityLabel="Contraseña"
             autoComplete="new-password"
             value={password}
             onChangeText={setPassword}
           />
-          <Pressable
-            style={styles.eyeButton}
-            onPress={() => setShowPassword((v) => !v)}
-          >
-            <Text style={styles.eyeText}>{showPassword ? "Hide" : "Show"}</Text>
-          </Pressable>
+          <PasswordToggle visible={showPassword} onPress={() => setShowPassword((v) => !v)} />
         </View>
 
         <Pressable
@@ -118,14 +91,14 @@ export default function RegisterScreen() {
           disabled={loading}
         >
           {loading ? (
-            <ActivityIndicator color="#fff" />
+            <ActivityIndicator color={c.onPrimary} />
           ) : (
-            <Text style={styles.buttonText}>Create account</Text>
+            <Text style={styles.buttonText}>Crear cuenta y entrar</Text>
           )}
         </Pressable>
 
         <Pressable style={styles.link} onPress={() => router.replace("/(auth)/login")}>
-          <Text style={styles.linkText}>Already have an account? Sign in</Text>
+          <Text style={styles.linkText}>¿Ya tienes una cuenta? Inicia sesión</Text>
         </Pressable>
       </ScrollView>
     </KeyboardAvoidingView>
@@ -162,15 +135,6 @@ const styles = StyleSheet.create({
     color: c.text,
     fontSize: 15,
   },
-  eyeButton: {
-    paddingHorizontal: 14,
-    paddingVertical: 14,
-  },
-  eyeText: {
-    color: c.primaryLight,
-    fontSize: 13,
-    fontWeight: "500",
-  },
   button: {
     backgroundColor: c.primary,
     borderRadius: 8,
@@ -179,7 +143,7 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   buttonDisabled: { opacity: 0.6 },
-  buttonText: { color: "#fff", fontWeight: "600", fontSize: 16 },
+  buttonText: { color: c.onPrimary, fontWeight: "600", fontSize: 16 },
   link: { marginTop: 20, alignItems: "center" },
   linkText: { color: c.primaryLight, fontSize: 14 },
   error: { color: c.expense, marginBottom: 12, fontSize: 13, textAlign: "center" },

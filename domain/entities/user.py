@@ -14,6 +14,11 @@ class User(BaseModel):
     hashed_password: str
     is_admin: bool = True
 
+    @property
+    def display_name(self) -> str:
+        """Support aliases stored in first_name and existing two-part names."""
+        return f"{self.first_name} {self.last_name}".strip()
+
 
 class PasswordResetToken(BaseModel):
     model_config = ConfigDict(frozen=True)

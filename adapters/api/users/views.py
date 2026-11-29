@@ -1,6 +1,7 @@
 from http import HTTPStatus
 from uuid import UUID
 
+from django.db import transaction
 from ninja import Router
 
 from adapters.api.users.schemas import (
@@ -9,6 +10,7 @@ from adapters.api.users.schemas import (
     ErrorResponse,
     LoginRequest,
     RegisterRequest,
+    RegisterResponse,
     ResetPasswordConfirmSchema,
     ResetPasswordRequestResponseSchema,
     ResetPasswordRequestSchema,
@@ -33,6 +35,7 @@ from domain.exceptions.user import (
     UserAlreadyExistsError,
     UserNotFoundError,
 )
+from infrastructure.auth_tokens import issue_api_token
 from infrastructure.di import (
     get_authenticate_user_use_case,
     get_change_password_use_case,
@@ -50,78 +53,49 @@ def _require_auth(request) -> tuple[str | None, UUID | None]:
     """Return (error_msg, user_id) — exactly one will be None."""
     user_id_str = request.session.get("user_id")
     if not user_id_str:
-        return "Not authenticated.", None
+        return "Inicia sesión para continuar.", None
     try:
         return None, UUID(user_id_str)
     except ValueError:
-        return "Invalid session.", None
-
-
-def _require_admin(request) -> tuple[str | None, UUID | None]:
-    """Like _require_auth, but also verifies is_admin=True on the user record."""
-    err, user_id = _require_auth(request)
-    if err:
-        return err, None
-    uc = get_user_profile_use_case()
-    try:
-        profile = uc.execute(GetUserProfileQuery(user_id=user_id))
-    except UserNotFoundError:
-        return "Session user no longer exists.", None
-    if not profile.is_admin:
-        return "Administrator privileges required.", None
-    return None, user_id
+        return "La sesión no es válida.", None
 
 
 @router.post(
     "/register",
     response={
-        HTTPStatus.CREATED: UserResponse,
+        HTTPStatus.CREATED: RegisterResponse,
         HTTPStatus.CONFLICT: ErrorResponse,
-        HTTPStatus.FORBIDDEN: ErrorResponse,
     },
-    summary="Register a new user (admin only once users exist)",
+    summary="Create an independent user account",
 )
 def register(request, payload: RegisterRequest):
-    """
-    U2: Only administrators can create new user accounts.
-    The very first registration is always allowed (bootstrapping).
-    """
+    """Public sign-up; only the first account receives the bootstrap admin role."""
     from infrastructure.django_app.models.user import UserModel
 
     user_count = UserModel.objects.count()
-    if user_count > 0:
-        # Subsequent registrations require an existing admin session
-        err, _ = _require_admin(request)
-        if err:
-            return HTTPStatus.FORBIDDEN, ErrorResponse(detail="Only admins can register new users.")
-
     uc = get_register_user_use_case()
     try:
-        result = uc.execute(
-            RegisterUserCommand(
-                first_name=payload.first_name,
-                last_name=payload.last_name,
-                email=payload.email,
-                password=payload.password,
+        with transaction.atomic():
+            result = uc.execute(
+                RegisterUserCommand(
+                    alias=payload.alias,
+                    email=payload.email,
+                    password=payload.password,
+                    is_admin=user_count == 0,
+                )
             )
-        )
-        # Onboard the new user with default data
-        from infrastructure.di import get_onboard_user_use_case
+            token = issue_api_token(result.user_id) if payload.issue_token else None
 
-        try:
-            get_onboard_user_use_case().execute(result.user_id)
-        except Exception:
-            pass  # Onboarding failure must never break registration
-
-        if user_count == 0:
-            # Auto-login on first-ever registration
+        if not payload.issue_token:
+            request.session.cycle_key()
             request.session["user_id"] = str(result.user_id)
             request.session["full_name"] = result.full_name
-        return HTTPStatus.CREATED, UserResponse(
+        return HTTPStatus.CREATED, RegisterResponse(
             user_id=result.user_id,
             email=result.email,
             full_name=result.full_name,
             is_admin=result.is_admin,
+            token=token,
         )
     except UserAlreadyExistsError as exc:
         return HTTPStatus.CONFLICT, ErrorResponse(detail=str(exc))
@@ -173,7 +147,9 @@ def me(request):
             is_admin=result.is_admin,
         )
     except UserNotFoundError:
-        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Session user no longer exists.")
+        return HTTPStatus.UNAUTHORIZED, ErrorResponse(
+            detail="El usuario de esta sesión ya no existe."
+        )
 
 
 @router.patch(
@@ -211,7 +187,9 @@ def update_profile(request, payload: UpdateProfileRequest):
             is_admin=result.is_admin,
         )
     except UserNotFoundError:
-        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Session user no longer exists.")
+        return HTTPStatus.UNAUTHORIZED, ErrorResponse(
+            detail="El usuario de esta sesión ya no existe."
+        )
     except EmailAlreadyTakenError as exc:
         return HTTPStatus.CONFLICT, ErrorResponse(detail=str(exc))
 
@@ -239,9 +217,11 @@ def change_password(request, payload: ChangePasswordRequest):
                 new_password=payload.new_password,
             )
         )
-        return HTTPStatus.OK, {"detail": "Password changed successfully."}
+        return HTTPStatus.OK, {"detail": "Contraseña actualizada."}
     except UserNotFoundError:
-        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Session user no longer exists.")
+        return HTTPStatus.UNAUTHORIZED, ErrorResponse(
+            detail="El usuario de esta sesión ya no existe."
+        )
     except InvalidCurrentPasswordError as exc:
         return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail=str(exc))
 
@@ -276,7 +256,7 @@ def password_reset_confirm(request, payload: ResetPasswordConfirmSchema):
                 new_password=payload.new_password,
             )
         )
-        return HTTPStatus.OK, {"detail": "Password reset successfully."}
+        return HTTPStatus.OK, {"detail": "Contraseña restablecida."}
     except InvalidResetTokenError as exc:
         return HTTPStatus.UNPROCESSABLE_ENTITY, ErrorResponse(detail=str(exc))
     except UserNotFoundError as exc:
@@ -290,7 +270,7 @@ def password_reset_confirm(request, payload: ResetPasswordConfirmSchema):
 )
 def logout(request):
     request.session.flush()
-    return HTTPStatus.OK, {"detail": "Logged out successfully."}
+    return HTTPStatus.OK, {"detail": "Sesión cerrada."}
 
 
 @router.post(
@@ -306,24 +286,13 @@ def create_token(request, payload: CreateTokenRequest):
 
     Include the token in subsequent requests as: Authorization: Bearer <token>
     """
-    import hashlib
-    import secrets
-
-    from infrastructure.django_app.models.api_token import APITokenModel
-
     uc = get_authenticate_user_use_case()
     try:
         result = uc.execute(AuthenticateUserCommand(email=payload.email, password=payload.password))
     except InvalidCredentialsError as exc:
         return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail=str(exc))
 
-    raw_token = secrets.token_hex(32)
-    token_hash = hashlib.sha256(raw_token.encode()).hexdigest()
-    APITokenModel.objects.create(
-        user_id=result.user_id,
-        token_hash=token_hash,
-        name=payload.name,
-    )
+    raw_token = issue_api_token(result.user_id, payload.name)
     return HTTPStatus.CREATED, TokenResponse(
         token=raw_token,
         user_id=result.user_id,
@@ -346,11 +315,13 @@ def revoke_token(request):
     auth_header = request.META.get("HTTP_AUTHORIZATION", "")
     if not auth_header.startswith("Bearer "):
         err, _ = _require_auth(request)
-        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail=err or "No bearer token provided.")
+        return HTTPStatus.UNAUTHORIZED, ErrorResponse(
+            detail=err or "No se recibió la credencial de sesión."
+        )
 
     raw_token = auth_header[7:].strip()
     token_hash = hashlib.sha256(raw_token.encode()).hexdigest()
     updated = APITokenModel.objects.filter(token_hash=token_hash).update(is_active=False)
     if not updated:
-        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Token not found.")
-    return HTTPStatus.OK, {"detail": "Token revoked."}
+        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="La sesión no existe.")
+    return HTTPStatus.OK, {"detail": "Sesión revocada."}

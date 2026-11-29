@@ -1,3 +1,4 @@
+import { label as displayLabel } from "@/lib/labels";
 import { useState } from "react";
 import {
   ActivityIndicator,
@@ -17,7 +18,7 @@ import { colors as c } from "@/lib/theme/tokens";
 import type { AccountType, Currency } from "@/lib/api/types";
 
 const ACCOUNT_TYPES: AccountType[] = ["cash", "bank", "wallet"];
-const CURRENCIES: Currency[] = ["USD", "USDT", "VES", "MXN"];
+const CURRENCIES: Currency[] = ["USD", "USDT", "VES"];
 
 function ChipSelect<T extends string>({
   label,
@@ -34,7 +35,7 @@ function ChipSelect<T extends string>({
 }) {
   return (
     <View style={styles.pickerBlock}>
-      <Text style={styles.label}>{label}{multi ? " (select all that apply)" : ""}</Text>
+      <Text style={styles.label}>{label}{multi ? " (selecciona las que correspondan)" : ""}</Text>
       <View style={styles.chipRow}>
         {options.map((opt) => {
           const active = selected.includes(opt);
@@ -44,7 +45,7 @@ function ChipSelect<T extends string>({
               style={[styles.chip, active && styles.chipActive]}
               onPress={() => onToggle(opt)}
             >
-              <Text style={[styles.chipText, active && styles.chipTextActive]}>{opt}</Text>
+              <Text style={[styles.chipText, active && styles.chipTextActive]}>{displayLabel(opt)}</Text>
             </Pressable>
           );
         })}
@@ -57,38 +58,23 @@ export default function NewAccountScreen() {
   const router = useRouter();
   const [name, setName] = useState("");
   const [type, setType] = useState<AccountType>("cash");
-  const [supportedCurrencies, setSupportedCurrencies] = useState<Currency[]>(["USD"]);
-  const [defaultCurrencies, setDefaultCurrencies] = useState<Currency[]>(["USD"]);
+  const [currency, setCurrency] = useState<Currency>("USD");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  function toggleSupported(cur: Currency) {
-    setSupportedCurrencies((prev) =>
-      prev.includes(cur) ? prev.filter((c) => c !== cur) : [...prev, cur]
-    );
-  }
-
-  function toggleDefault(cur: Currency) {
-    setDefaultCurrencies((prev) =>
-      prev.includes(cur) ? prev.filter((c) => c !== cur) : [...prev, cur]
-    );
-  }
 
   function toggleType(t: AccountType) {
     setType(t);
   }
 
   async function handleCreate() {
-    if (!name.trim()) { setError("Account name is required."); return; }
-    if (supportedCurrencies.length === 0) { setError("Select at least one supported currency."); return; }
-    if (defaultCurrencies.length === 0) { setError("Select at least one default currency."); return; }
+    if (!name.trim()) { setError("Escribe el nombre de la cuenta."); return; }
     setLoading(true);
     setError(null);
     try {
-      await createAccount({ name: name.trim(), type, supported_currencies: supportedCurrencies, default_currencies: defaultCurrencies });
+      await createAccount({ name: name.trim(), type, supported_currencies: [currency], default_currencies: [currency] });
       router.back();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to create account.");
+      setError(err instanceof Error ? err.message : "No se pudo crear la cuenta.");
     } finally {
       setLoading(false);
     }
@@ -100,49 +86,37 @@ export default function NewAccountScreen() {
       behavior={Platform.OS === "ios" ? "padding" : "height"}
     >
       <ScrollView contentContainerStyle={styles.inner} keyboardShouldPersistTaps="handled">
-        <Text style={styles.heading}>New Account</Text>
+        <Text style={styles.heading}>Nueva cuenta</Text>
 
         {error ? <Text style={styles.error}>{error}</Text> : null}
 
-        <Text style={styles.label}>Account name</Text>
+        <Text style={styles.label}>Nombre de la cuenta</Text>
         <TextInput
           style={styles.input}
-          placeholder="e.g. Cash USD, Banesco"
+          placeholder="Ej. Efectivo USD, Banesco"
           placeholderTextColor={c.textMuted}
           value={name}
           onChangeText={setName}
         />
 
         <ChipSelect
-          label="Type"
+          label="Tipo"
           options={ACCOUNT_TYPES}
           selected={[type]}
           multi={false}
           onToggle={toggleType}
         />
 
-        <ChipSelect
-          label="Supported currencies"
-          options={CURRENCIES}
-          selected={supportedCurrencies}
-          multi={true}
-          onToggle={toggleSupported}
-        />
-
-        <ChipSelect
-          label="Default currencies"
-          options={CURRENCIES}
-          selected={defaultCurrencies}
-          multi={true}
-          onToggle={toggleDefault}
-        />
+        <ChipSelect label="Moneda de la cuenta" options={CURRENCIES}
+          selected={[currency]} multi={false} onToggle={setCurrency} />
+        <Text style={styles.label}>Esta cuenta registra movimientos en una sola moneda.</Text>
 
         <Pressable style={[styles.btn, loading && styles.btnDisabled]} onPress={handleCreate} disabled={loading}>
-          {loading ? <ActivityIndicator color="#fff" /> : <Text style={styles.btnText}>Create account</Text>}
+          {loading ? <ActivityIndicator color={c.onPrimary} /> : <Text style={styles.btnText}>Crear cuenta</Text>}
         </Pressable>
 
         <Pressable style={styles.cancelBtn} onPress={() => router.back()}>
-          <Text style={styles.cancelText}>Cancel</Text>
+          <Text style={styles.cancelText}>Cancelar</Text>
         </Pressable>
       </ScrollView>
     </KeyboardAvoidingView>
@@ -185,7 +159,7 @@ const styles = StyleSheet.create({
     marginTop: 16,
   },
   btnDisabled: { opacity: 0.6 },
-  btnText: { color: "#fff", fontWeight: "700", fontSize: 16 },
+  btnText: { color: c.onPrimary, fontWeight: "700", fontSize: 16 },
   cancelBtn: { padding: 15, alignItems: "center", marginTop: 8 },
   cancelText: { color: c.textMuted, fontSize: 15 },
   error: { color: c.expense, fontSize: 13, marginBottom: 12, textAlign: "center" },

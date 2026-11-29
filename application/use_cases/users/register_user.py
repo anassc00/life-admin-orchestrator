@@ -16,16 +16,17 @@ class RegisterUserUseCase:
 
         hashed = self._hasher.hash(command.password)
         user = User(
-            first_name=command.first_name,
-            last_name=command.last_name,
+            first_name=command.alias,
+            last_name="",
             email=command.email,
             hashed_password=hashed,
+            is_admin=command.is_admin,
         )
         self._repo.save(user)
 
         return UserRegisteredResponse(
             user_id=user.id,
             email=user.email,
-            full_name=f"{user.first_name} {user.last_name}",
+            full_name=user.display_name,
             is_admin=user.is_admin,
         )

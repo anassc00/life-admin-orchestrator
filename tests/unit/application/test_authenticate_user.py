@@ -44,8 +44,7 @@ def populated_repo() -> tuple[InMemoryUserRepository, FakePasswordHasher]:
     hasher = FakePasswordHasher()
     RegisterUserUseCase(user_repo=repo, password_hasher=hasher).execute(
         RegisterUserCommand(
-            first_name="Ana",
-            last_name="Santos",
+            alias="anita",
             email="ana@example.com",
             password="securepassword",
         )
@@ -65,8 +64,8 @@ class TestAuthenticateUserUseCase:
         )
 
         assert response.email == "ana@example.com"
-        assert response.full_name == "Ana Santos"
-        assert response.is_admin is True
+        assert response.full_name == "anita"
+        assert response.is_admin is False
 
     def test_raises_when_user_not_found(
         self, populated_repo: tuple[InMemoryUserRepository, FakePasswordHasher]

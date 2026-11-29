@@ -1,18 +1,20 @@
 /**
  * Design tokens for Life Admin — TypeScript mirror of tokens.css (ST5).
  * Single source of truth for colors shared between the web CSS and the
- * React Native / Expo app. Three themes: dark-purple (default), light,
- * midnight.
+ * React Native / Expo app. The Cherry Cola theme keeps the historical
+ * dark-purple key for API compatibility; light and midnight remain optional.
  *
  * Usage:
- *   import { colors } from '@/lib/theme/tokens'; // default dark-purple
+ *   import { colors } from '@/lib/theme/tokens'; // default Cherry Cola
  *   import { themes, ThemeName } from '@/lib/theme/tokens'; // theme-aware
  */
 
 export type ThemeName = "dark-purple" | "light" | "midnight";
 
 export interface ColorTokens {
-  // Brand
+  // Brand and action contrast
+  brand: string;
+  onPrimary: string;
   primary: string;
   primaryHover: string;
   primaryLight: string;
@@ -63,36 +65,38 @@ export interface ColorTokens {
 }
 
 export const darkPurple: ColorTokens = {
-  primary: "#7c6ff7",
-  primaryHover: "#6a5fe5",
-  primaryLight: "#a78bfa",
-  primaryDim: "rgba(124, 111, 247, 0.08)",
-  primaryBorder: "rgba(124, 111, 247, 0.3)",
-  bg1: "#0f0c29",
-  bg2: "#302b63",
-  bg3: "#24243e",
+  onPrimary: "#260F1D",
+  brand: "#681D3D",
+  primary: "#8DB600",
+  primaryHover: "#A7C636",
+  primaryLight: "#B8D94F",
+  primaryDim: "rgba(141, 182, 0, 0.14)",
+  primaryBorder: "rgba(141, 182, 0, 0.45)",
+  bg1: "#260F1D",
+  bg2: "#3B182D",
+  bg3: "#4E203B",
   surface: "rgba(255, 255, 255, 0.04)",
   surfaceHover: "rgba(255, 255, 255, 0.06)",
   surfaceStrong: "rgba(255, 255, 255, 0.08)",
-  modalBg: "#1a1730",
+  modalBg: "#3B182D",
   border: "rgba(255, 255, 255, 0.07)",
   borderSoft: "rgba(255, 255, 255, 0.08)",
   borderMid: "rgba(255, 255, 255, 0.1)",
   borderStrong: "rgba(255, 255, 255, 0.12)",
-  text: "#e0e0f0",
-  textMuted: "#9090b0",
-  textDim: "#6060a0",
+  text: "#F5E9EF",
+  textMuted: "#C8A6B8",
+  textDim: "#AC8399",
   textWhite: "#ffffff",
-  textSoft: "#c0c0d8",
-  income: "#34d399",
-  incomeBg: "rgba(52, 211, 153, 0.12)",
-  incomeBorder: "rgba(52, 211, 153, 0.25)",
+  textSoft: "#E2C5D4",
+  income: "#8DB600",
+  incomeBg: "rgba(141, 182, 0, 0.14)",
+  incomeBorder: "rgba(141, 182, 0, 0.3)",
   expense: "#f87171",
   expenseBg: "rgba(248, 113, 113, 0.12)",
   expenseBorder: "rgba(248, 113, 113, 0.25)",
-  savings: "#a78bfa",
-  savingsBg: "rgba(124, 111, 247, 0.15)",
-  savingsBorder: "rgba(124, 111, 247, 0.3)",
+  savings: "#A7C636",
+  savingsBg: "rgba(141, 182, 0, 0.15)",
+  savingsBorder: "rgba(141, 182, 0, 0.3)",
   exchange: "#fbbf24",
   exchangeBg: "rgba(251, 191, 36, 0.12)",
   exchangeBorder: "rgba(251, 191, 36, 0.25)",
@@ -104,14 +108,16 @@ export const darkPurple: ColorTokens = {
 };
 
 export const light: ColorTokens = {
-  primary: "#5b58e0",
-  primaryHover: "#4a47c8",
-  primaryLight: "#7c6ff7",
-  primaryDim: "rgba(91, 88, 224, 0.08)",
-  primaryBorder: "rgba(91, 88, 224, 0.3)",
-  bg1: "#f0f0ff",
-  bg2: "#eaeaff",
-  bg3: "#f5f5ff",
+  onPrimary: "#FFFFFF",
+  brand: "#681D3D",
+  primary: "#4F6800",
+  primaryHover: "#415600",
+  primaryLight: "#4F6800",
+  primaryDim: "rgba(141, 182, 0, 0.12)",
+  primaryBorder: "rgba(79, 104, 0, 0.35)",
+  bg1: "#FFF7F8",
+  bg2: "#F9EDEF",
+  bg3: "#FFFDFD",
   surface: "rgba(0, 0, 0, 0.03)",
   surfaceHover: "rgba(0, 0, 0, 0.05)",
   surfaceStrong: "rgba(0, 0, 0, 0.06)",
@@ -120,20 +126,20 @@ export const light: ColorTokens = {
   borderSoft: "rgba(0, 0, 0, 0.08)",
   borderMid: "rgba(0, 0, 0, 0.1)",
   borderStrong: "rgba(0, 0, 0, 0.15)",
-  text: "#1a1a2e",
-  textMuted: "#4a4a6a",
-  textDim: "#6a6a8a",
-  textWhite: "#1a1a2e",
-  textSoft: "#3a3a5a",
-  income: "#059669",
-  incomeBg: "rgba(5, 150, 105, 0.1)",
-  incomeBorder: "rgba(5, 150, 105, 0.25)",
+  text: "#301422",
+  textMuted: "#674A5A",
+  textDim: "#765C69",
+  textWhite: "#301422",
+  textSoft: "#503143",
+  income: "#4F6800",
+  incomeBg: "rgba(141, 182, 0, 0.1)",
+  incomeBorder: "rgba(110, 143, 0, 0.25)",
   expense: "#dc2626",
   expenseBg: "rgba(220, 38, 38, 0.1)",
   expenseBorder: "rgba(220, 38, 38, 0.25)",
-  savings: "#5b58e0",
-  savingsBg: "rgba(91, 88, 224, 0.12)",
-  savingsBorder: "rgba(91, 88, 224, 0.3)",
+  savings: "#4F6800",
+  savingsBg: "rgba(141, 182, 0, 0.12)",
+  savingsBorder: "rgba(110, 143, 0, 0.3)",
   exchange: "#d97706",
   exchangeBg: "rgba(217, 119, 6, 0.1)",
   exchangeBorder: "rgba(217, 119, 6, 0.25)",
@@ -145,36 +151,38 @@ export const light: ColorTokens = {
 };
 
 export const midnight: ColorTokens = {
-  primary: "#7c6ff7",
-  primaryHover: "#6a5fe5",
-  primaryLight: "#a78bfa",
-  primaryDim: "rgba(124, 111, 247, 0.06)",
-  primaryBorder: "rgba(124, 111, 247, 0.25)",
-  bg1: "#000000",
-  bg2: "#080818",
-  bg3: "#050512",
+  onPrimary: "#260F1D",
+  brand: "#681D3D",
+  primary: "#8DB600",
+  primaryHover: "#A7C636",
+  primaryLight: "#B8D94F",
+  primaryDim: "rgba(141, 182, 0, 0.14)",
+  primaryBorder: "rgba(141, 182, 0, 0.45)",
+  bg1: "#10060C",
+  bg2: "#20101B",
+  bg3: "#2D1423",
   surface: "rgba(255, 255, 255, 0.025)",
   surfaceHover: "rgba(255, 255, 255, 0.045)",
   surfaceStrong: "rgba(255, 255, 255, 0.06)",
-  modalBg: "#0a0a18",
+  modalBg: "#2D1423",
   border: "rgba(255, 255, 255, 0.05)",
   borderSoft: "rgba(255, 255, 255, 0.06)",
   borderMid: "rgba(255, 255, 255, 0.08)",
   borderStrong: "rgba(255, 255, 255, 0.1)",
-  text: "#c8c8e0",
-  textMuted: "#5a5a8a",
-  textDim: "#3a3a60",
+  text: "#F0E0E9",
+  textMuted: "#C2A0B4",
+  textDim: "#A78298",
   textWhite: "#e0e0f0",
-  textSoft: "#9090b8",
-  income: "#22d37c",
-  incomeBg: "rgba(34, 211, 124, 0.1)",
-  incomeBorder: "rgba(34, 211, 124, 0.2)",
+  textSoft: "#DABDD0",
+  income: "#A7C636",
+  incomeBg: "rgba(141, 182, 0, 0.1)",
+  incomeBorder: "rgba(141, 182, 0, 0.2)",
   expense: "#f06060",
   expenseBg: "rgba(240, 96, 96, 0.1)",
   expenseBorder: "rgba(240, 96, 96, 0.2)",
-  savings: "#9a7ff5",
-  savingsBg: "rgba(154, 127, 245, 0.12)",
-  savingsBorder: "rgba(154, 127, 245, 0.25)",
+  savings: "#A7C636",
+  savingsBg: "rgba(141, 182, 0, 0.12)",
+  savingsBorder: "rgba(141, 182, 0, 0.25)",
   exchange: "#e8a820",
   exchangeBg: "rgba(232, 168, 32, 0.1)",
   exchangeBorder: "rgba(232, 168, 32, 0.2)",
@@ -191,7 +199,7 @@ export const themes: Record<ThemeName, ColorTokens> = {
   midnight,
 };
 
-/** Default theme — mirrors the web default (dark-purple). */
+/** Default theme — Cherry Cola, exposed through the legacy dark-purple key. */
 export const defaultTheme: ThemeName = "dark-purple";
 
 /** Convenience re-export: import { colors } for the default theme. */

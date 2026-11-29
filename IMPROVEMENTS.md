@@ -1,5 +1,13 @@
 # Deployment and improvement record — Render.com + mobile
 
+## Bloque de acceso y cuentas — 2026-11-29
+
+Usuario autorizó un commit limitado. Alcance, comprobaciones y dependencias que
+quedan pendientes: [bloque aprobado](docs/approved-access-accounts.md).
+Siguiente validación manual: ingresos, gastos e intercambios, comenzando por un
+ingreso de sueldo de 100 USD en una cuenta USD vacía.
+
+
 This document reflects the current repository state. It is an operational record, not
 a list of changes that still need to be repeated.
 

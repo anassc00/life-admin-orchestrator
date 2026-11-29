@@ -10,18 +10,20 @@ Interactive docs: `http://localhost:8000/api/docs` (Swagger UI)
 
 ### POST /auth/register
 
-Register a new user account. The very first registration is always allowed (bootstrap). All subsequent registrations require an active admin session.
+Registration creates no accounts, categories, savings goals, budgets, or other financial seed data. Global market-rate observations remain available.
 
-**Auth required:** No (first user) / Yes, admin (subsequent users)
+Anyone can register a separate user account. The first account in an empty installation receives the bootstrap administrator role; subsequent registrations are regular users. Each browser/mobile session is automatically authenticated as the account just created.
+
+**Auth required:** No
 
 **Request body:**
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `first_name` | string | Yes | |
-| `last_name` | string | Yes | |
+| `alias` | string | Yes | Display alias; trimmed, 1–150 characters. Email remains the login identifier. |
 | `email` | string | Yes | Must be unique |
 | `password` | string | Yes | |
+| `issue_token` | boolean | No | Default `false`. Mobile self-registration sends `true` to receive a bearer token. |
 
 **Response `201 Created`:**
 
@@ -29,17 +31,28 @@ Register a new user account. The very first registration is always allowed (boot
 {
   "user_id": "uuid",
   "email": "user@example.com",
-  "full_name": "Jane Doe",
-  "is_admin": false
+  "full_name": "anita",
+  "is_admin": false,
+  "token": "bearer-token-for-mobile-or-null-for-web"
 }
 ```
+
+Web registration rotates the session and enters the new user's account. Mobile
+registration requests a bearer token in the same transaction, saves it in secure
+storage, and enters the new account without a second login request. Only the token
+hash is persisted by the server. A regular user never inherits another user's session
+or financial data.
+
+For storage compatibility, new aliases occupy the existing `first_name` column with
+an empty `last_name`; no schema migration is needed. `full_name` remains the API display
+field, and existing two-part names still render correctly.
 
 **Error codes:**
 
 | Code | Reason |
 |------|--------|
-| `403 Forbidden` | Non-admin trying to register an additional user |
 | `409 Conflict` | Email already registered |
+| `422 Unprocessable Entity` | Missing, blank, or overlong alias |
 
 ---
 

@@ -1,3 +1,4 @@
+import { PasswordToggle } from "@/components/PasswordToggle";
 import { useState } from "react";
 import {
   ActivityIndicator,
@@ -33,13 +34,13 @@ export default function LoginScreen() {
     >
       <View style={styles.card}>
         <Text style={styles.title}>Life Admin</Text>
-        <Text style={styles.subtitle}>Personal finance orchestrator</Text>
+        <Text style={styles.subtitle}>Organiza tus finanzas personales</Text>
 
         {state.error ? <Text style={styles.error}>{state.error}</Text> : null}
 
         <TextInput
           style={styles.input}
-          placeholder="Email"
+          placeholder="Correo electrónico"
           placeholderTextColor={c.textMuted}
           keyboardType="email-address"
           autoCapitalize="none"
@@ -50,19 +51,17 @@ export default function LoginScreen() {
         <View style={styles.passwordRow}>
           <TextInput
             style={styles.passwordInput}
-            placeholder="Password"
+            placeholder="Contraseña"
             placeholderTextColor={c.textMuted}
             secureTextEntry={!showPassword}
+            autoCapitalize="none"
+            autoCorrect={false}
+            accessibilityLabel="Contraseña"
             autoComplete="current-password"
             value={password}
             onChangeText={setPassword}
           />
-          <Pressable
-            style={styles.eyeButton}
-            onPress={() => setShowPassword((v) => !v)}
-          >
-            <Text style={styles.eyeText}>{showPassword ? "Hide" : "Show"}</Text>
-          </Pressable>
+          <PasswordToggle visible={showPassword} onPress={() => setShowPassword((v) => !v)} />
         </View>
 
         <Pressable
@@ -71,14 +70,14 @@ export default function LoginScreen() {
           disabled={state.status === "loading"}
         >
           {state.status === "loading" ? (
-            <ActivityIndicator color="#fff" />
+            <ActivityIndicator color={c.onPrimary} />
           ) : (
-            <Text style={styles.buttonText}>Sign in</Text>
+            <Text style={styles.buttonText}>Iniciar sesión</Text>
           )}
         </Pressable>
 
         <Pressable style={styles.link} onPress={() => router.push("/(auth)/register")}>
-          <Text style={styles.linkText}>New user? Create an account</Text>
+          <Text style={styles.linkText}>¿Eres nuevo? Crea una cuenta</Text>
         </Pressable>
       </View>
     </KeyboardAvoidingView>
@@ -135,15 +134,6 @@ const styles = StyleSheet.create({
     color: c.text,
     fontSize: 15,
   },
-  eyeButton: {
-    paddingHorizontal: 14,
-    paddingVertical: 14,
-  },
-  eyeText: {
-    color: c.primaryLight,
-    fontSize: 13,
-    fontWeight: "500",
-  },
   button: {
     backgroundColor: c.primary,
     borderRadius: 8,
@@ -155,7 +145,7 @@ const styles = StyleSheet.create({
     opacity: 0.6,
   },
   buttonText: {
-    color: "#fff",
+    color: c.onPrimary,
     fontWeight: "600",
     fontSize: 16,
   },

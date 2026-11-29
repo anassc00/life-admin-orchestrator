@@ -1,6 +1,7 @@
 from uuid import UUID
 
 import pytest
+from pydantic import ValidationError
 
 from application.dtos.user import RegisterUserCommand
 from application.use_cases.users.register_user import RegisterUserUseCase
@@ -53,8 +54,7 @@ class TestRegisterUserUseCase:
     ) -> None:
         uc = RegisterUserUseCase(user_repo=repo, password_hasher=hasher)
         command = RegisterUserCommand(
-            first_name="Ana",
-            last_name="Santos",
+            alias="anita",
             email="ana@example.com",
             password="securepassword",
         )
@@ -62,8 +62,8 @@ class TestRegisterUserUseCase:
         response = uc.execute(command)
 
         assert response.email == "ana@example.com"
-        assert response.full_name == "Ana Santos"
-        assert response.is_admin is True
+        assert response.full_name == "anita"
+        assert response.is_admin is False
         assert repo.get_by_email("ana@example.com") is not None
 
     def test_password_is_hashed_not_stored_in_plain(
@@ -72,8 +72,7 @@ class TestRegisterUserUseCase:
         uc = RegisterUserUseCase(user_repo=repo, password_hasher=hasher)
         uc.execute(
             RegisterUserCommand(
-                first_name="Ana",
-                last_name="Santos",
+                alias="anita",
                 email="ana@example.com",
                 password="securepassword",
             )
@@ -89,8 +88,7 @@ class TestRegisterUserUseCase:
     ) -> None:
         uc = RegisterUserUseCase(user_repo=repo, password_hasher=hasher)
         command = RegisterUserCommand(
-            first_name="Ana",
-            last_name="Santos",
+            alias="anita",
             email="ana@example.com",
             password="securepassword",
         )
@@ -98,3 +96,22 @@ class TestRegisterUserUseCase:
 
         with pytest.raises(UserAlreadyExistsError):
             uc.execute(command)
+
+
+@pytest.mark.parametrize("alias", ["", "   ", "a" * 151])
+def test_rejects_invalid_alias(alias: str) -> None:
+    with pytest.raises(ValidationError):
+        RegisterUserCommand(alias=alias, email="ana@example.com", password="securepassword")
+
+
+def test_trims_alias_and_keeps_existing_storage(
+    repo: InMemoryUserRepository, hasher: FakePasswordHasher
+) -> None:
+    result = RegisterUserUseCase(repo, hasher).execute(
+        RegisterUserCommand(alias="  anita  ", email="ana@example.com", password="securepassword")
+    )
+    user = repo.get_by_id(result.user_id)
+    assert user is not None
+    assert user.first_name == "anita"
+    assert user.last_name == ""
+    assert result.full_name == "anita"

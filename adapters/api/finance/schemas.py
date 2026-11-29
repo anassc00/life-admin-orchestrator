@@ -1,8 +1,10 @@
 import datetime
 from decimal import Decimal
+from typing import Self
 from uuid import UUID
 
 from ninja import Schema
+from pydantic import model_validator
 
 from domain.entities.finance import (
     AccountType,
@@ -21,6 +23,15 @@ class RegisterAccountRequest(Schema):
     supported_currencies: list[Currency]
     default_currencies: list[Currency]
 
+    @model_validator(mode="after")
+    def single_currency(self) -> Self:
+        if (
+            len(self.supported_currencies) != 1
+            or self.default_currencies != self.supported_currencies
+        ):
+            raise ValueError("Selecciona una única moneda para la cuenta.")
+        return self
+
 
 class AccountRegisteredResponseSchema(Schema):
     account_id: UUID
@@ -37,11 +48,8 @@ class AccountSummarySchema(Schema):
     current_balance: dict[str, str] = {}  # currency -> balance
 
 
-class UpdateAccountRequest(Schema):
-    name: str
-    type: AccountType
-    supported_currencies: list[Currency]
-    default_currencies: list[Currency]
+class UpdateAccountRequest(RegisterAccountRequest):
+    pass
 
 
 class AccountUpdatedResponseSchema(Schema):
