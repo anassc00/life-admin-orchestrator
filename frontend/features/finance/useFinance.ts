@@ -4,25 +4,32 @@ import { useFocusEffect } from "expo-router";
  * savings, and reports. Each hook manages its own loading/error state; replace
  * with React Query or SWR for caching and revalidation in a larger app.
  */
-import { useState, useEffect, useCallback } from "react";
+import { useState, useCallback } from "react";
 
 import {
-  getAccounts,
+  refreshAccountBalances,
   getAnnualReport,
+  getDateRangeReport,
   getCategories,
   getDashboard,
   getSavingsDashboard,
   getSavingsGoals,
   getTransactions,
+  getBudgetPlan,
+  getMarketRates,
 } from "@/lib/api/client";
 import type {
   AccountSummary,
   AnnualReport,
+  DateRangeReport,
   Category,
   FinanceDashboard,
   SavingsDashboard,
   SavingsGoal,
   Transaction,
+  BudgetPlanDetail,
+  BudgetPeriodType,
+  MarketRate,
 } from "@/lib/api/types";
 
 // ---------- Accounts ----------
@@ -36,7 +43,7 @@ export function useAccounts() {
     setLoading(true);
     setError(null);
     try {
-      setAccounts(await getAccounts());
+      setAccounts(await refreshAccountBalances());
     } catch (err) {
       setError(err instanceof Error ? err.message : "No se pudieron cargar las cuentas");
     } finally {
@@ -62,13 +69,13 @@ export function useDashboard() {
     try {
       setDashboard(await getDashboard());
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load dashboard");
+      setError(err instanceof Error ? err.message : "No se pudo cargar el inicio");
     } finally {
       setLoading(false);
     }
   }, []);
 
-  useEffect(() => { refresh(); }, [refresh]);
+  useFocusEffect(useCallback(() => { void refresh(); }, [refresh]));
 
   return { dashboard, loading, error, refresh };
 }
@@ -86,13 +93,13 @@ export function useTransactions(limit = 30) {
     try {
       setTransactions(await getTransactions({ limit }));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load transactions");
+      setError(err instanceof Error ? err.message : "No se pudieron cargar los movimientos");
     } finally {
       setLoading(false);
     }
   }, [limit]);
 
-  useEffect(() => { refresh(); }, [refresh]);
+  useFocusEffect(useCallback(() => { void refresh(); }, [refresh]));
 
   return { transactions, loading, error, refresh };
 }
@@ -110,13 +117,13 @@ export function useCategories() {
     try {
       setCategories(await getCategories());
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load categories");
+      setError(err instanceof Error ? err.message : "No se pudieron cargar las categorías");
     } finally {
       setLoading(false);
     }
   }, []);
 
-  useEffect(() => { refresh(); }, [refresh]);
+  useFocusEffect(useCallback(() => { void refresh(); }, [refresh]));
 
   return { categories, loading, error, refresh };
 }
@@ -134,13 +141,13 @@ export function useSavingsDashboard() {
     try {
       setSavingsDashboard(await getSavingsDashboard());
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load savings");
+      setError(err instanceof Error ? err.message : "No se pudieron cargar los ahorros");
     } finally {
       setLoading(false);
     }
   }, []);
 
-  useEffect(() => { refresh(); }, [refresh]);
+  useFocusEffect(useCallback(() => { void refresh(); }, [refresh]));
 
   return { savingsDashboard, loading, error, refresh };
 }
@@ -156,13 +163,13 @@ export function useSavingsGoals() {
     try {
       setGoals(await getSavingsGoals());
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load savings goals");
+      setError(err instanceof Error ? err.message : "No se pudieron cargar las metas de ahorro");
     } finally {
       setLoading(false);
     }
   }, []);
 
-  useEffect(() => { refresh(); }, [refresh]);
+  useFocusEffect(useCallback(() => { void refresh(); }, [refresh]));
 
   return { goals, loading, error, refresh };
 }
@@ -180,13 +187,62 @@ export function useAnnualReport(year: number) {
     try {
       setReport(await getAnnualReport(year));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load report");
+      setError(err instanceof Error ? err.message : "No se pudo cargar el informe");
     } finally {
       setLoading(false);
     }
   }, [year]);
 
-  useEffect(() => { refresh(); }, [refresh]);
+  useFocusEffect(useCallback(() => { void refresh(); }, [refresh]));
 
   return { report, loading, error, refresh };
+}
+
+export function useDateRangeReport(startDate: string, endDate: string, currency: "VES" | "USD" | "USDT" = "USD") {
+  const [report, setReport] = useState<DateRangeReport | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const refresh = useCallback(async () => {
+    if (!startDate || !endDate) return;
+    setLoading(true);
+    setError(null);
+    try {
+      setReport(await getDateRangeReport(startDate, endDate, currency));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "No se pudo cargar el informe del período");
+    } finally {
+      setLoading(false);
+    }
+  }, [startDate, endDate, currency]);
+
+  return { report, loading, error, refresh };
+}
+
+export function useBudgetPlan(year: number, month: number, periodType: BudgetPeriodType = "monthly", biweeklyPeriod?: 1 | 2) {
+  const [plan, setPlan] = useState<BudgetPlanDetail | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const refresh = useCallback(async () => {
+    setLoading(true); setError(null);
+    try { setPlan(await getBudgetPlan(year, month, periodType, biweeklyPeriod)); }
+    catch (err) { setError(err instanceof Error ? err.message : "No se pudo cargar el presupuesto"); }
+    finally { setLoading(false); }
+  }, [year, month, periodType, biweeklyPeriod]);
+  useFocusEffect(useCallback(() => { void refresh(); }, [refresh]));
+  return { plan, loading, error, refresh };
+}
+
+export function useMarketRates() {
+  const [rates, setRates] = useState<MarketRate[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const refresh = useCallback(async () => {
+    setLoading(true); setError(null);
+    try { setRates(await getMarketRates()); }
+    catch (err) { setError(err instanceof Error ? err.message : "No se pudieron cargar las tasas de referencia"); }
+    finally { setLoading(false); }
+  }, []);
+  useFocusEffect(useCallback(() => { void refresh(); }, [refresh]));
+  return { rates, loading, error, refresh };
 }

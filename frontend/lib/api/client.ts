@@ -11,6 +11,12 @@ import { API_V1 } from "@/constants/config";
 import type {
   AccountSummary,
   AnnualReport,
+  DateRangeReport,
+  Currency,
+  BudgetPlanDetail,
+  BudgetPeriodType,
+  BudgetFundingAllocation,
+  BudgetFundingSource,
   Category,
   CreateAccountInput,
   CreateSavingsGoalInput,
@@ -145,6 +151,13 @@ export async function getAccounts(): Promise<AccountSummary[]> {
   return data;
 }
 
+export async function refreshAccountBalances(): Promise<AccountSummary[]> {
+  const { data } = await request<AccountSummary[]>("/finance/accounts/refresh-balances", {
+    method: "POST",
+  });
+  return data;
+}
+
 export async function createAccount(input: CreateAccountInput): Promise<{ account_id: string }> {
   const { data } = await request<{ account_id: string }>("/finance/accounts", {
     method: "POST",
@@ -203,6 +216,19 @@ export async function getCategories(): Promise<Category[]> {
   return data;
 }
 
+export async function createExpenseCategory(input: {
+  name: string;
+  parent_category_id?: string;
+  is_fixed_expense?: boolean;
+  default_amount_usd?: number;
+}): Promise<Category> {
+  const { data } = await request<Category>("/finance/categories", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+  return data;
+}
+
 // ---------- Finance: Dashboard ----------
 
 export async function getDashboard(): Promise<FinanceDashboard> {
@@ -243,11 +269,79 @@ export async function depositToSavings(input: DepositToSavingsInput): Promise<{ 
   return data;
 }
 
+export async function withdrawFromSavings(input: DepositToSavingsInput): Promise<{ deposit_id: string }> {
+  const { data } = await request<{ deposit_id: string }>("/finance/savings/withdrawals", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+  return data;
+}
+
 // ---------- Finance: Reports ----------
 
 export async function getAnnualReport(year: number): Promise<AnnualReport> {
   const { data } = await request<AnnualReport>(`/finance/reports/annual?year=${year}`);
   return data;
+}
+
+export async function getDateRangeReport(
+  startDate: string,
+  endDate: string,
+  currency: Currency = "USD",
+): Promise<DateRangeReport> {
+  const params = new URLSearchParams({ start_date: startDate, end_date: endDate, currency });
+  const { data } = await request<DateRangeReport>(`/finance/reports/range?${params.toString()}`);
+  return data;
+}
+
+export async function getBudgetPlan(
+  year: number,
+  month: number,
+  periodType: BudgetPeriodType = "monthly",
+  biweeklyPeriod?: 1 | 2,
+): Promise<BudgetPlanDetail> {
+  const params = new URLSearchParams({ year: String(year), month: String(month), period_type: periodType });
+  if (biweeklyPeriod) params.set("biweekly_period", String(biweeklyPeriod));
+  const { data } = await request<BudgetPlanDetail>(`/finance/budget?${params.toString()}`);
+  return data;
+}
+
+export async function createBudgetPlan(input: {
+  year: number;
+  month: number;
+  budget_usd: number;
+  period_type?: BudgetPeriodType;
+  biweekly_period?: 1 | 2;
+  funding_reference_year?: number;
+  funding_reference_month?: number;
+}): Promise<{ plan_id: string }> {
+  const { data } = await request<{ plan_id: string }>("/finance/budget", { method: "POST", body: JSON.stringify(input) });
+  return data;
+}
+
+export async function addBudgetFunding(planId: string, amountUsd: number, source: BudgetFundingSource, note?: string): Promise<BudgetFundingAllocation> {
+  const { data } = await request<BudgetFundingAllocation>(`/finance/budget/${planId}/funding`, {
+    method: "POST", body: JSON.stringify({ amount_usd: amountUsd, source, note }),
+  });
+  return data;
+}
+
+export async function updateBudgetFunding(
+  planId: string,
+  allocationId: string,
+  amountUsd: number,
+  source: BudgetFundingSource,
+  note?: string,
+): Promise<BudgetFundingAllocation> {
+  const { data } = await request<BudgetFundingAllocation>(
+    `/finance/budget/${planId}/funding/${allocationId}`,
+    { method: "PUT", body: JSON.stringify({ amount_usd: amountUsd, source, note }) },
+  );
+  return data;
+}
+
+export async function deleteBudgetFunding(planId: string, allocationId: string): Promise<void> {
+  await request(`/finance/budget/${planId}/funding/${allocationId}`, { method: "DELETE" });
 }
 
 // ---------- Finance: Market Rates ----------
@@ -259,9 +353,23 @@ export async function getMarketRates(): Promise<MarketRate[]> {
 
 // ---------- Notifications ----------
 
-export async function getNotifications(): Promise<Notification[]> {
-  const { data } = await request<Notification[]>("/notifications/");
+export async function getNotifications(): Promise<{ notifications: Notification[]; unread_count: number }> {
+  const { data } = await request<{ notifications: Notification[]; unread_count: number }>("/notifications");
   return data;
+}
+
+export async function registerPushToken(token: string, platform: string): Promise<void> {
+  await request("/notifications/push-tokens", {
+    method: "POST",
+    body: JSON.stringify({ token, platform }),
+  });
+}
+
+export async function unregisterPushToken(token: string, platform: string): Promise<void> {
+  await request("/notifications/push-tokens", {
+    method: "DELETE",
+    body: JSON.stringify({ token, platform }),
+  });
 }
 
 export async function markNotificationRead(id: string): Promise<void> {
@@ -270,4 +378,10 @@ export async function markNotificationRead(id: string): Promise<void> {
 
 export async function markAllNotificationsRead(): Promise<void> {
   await request("/notifications/read-all", { method: "POST" });
+}
+
+export async function setBudgetItem(planId: string, categoryId: string, amount: number): Promise<void> {
+  await request(`/finance/budget/${planId}/items`, {
+    method: "POST", body: JSON.stringify({ category_id: categoryId, planned_amount_usd: amount }),
+  });
 }

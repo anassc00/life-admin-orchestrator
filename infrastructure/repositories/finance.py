@@ -15,11 +15,15 @@ from django.db.models import (
 from django.db.models import (
     DecimalField as DjDecimalField,
 )
+from django.db.models.functions import Coalesce
 
 from domain.entities.finance import (
     Account,
     AccountType,
+    BudgetFundingAllocation,
+    BudgetFundingSource,
     BudgetPlan,
+    ConversionSource,
     Currency,
     Debt,
     DebtPayment,
@@ -38,6 +42,7 @@ from domain.entities.finance import (
     SavingsDeposit,
     SavingsDistributionItem,
     SavingsDistributionPlan,
+    SavingsEntryType,
     SavingsGoal,
     SavingsGoalCategory,
     Transaction,
@@ -63,6 +68,7 @@ from domain.repositories.finance import (
 )
 from infrastructure.django_app.models.finance import (
     AccountModel,
+    BudgetFundingAllocationModel,
     BudgetPlanModel,
     DebtModel,
     DebtPaymentModel,
@@ -86,7 +92,7 @@ class DjangoAccountRepository(AccountRepository):
     def get_by_id(self, account_id: UUID) -> Account | None:
         try:
             record = AccountModel.objects.get(pk=account_id)
-            return self._to_entity(record)
+            return self._to_entity(record, self._calculate_current_balance(record))
         except AccountModel.DoesNotExist:
             return None
 
@@ -118,6 +124,37 @@ class DjangoAccountRepository(AccountRepository):
             self._to_entity(record, record.balance_cache or {})
             for record in AccountModel.objects.filter(user_id=user_id)
         ]
+
+    @staticmethod
+    def _calculate_current_balance(record: AccountModel) -> dict[str, str]:
+        """Calculate an account balance from its ledger for write-time validation.
+
+        The cache is an optimization for listing accounts, but exchange
+        validation must not reject a valid operation because that cache was
+        stale or missing after an older account/migration.
+        """
+        balance: dict[str, str] = {}
+        for currency in record.supported_currencies:
+            transactions = TransactionModel.objects.filter(
+                account_id=record.id,
+                currency=currency,
+            )
+            income = transactions.filter(
+                type__in=[
+                    TransactionType.INCOME.value,
+                    TransactionType.EXCHANGE_IN.value,
+                    TransactionType.SAVINGS_WITHDRAWAL.value,
+                ]
+            ).aggregate(total=Sum("amount"))["total"] or Decimal("0")
+            expenses = transactions.filter(
+                type__in=[
+                    TransactionType.EXPENSE.value,
+                    TransactionType.EXCHANGE_OUT.value,
+                    TransactionType.SAVINGS.value,
+                ]
+            ).aggregate(total=Sum("amount"))["total"] or Decimal("0")
+            balance[currency] = str((income - expenses).quantize(Decimal("0.01")))
+        return balance
 
     @staticmethod
     def _to_entity(record: AccountModel, balance: dict[str, str] | None = None) -> Account:
@@ -186,10 +223,18 @@ class DjangoTransactionRepository(TransactionRepository):
         for currency in account.supported_currencies:
             txs = TransactionModel.objects.filter(account_id=account_id, currency=currency)
             income = txs.filter(
-                type__in=[TransactionType.INCOME.value, TransactionType.EXCHANGE_IN.value]
+                type__in=[
+                    TransactionType.INCOME.value,
+                    TransactionType.EXCHANGE_IN.value,
+                    TransactionType.SAVINGS_WITHDRAWAL.value,
+                ]
             ).aggregate(t=Sum("amount"))["t"] or Decimal("0")
             expense = txs.filter(
-                type__in=[TransactionType.EXPENSE.value, TransactionType.EXCHANGE_OUT.value]
+                type__in=[
+                    TransactionType.EXPENSE.value,
+                    TransactionType.EXCHANGE_OUT.value,
+                    TransactionType.SAVINGS.value,
+                ]
             ).aggregate(t=Sum("amount"))["t"] or Decimal("0")
             cache[currency] = str((income - expense).quantize(Decimal("0.01")))
         AccountModel.objects.filter(pk=account_id).update(balance_cache=cache)
@@ -266,7 +311,7 @@ class DjangoTransactionRepository(TransactionRepository):
     def get_monthly_totals_usd(
         self, user_id: UUID, year: int, month: int
     ) -> tuple[Decimal, Decimal]:
-        """Return (base_income_usd, expenses_usd) using amount / exchange_rate."""
+        """Return (total_income_usd, expenses_usd) using snapshots or legacy rates."""
 
         # Handle exchange_rate: use 1.0 if 0 or null to avoid division by zero
         safe_exchange_rate = Case(
@@ -276,8 +321,13 @@ class DjangoTransactionRepository(TransactionRepository):
             ),
             default=F("exchange_rate"),
         )
-        usd_expr = ExpressionWrapper(
+        legacy_usd_expr = ExpressionWrapper(
             F("amount") / safe_exchange_rate,
+            output_field=DjDecimalField(max_digits=18, decimal_places=6),
+        )
+        usd_expr = Coalesce(
+            F("amount_usd"),
+            legacy_usd_expr,
             output_field=DjDecimalField(max_digits=18, decimal_places=6),
         )
         result = TransactionModel.objects.filter(
@@ -287,7 +337,7 @@ class DjangoTransactionRepository(TransactionRepository):
         ).aggregate(
             income_usd=Sum(
                 usd_expr,
-                filter=Q(type=TransactionType.INCOME.value, is_base_salary=True),
+                filter=Q(type=TransactionType.INCOME.value),
             ),
             expenses_usd=Sum(
                 usd_expr,
@@ -309,8 +359,13 @@ class DjangoTransactionRepository(TransactionRepository):
             ),
             default=F("exchange_rate"),
         )
-        usd_expr = ExpressionWrapper(
+        legacy_usd_expr = ExpressionWrapper(
             F("amount") / safe_rate,
+            output_field=DjDecimalField(max_digits=18, decimal_places=6),
+        )
+        usd_expr = Coalesce(
+            F("amount_usd"),
+            legacy_usd_expr,
             output_field=DjDecimalField(max_digits=18, decimal_places=6),
         )
         rows = (
@@ -326,7 +381,7 @@ class DjangoTransactionRepository(TransactionRepository):
         return {r["category_id"]: r["total_usd"] or Decimal("0") for r in rows}
 
     def get_monthly_series(self, user_id: UUID, months: int) -> list[dict]:
-        from datetime import date
+        from application.clock import local_date
 
         safe_rate = Case(
             When(
@@ -335,11 +390,16 @@ class DjangoTransactionRepository(TransactionRepository):
             ),
             default=F("exchange_rate"),
         )
-        usd_expr = ExpressionWrapper(
+        legacy_usd_expr = ExpressionWrapper(
             F("amount") / safe_rate,
             output_field=DjDecimalField(max_digits=18, decimal_places=6),
         )
-        today = date.today()
+        usd_expr = Coalesce(
+            F("amount_usd"),
+            legacy_usd_expr,
+            output_field=DjDecimalField(max_digits=18, decimal_places=6),
+        )
+        today = local_date()
         result = []
         for i in range(months - 1, -1, -1):
             # Calculate year/month going back i months
@@ -387,6 +447,11 @@ class DjangoTransactionRepository(TransactionRepository):
             amount=record.amount,
             currency=Currency(record.currency),
             exchange_rate=record.exchange_rate,
+            amount_usd=record.amount_usd,
+            conversion_source=(
+                ConversionSource(record.conversion_source) if record.conversion_source else None
+            ),
+            conversion_observed_at=record.conversion_observed_at,
             category=IncomeCategory(record.category) if record.category else None,
             is_base_salary=record.is_base_salary,
             category_id=record.category_id,
@@ -394,6 +459,8 @@ class DjangoTransactionRepository(TransactionRepository):
             date=record.date,
             notes=record.notes,
             related_transaction_id=record.related_transaction_id,
+            budget_plan_id=record.budget_plan_id,
+            savings_entry_id=record.savings_entry_id,
         )
 
     @staticmethod
@@ -405,6 +472,9 @@ class DjangoTransactionRepository(TransactionRepository):
             "amount": tx.amount,
             "currency": tx.currency.value,
             "exchange_rate": tx.exchange_rate,
+            "amount_usd": tx.amount_usd,
+            "conversion_source": tx.conversion_source.value if tx.conversion_source else None,
+            "conversion_observed_at": tx.conversion_observed_at,
             "category": tx.category.value if tx.category else None,
             "is_base_salary": tx.is_base_salary,
             "category_id": tx.category_id,
@@ -412,6 +482,8 @@ class DjangoTransactionRepository(TransactionRepository):
             "date": tx.date,
             "notes": tx.notes,
             "related_transaction_id": tx.related_transaction_id,
+            "budget_plan_id": tx.budget_plan_id,
+            "savings_entry_id": tx.savings_entry_id,
         }
 
 
@@ -548,6 +620,7 @@ class DjangoExpenseCategoryRepository(ExpenseCategoryRepository):
             defaults={
                 "user_id": category.user_id,
                 "name": category.name,
+                "parent_category_id": category.parent_category_id,
                 "is_fixed_expense": category.is_fixed_expense,
                 "default_amount_usd": category.default_amount_usd,
             },
@@ -565,6 +638,7 @@ class DjangoExpenseCategoryRepository(ExpenseCategoryRepository):
             id=record.id,
             user_id=record.user_id,
             name=record.name,
+            parent_category_id=record.parent_category_id,
             is_fixed_expense=record.is_fixed_expense,
             default_amount_usd=record.default_amount_usd,
         )
@@ -639,6 +713,12 @@ class DjangoSavingsDepositRepository(SavingsDepositRepository):
                 "currency": deposit.currency.value,
                 "date": deposit.date,
                 "notes": deposit.notes,
+                "entry_type": deposit.entry_type.value,
+                "amount_usd": deposit.amount_usd,
+                "conversion_source": (
+                    deposit.conversion_source.value if deposit.conversion_source else None
+                ),
+                "conversion_observed_at": deposit.conversion_observed_at,
             },
         )
 
@@ -649,23 +729,55 @@ class DjangoSavingsDepositRepository(SavingsDepositRepository):
         ]
 
     def get_monthly_savings_usd(self, user_id: UUID, year: int, month: int) -> Decimal:
+        signed_amount = Case(
+            When(
+                entry_type=SavingsEntryType.WITHDRAWAL.value,
+                then=ExpressionWrapper(
+                    Coalesce(F("amount_usd"), F("amount")) * Value(Decimal("-1")),
+                    output_field=DjDecimalField(max_digits=18, decimal_places=6),
+                ),
+            ),
+            default=Coalesce(F("amount_usd"), F("amount")),
+            output_field=DjDecimalField(max_digits=18, decimal_places=6),
+        )
         result = SavingsDepositModel.objects.filter(
             user_id=user_id,
             date__year=year,
             date__month=month,
-        ).aggregate(total=Sum("amount"))
+        ).aggregate(total=Sum(signed_amount))
         return result["total"] or Decimal("0")
 
     def get_total_deposited_usd(self, goal_id: UUID) -> Decimal:
+        signed_amount = Case(
+            When(
+                entry_type=SavingsEntryType.WITHDRAWAL.value,
+                then=ExpressionWrapper(
+                    Coalesce(F("amount_usd"), F("amount")) * Value(Decimal("-1")),
+                    output_field=DjDecimalField(max_digits=18, decimal_places=6),
+                ),
+            ),
+            default=Coalesce(F("amount_usd"), F("amount")),
+            output_field=DjDecimalField(max_digits=18, decimal_places=6),
+        )
         result = SavingsDepositModel.objects.filter(
             goal_id=goal_id,
-            currency=Currency.USD.value,
-        ).aggregate(total=Sum("amount"))
+        ).aggregate(total=Sum(signed_amount))
         return result["total"] or Decimal("0")
 
     def get_monthly_deposits_by_goal(
         self, user_id: UUID, year: int, month: int
     ) -> list[tuple[UUID, Decimal]]:
+        signed_amount = Case(
+            When(
+                entry_type=SavingsEntryType.WITHDRAWAL.value,
+                then=ExpressionWrapper(
+                    Coalesce(F("amount_usd"), F("amount")) * Value(Decimal("-1")),
+                    output_field=DjDecimalField(max_digits=18, decimal_places=6),
+                ),
+            ),
+            default=Coalesce(F("amount_usd"), F("amount")),
+            output_field=DjDecimalField(max_digits=18, decimal_places=6),
+        )
         rows = (
             SavingsDepositModel.objects.filter(
                 user_id=user_id,
@@ -673,7 +785,7 @@ class DjangoSavingsDepositRepository(SavingsDepositRepository):
                 date__month=month,
             )
             .values("goal_id")
-            .annotate(total=Sum("amount"))
+            .annotate(total=Sum(signed_amount))
         )
         return [(r["goal_id"], r["total"] or Decimal("0")) for r in rows]
 
@@ -688,13 +800,32 @@ class DjangoSavingsDepositRepository(SavingsDepositRepository):
             currency=Currency(record.currency),
             date=record.date,
             notes=record.notes,
+            entry_type=SavingsEntryType(record.entry_type),
+            amount_usd=record.amount_usd,
+            conversion_source=(
+                ConversionSource(record.conversion_source) if record.conversion_source else None
+            ),
+            conversion_observed_at=record.conversion_observed_at,
         )
 
 
 class DjangoBudgetPlanRepository(BudgetPlanRepository):
-    def get_by_user_and_period(self, user_id: UUID, year: int, month: int) -> BudgetPlan | None:
+    def get_by_user_and_period(
+        self,
+        user_id: UUID,
+        year: int,
+        month: int,
+        period_type: str = "monthly",
+        biweekly_period: int | None = None,
+    ) -> BudgetPlan | None:
         try:
-            record = BudgetPlanModel.objects.get(user_id=user_id, year=year, month=month)
+            record = BudgetPlanModel.objects.get(
+                user_id=user_id,
+                year=year,
+                month=month,
+                period_type=period_type,
+                biweekly_period=biweekly_period,
+            )
             return self._to_entity(record)
         except BudgetPlanModel.DoesNotExist:
             return None
@@ -721,6 +852,10 @@ class DjangoBudgetPlanRepository(BudgetPlanRepository):
                 "month": plan.month,
                 "budget_usd": plan.budget_usd,
                 "income_usd": plan.income_usd,
+                "period_type": plan.period_type.value,
+                "biweekly_period": plan.biweekly_period,
+                "funding_reference_year": plan.funding_reference_year,
+                "funding_reference_month": plan.funding_reference_month,
             },
         )
 
@@ -748,6 +883,45 @@ class DjangoBudgetPlanRepository(BudgetPlanRepository):
             )
             for r in PlannedItemModel.objects.filter(plan_id=plan_id)
         ]
+
+    def save_funding_allocation(self, allocation: BudgetFundingAllocation) -> None:
+        BudgetFundingAllocationModel.objects.update_or_create(
+            pk=allocation.id,
+            defaults={
+                "plan_id": allocation.plan_id,
+                "amount_usd": allocation.amount_usd,
+                "source": allocation.source.value,
+                "note": allocation.note,
+            },
+        )
+
+    def get_funding_allocation(self, allocation_id: UUID) -> BudgetFundingAllocation | None:
+        try:
+            record = BudgetFundingAllocationModel.objects.get(pk=allocation_id)
+        except BudgetFundingAllocationModel.DoesNotExist:
+            return None
+        return BudgetFundingAllocation(
+            id=record.id,
+            plan_id=record.plan_id,
+            amount_usd=record.amount_usd,
+            source=BudgetFundingSource(record.source),
+            note=record.note,
+        )
+
+    def list_funding_allocations(self, plan_id: UUID) -> list[BudgetFundingAllocation]:
+        return [
+            BudgetFundingAllocation(
+                id=r.id,
+                plan_id=r.plan_id,
+                amount_usd=r.amount_usd,
+                source=BudgetFundingSource(r.source),
+                note=r.note,
+            )
+            for r in BudgetFundingAllocationModel.objects.filter(plan_id=plan_id)
+        ]
+
+    def delete_funding_allocation(self, allocation_id: UUID) -> None:
+        BudgetFundingAllocationModel.objects.filter(pk=allocation_id).delete()
 
     def delete_planned_item(self, item_id: UUID) -> None:
         PlannedItemModel.objects.filter(pk=item_id).delete()
@@ -778,6 +952,10 @@ class DjangoBudgetPlanRepository(BudgetPlanRepository):
             month=record.month,
             budget_usd=record.budget_usd,
             income_usd=record.income_usd,
+            period_type=record.period_type,
+            biweekly_period=record.biweekly_period,
+            funding_reference_year=record.funding_reference_year,
+            funding_reference_month=record.funding_reference_month,
         )
 
 
@@ -866,7 +1044,6 @@ class DjangoUserExchangeRateRepository(UserExchangeRateRepository):
                 "year": rate.year,
                 "month": rate.month,
                 "usd_ves": rate.usd_ves,
-                "usd_mxn": rate.usd_mxn,
             },
         )
 
@@ -886,7 +1063,6 @@ class DjangoUserExchangeRateRepository(UserExchangeRateRepository):
             year=record.year,
             month=record.month,
             usd_ves=record.usd_ves,
-            usd_mxn=record.usd_mxn,
         )
 
 
@@ -1049,12 +1225,16 @@ class DjangoMarketRateRepository(MarketRateRepository):
             currency_pair=rate.currency_pair,
             rate=rate.rate,
             fetched_at=rate.fetched_at,
+            status=rate.status,
+            error=rate.error,
         )
 
     def get_latest(self, source: RateSource, currency_pair: str) -> MarketRate | None:
         try:
             record = (
-                MarketRateModel.objects.filter(source=source.value, currency_pair=currency_pair)
+                MarketRateModel.objects.filter(
+                    source=source.value, currency_pair=currency_pair, status="success", rate__isnull=False
+                )
                 .order_by("-fetched_at")
                 .first()
             )
@@ -1095,6 +1275,8 @@ class DjangoMarketRateRepository(MarketRateRepository):
             currency_pair=record.currency_pair,
             rate=record.rate,
             fetched_at=record.fetched_at,
+            status=record.status,
+            error=record.error,
         )
 
 

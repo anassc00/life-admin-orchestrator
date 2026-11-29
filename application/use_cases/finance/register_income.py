@@ -1,9 +1,15 @@
-from application.dtos.finance import IncomeRegisteredResponse, RegisterIncomeCommand
+from decimal import Decimal
+
+from application.dtos.finance import (
+    IncomeRegisteredResponse,
+    NormalizeMoneyToUsdCommand,
+    RegisterIncomeCommand,
+)
+from application.use_cases.finance.normalize_money_to_usd import NormalizeMoneyToUsdUseCase
 from domain.entities.finance import Transaction, TransactionType
 from domain.exceptions.finance import (
     AccountAccessForbiddenError,
     AccountNotFoundError,
-    DuplicateBaseSalaryError,
 )
 from domain.repositories.finance import AccountRepository, TransactionRepository
 
@@ -13,9 +19,11 @@ class RegisterIncomeUseCase:
         self,
         account_repo: AccountRepository,
         transaction_repo: TransactionRepository,
+        money_normalizer: NormalizeMoneyToUsdUseCase | None = None,
     ) -> None:
         self._account_repo = account_repo
         self._transaction_repo = transaction_repo
+        self._money_normalizer = money_normalizer
 
     def execute(self, command: RegisterIncomeCommand) -> IncomeRegisteredResponse:
         account = self._account_repo.get_by_id(command.account_id)
@@ -25,25 +33,33 @@ class RegisterIncomeUseCase:
         if account.user_id != command.user_id:
             raise AccountAccessForbiddenError()
 
-        # F4: enforce at most one base-salary per calendar month
-        if command.is_base_salary:
-            existing = self._transaction_repo.get_base_salary_by_period(
-                command.user_id, command.date.year, command.date.month
+        conversion = (
+            self._money_normalizer.execute(
+                NormalizeMoneyToUsdCommand(amount=command.amount, currency=command.currency)
             )
-            if existing is not None:
-                raise DuplicateBaseSalaryError(command.date.year, command.date.month)
-
+            if self._money_normalizer
+            else None
+        )
         tx = Transaction(
             user_id=command.user_id,
             account_id=command.account_id,
             type=TransactionType.INCOME,
             amount=command.amount,
             currency=command.currency,
-            exchange_rate=command.exchange_rate,
+            # Keep the legacy field populated with the observed quote for
+            # compatibility; the immutable USD snapshot is the source of truth.
+            exchange_rate=(
+                (Decimal("1") / conversion.rate_to_usd)
+                if conversion and conversion.rate_to_usd
+                else command.exchange_rate
+            ),
             category=command.category,
             is_base_salary=command.is_base_salary,
             date=command.date,
             notes=command.notes,
+            amount_usd=conversion.amount_usd if conversion else None,
+            conversion_source=conversion.source if conversion else None,
+            conversion_observed_at=conversion.observed_at if conversion else None,
         )
         self._transaction_repo.save(tx)
 
