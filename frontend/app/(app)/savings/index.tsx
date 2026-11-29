@@ -1,4 +1,5 @@
 import { useState } from "react";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import {
   ActivityIndicator,
   Modal,
@@ -10,13 +11,14 @@ import {
   View,
 } from "react-native";
 
-import { useSavingsDashboard } from "@/features/finance/useFinance";
-import { createSavingsGoal } from "@/lib/api/client";
+import { useAccounts, useSavingsDashboard } from "@/features/finance/useFinance";
+import { createSavingsGoal, depositToSavings, withdrawFromSavings } from "@/lib/api/client";
 import { colors as c } from "@/lib/theme/tokens";
-import type { SavingsDashboardGoal } from "@/lib/api/types";
+import { caracasDate } from "@/lib/date";
+import type { Currency, SavingsDashboardGoal } from "@/lib/api/types";
 
 function fmt(n: number): string {
-  return `$${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  return `$${n.toLocaleString("es-VE", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
 function ProgressBar({ pct }: { pct: number }) {
@@ -28,50 +30,69 @@ function ProgressBar({ pct }: { pct: number }) {
   );
 }
 
-function GoalCard({ goal }: { goal: SavingsDashboardGoal }) {
+function accountCurrency(account: { default_currencies: Currency[]; supported_currencies: Currency[] } | undefined): Currency | null {
+  return account?.default_currencies[0] ?? account?.supported_currencies[0] ?? null;
+}
+
+function GoalCard({ goal, onMove }: { goal: SavingsDashboardGoal; onMove: (goal: SavingsDashboardGoal, mode: "contribution" | "withdrawal") => void }) {
   return (
     <View style={styles.card}>
       <View style={styles.cardHeader}>
         <Text style={styles.goalMotive} numberOfLines={1}>{goal.motive}</Text>
         {goal.is_completed && (
           <View style={styles.completedBadge}>
-            <Text style={styles.completedText}>Done</Text>
+            <Text style={styles.completedText}>Completada</Text>
           </View>
         )}
       </View>
       <ProgressBar pct={Number(goal.progress_pct)} />
       <View style={styles.cardRow}>
         <Text style={styles.goalStat}>
-          <Text style={styles.statLabel}>Saved </Text>
+          <Text style={styles.statLabel}>Ahorrado </Text>
           <Text style={styles.statValue}>{fmt(Number(goal.deposited_usd))}</Text>
         </Text>
         <Text style={styles.goalStat}>
-          <Text style={styles.statLabel}>Target </Text>
+          <Text style={styles.statLabel}>Meta </Text>
           <Text style={styles.statValue}>{fmt(Number(goal.target_amount_usd))}</Text>
         </Text>
       </View>
-      <Text style={styles.progressPct}>{Number(goal.progress_pct).toFixed(1)}% complete</Text>
+      <Text style={styles.progressPct}>{Number(goal.progress_pct).toFixed(1)}% completado</Text>
       {Number(goal.expected_monthly_contribution) > 0 && (
         <Text style={styles.progressPct}>Aporte mensual sugerido: {fmt(Number(goal.expected_monthly_contribution))} USD</Text>
       )}
       {goal.deadline && (
-        <Text style={styles.deadline}>Due: {goal.deadline}</Text>
+        <Text style={styles.deadline}>Fecha límite: {goal.deadline}</Text>
       )}
+      <View style={styles.goalActions}>
+        <Pressable style={styles.iconBtn} onPress={() => onMove(goal, "contribution")} accessibilityLabel="Aportar fondos">
+          <Ionicons name="arrow-down-circle-outline" size={24} color={c.income} />
+        </Pressable>
+        <Pressable style={styles.iconBtn} onPress={() => onMove(goal, "withdrawal")} accessibilityLabel="Retirar fondos">
+          <Ionicons name="arrow-up-circle-outline" size={24} color={c.exchange} />
+        </Pressable>
+      </View>
     </View>
   );
 }
 
 export default function SavingsScreen() {
   const { savingsDashboard, loading, error, refresh } = useSavingsDashboard();
+  const { accounts, refresh: refreshAccounts } = useAccounts();
   const [modalVisible, setModalVisible] = useState(false);
   const [motive, setMotive] = useState("");
   const [target, setTarget] = useState("");
   const [contribution, setContribution] = useState("");
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [moveGoal, setMoveGoal] = useState<SavingsDashboardGoal | null>(null);
+  const [moveMode, setMoveMode] = useState<"contribution" | "withdrawal">("contribution");
+  const [moveAmount, setMoveAmount] = useState("");
+  const [moveAccountId, setMoveAccountId] = useState("");
+  const [moveCurrency, setMoveCurrency] = useState<Currency>("USD");
+  const [moving, setMoving] = useState(false);
 
   async function handleCreateGoal() {
-    if (!motive.trim() || !target) { setFormError("Motive and target amount are required."); return; }
+    if (!motive.trim() || !target) { setFormError("Introduce el motivo y el monto objetivo."); return; }
     const monthlyContribution = contribution.trim() ? Number(contribution.replace(",", ".")) : 0;
     if (!Number.isFinite(monthlyContribution) || monthlyContribution < 0) {
       setFormError("Introduce un aporte mensual válido o deja el campo vacío.");
@@ -82,7 +103,7 @@ export default function SavingsScreen() {
     try {
       await createSavingsGoal({
         motive: motive.trim(),
-        target_amount_usd: parseFloat(target),
+        target_amount_usd: parseFloat(target.replace(",", ".")),
         expected_monthly_contribution: monthlyContribution,
       });
       setModalVisible(false);
@@ -91,10 +112,22 @@ export default function SavingsScreen() {
       setContribution("");
       refresh();
     } catch (err) {
-      setFormError(err instanceof Error ? err.message : "Failed to create goal.");
+      setFormError(err instanceof Error ? err.message : "No se pudo crear la meta.");
     } finally {
       setSaving(false);
     }
+  }
+
+  async function handleMoveFunds() {
+    if (!moveGoal || !moveAccountId || !moveAmount) { setFormError("Selecciona una cuenta e introduce el monto."); return; }
+    setMoving(true); setFormError(null);
+    try {
+      const input = { goal_id: moveGoal.goal_id, account_id: moveAccountId, amount: parseFloat(moveAmount.replace(",", ".")), currency: moveCurrency, date: caracasDate() };
+      if (moveMode === "contribution") await depositToSavings(input);
+      else await withdrawFromSavings(input);
+      setMoveGoal(null); setMoveAmount(""); refresh(); refreshAccounts();
+    } catch (err) { setFormError(err instanceof Error ? err.message : "No se pudo actualizar la meta de ahorro."); }
+    finally { setMoving(false); }
   }
 
   if (loading) {
@@ -108,9 +141,9 @@ export default function SavingsScreen() {
   if (error || !savingsDashboard) {
     return (
       <View style={styles.center}>
-        <Text style={styles.errorText}>{error ?? "Failed to load savings"}</Text>
+        <Text style={styles.errorText}>{error ?? "No se pudieron cargar los ahorros"}</Text>
         <Pressable style={styles.retryBtn} onPress={refresh}>
-          <Text style={styles.retryText}>Retry</Text>
+          <Text style={styles.retryText}>Reintentar</Text>
         </Pressable>
       </View>
     );
@@ -124,7 +157,7 @@ export default function SavingsScreen() {
   return (
     <View style={styles.container}>
       <ScrollView contentContainerStyle={styles.content}>
-        <Text style={styles.heading}>Savings</Text>
+        <Text style={styles.heading}>Ahorros</Text>
 
         {/* Summary row */}
         <View style={styles.summaryRow}>
@@ -143,11 +176,11 @@ export default function SavingsScreen() {
         </View>
 
         {/* Goals */}
-        <Text style={styles.sectionTitle}>Goals</Text>
+        <Text style={styles.sectionTitle}>Metas</Text>
         {goals.length === 0 ? (
-          <Text style={styles.emptyText}>No savings goals yet. Tap + to create one.</Text>
+          <Text style={styles.emptyText}>Todavía no tienes metas de ahorro. Pulsa + para crear una.</Text>
         ) : (
-          goals.map((g) => <GoalCard key={g.goal_id} goal={g} />)
+          goals.map((g) => <GoalCard key={g.goal_id} goal={g} onMove={(goal, mode) => { setMoveGoal(goal); setMoveMode(mode); setMoveAccountId(""); setMoveCurrency("USD"); setMoveAmount(""); setFormError(null); }} />)
         )}
       </ScrollView>
 
@@ -160,20 +193,20 @@ export default function SavingsScreen() {
       <Modal visible={modalVisible} transparent animationType="slide" onRequestClose={() => setModalVisible(false)}>
         <View style={styles.modalOverlay}>
           <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>New savings goal</Text>
+            <Text style={styles.modalTitle}>Nueva meta de ahorro</Text>
 
             {formError ? <Text style={styles.formError}>{formError}</Text> : null}
 
-            <Text style={styles.label}>Motive</Text>
+            <Text style={styles.label}>Motivo</Text>
             <TextInput
               style={styles.input}
-              placeholder="e.g. Emergency fund, Laptop"
+              placeholder="Ej. Fondo de emergencia, computadora"
               placeholderTextColor={c.textMuted}
               value={motive}
               onChangeText={setMotive}
             />
 
-            <Text style={styles.label}>Target amount (USD)</Text>
+            <Text style={styles.label}>Monto objetivo (USD)</Text>
             <TextInput
               style={styles.input}
               placeholder="1000.00"
@@ -195,14 +228,28 @@ export default function SavingsScreen() {
 
             <View style={styles.modalActions}>
               <Pressable style={styles.cancelBtn} onPress={() => setModalVisible(false)}>
-                <Text style={styles.cancelText}>Cancel</Text>
+                <Text style={styles.cancelText}>Cancelar</Text>
               </Pressable>
               <Pressable style={[styles.saveBtn, saving && styles.btnDisabled]} onPress={handleCreateGoal} disabled={saving}>
-                {saving ? <ActivityIndicator color="#fff" size="small" /> : <Text style={styles.saveBtnText}>Save</Text>}
+                {saving ? <ActivityIndicator color={c.onPrimary} size="small" /> : <Text style={styles.saveBtnText}>Guardar</Text>}
               </Pressable>
             </View>
           </View>
         </View>
+      </Modal>
+
+      <Modal visible={Boolean(moveGoal)} transparent animationType="slide" onRequestClose={() => setMoveGoal(null)}>
+        <View style={styles.modalOverlay}><View style={styles.modalCard}>
+          <Text style={styles.modalTitle}>{moveMode === "contribution" ? "Aportar fondos" : "Retirar fondos"}</Text>
+          {formError ? <Text style={styles.formError}>{formError}</Text> : null}
+          <Text style={styles.label}>{moveMode === "contribution" ? "Cuenta de origen" : "Cuenta destino"}</Text>
+          <ScrollView horizontal style={styles.accountRow}>
+            {accounts.map((account) => <Pressable key={account.account_id} style={[styles.accountChip, moveAccountId === account.account_id && styles.accountChipActive]} onPress={() => { setMoveAccountId(account.account_id); const currency = accountCurrency(account); if (currency) setMoveCurrency(currency); }}><Text style={styles.currencyText}>{account.name} ({accountCurrency(account) ?? "cuenta"})</Text></Pressable>)}
+          </ScrollView>
+          <Text style={styles.helper}>Moneda de la cuenta: {moveCurrency}</Text>
+          <Text style={styles.label}>Monto</Text><TextInput style={styles.input} keyboardType="decimal-pad" value={moveAmount} onChangeText={setMoveAmount} placeholder="0.00" placeholderTextColor={c.textMuted} />
+          <View style={styles.modalActions}><Pressable style={styles.cancelBtn} onPress={() => setMoveGoal(null)}><Text style={styles.cancelText}>Cancelar</Text></Pressable><Pressable style={styles.saveBtn} onPress={handleMoveFunds} disabled={moving}>{moving ? <ActivityIndicator color={c.onPrimary} /> : <Text style={styles.saveBtnText}>Guardar</Text>}</Pressable></View>
+        </View></View>
       </Modal>
     </View>
   );
@@ -247,7 +294,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     elevation: 8,
   },
-  fabText: { color: "#fff", fontSize: 28, lineHeight: 32 },
+  fabText: { color: c.onPrimary, fontSize: 28, lineHeight: 32 },
   modalOverlay: { flex: 1, backgroundColor: "rgba(0,0,0,0.6)", justifyContent: "flex-end" },
   modalCard: { backgroundColor: c.modalBg, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 24, paddingBottom: 40 },
   modalTitle: { color: c.textWhite, fontSize: 18, fontWeight: "700", marginBottom: 16 },
@@ -266,7 +313,14 @@ const styles = StyleSheet.create({
   cancelBtn: { flex: 1, padding: 13, alignItems: "center", borderRadius: 8, backgroundColor: c.bg2 },
   cancelText: { color: c.textMuted, fontWeight: "600" },
   saveBtn: { flex: 1, padding: 13, alignItems: "center", borderRadius: 8, backgroundColor: c.primary },
-  saveBtnText: { color: "#fff", fontWeight: "700" },
+  saveBtnText: { color: c.onPrimary, fontWeight: "700" },
   btnDisabled: { opacity: 0.6 },
   formError: { color: c.expense, fontSize: 13, marginBottom: 12 },
+  goalActions: { flexDirection: "row", gap: 8, marginTop: 12 },
+  iconBtn: { backgroundColor: c.primaryDim, borderRadius: 20, width: 40, height: 40, alignItems: "center", justifyContent: "center" },
+  accountRow: { flexDirection: "row", marginBottom: 10 },
+  accountChip: { backgroundColor: c.bg2, borderRadius: 8, borderWidth: 1, borderColor: c.border, padding: 8, marginRight: 8 },
+  accountChipActive: { backgroundColor: c.primaryDim, borderColor: c.primaryBorder },
+  currencyText: { color: c.text, fontSize: 12 },
+  helper: { color: c.textMuted, fontSize: 12, marginBottom: 10 },
 });

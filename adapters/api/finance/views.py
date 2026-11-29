@@ -948,6 +948,7 @@ def create_savings_goal(request, payload: CreateSavingsGoalRequest):
             user_id=user_id,
             motive=payload.motive,
             target_amount_usd=payload.target_amount_usd,
+            expected_monthly_contribution=payload.expected_monthly_contribution,
         )
     )
     return HTTPStatus.CREATED, result.model_dump()
@@ -1042,7 +1043,12 @@ def withdraw_from_savings(request, payload: WithdrawFromSavingsRequest):
         return HTTPStatus.NOT_FOUND, ErrorResponse(detail=str(exc))
     except AccountAccessForbiddenError as exc:
         return HTTPStatus.FORBIDDEN, ErrorResponse(detail=str(exc))
-    except (SavingsGoalInsufficientFundsError, InvalidMoneyAmountError, MissingMarketRateError) as exc:
+    except (
+        SavingsGoalInsufficientFundsError,
+        SavingsDepositCurrencyError,
+        InvalidMoneyAmountError,
+        MissingMarketRateError,
+    ) as exc:
         return HTTPStatus.UNPROCESSABLE_ENTITY, ErrorResponse(detail=str(exc))
 
 

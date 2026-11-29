@@ -2,7 +2,7 @@ import { label } from "@/lib/labels";
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 
-import { useTransactions } from "@/features/finance/useFinance";
+import { useCategories, useTransactions } from "@/features/finance/useFinance";
 import { colors as c } from "@/lib/theme/tokens";
 import type { Transaction } from "@/lib/api/types";
 
@@ -17,7 +17,7 @@ function fmtDate(iso: string): string {
 }
 
 function fmtAmount(tx: Transaction): string {
-  const prefix = tx.type === "income" || tx.type === "savings" ? "+" : tx.type === "expense" || tx.type === "savings_withdrawal" ? "−" : "";
+  const prefix = tx.type === "income" || tx.type === "savings_withdrawal" ? "+" : tx.type === "expense" || tx.type === "savings" ? "−" : "";
   return `${prefix}${Math.abs(tx.amount).toLocaleString("es-VE", { minimumFractionDigits: 2 })} ${tx.currency}`;
 }
 
@@ -46,15 +46,25 @@ function fmtUsdEquivalent(tx: Transaction): string | null {
 }
 
 function amountColor(type: Transaction["type"]): string {
-  if (type === "income") return c.income;
-  if (type === "expense" || type === "savings_withdrawal") return c.expense;
-  if (type === "savings") return c.savings;
+  if (type === "income" || type === "savings_withdrawal") return c.income;
+  if (type === "expense" || type === "savings") return c.expense;
   return c.exchange;
 }
 
-function TransactionRow({ item }: { item: Transaction }) {
+function expenseCategoryTitle(item: Transaction, categories: ReturnType<typeof useCategories>["categories"]): string | null {
+  if (item.type !== "expense" || !item.category_id) return null;
+  const category = categories.find((candidate) => candidate.category_id === item.category_id);
+  if (!category) return null;
+  const parent = category.parent_category_id
+    ? categories.find((candidate) => candidate.category_id === category.parent_category_id)
+    : null;
+  return parent ? `${parent.name} · ${category.name}` : category.name;
+}
+
+function TransactionRow({ item, categories }: { item: Transaction; categories: ReturnType<typeof useCategories>["categories"] }) {
   const usd = fmtUsdEquivalent(item);
-  const title = item.description
+  const title = expenseCategoryTitle(item, categories)
+    || item.description
     || (item.category === "other_payments" && item.notes ? item.notes : null)
     || (item.category ? label(item.category) : label(item.type));
   return (
@@ -76,6 +86,7 @@ function TransactionRow({ item }: { item: Transaction }) {
 export default function TransactionsScreen() {
   const router = useRouter();
   const { transactions, loading, error, refresh } = useTransactions(50);
+  const { categories } = useCategories();
 
   return (
     <View style={styles.container}>
@@ -94,7 +105,7 @@ export default function TransactionsScreen() {
         <FlatList
           data={transactions}
           keyExtractor={(t) => t.transaction_id}
-          renderItem={({ item }) => <TransactionRow item={item} />}
+          renderItem={({ item }) => <TransactionRow item={item} categories={categories} />}
           contentContainerStyle={styles.list}
           ListHeaderComponent={<Text style={styles.heading}>Movimientos</Text>}
           ListEmptyComponent={
