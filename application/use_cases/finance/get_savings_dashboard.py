@@ -58,6 +58,7 @@ class GetSavingsDashboardUseCase:
                     goal_id=goal.id,
                     motive=goal.motive,
                     target_amount_usd=goal.target_amount_usd,
+                    expected_monthly_contribution=goal.expected_monthly_contribution,
                     deposited_usd=deposited_usd,
                     deposited_this_month_usd=monthly_by_goal.get(goal.id, Decimal("0")),
                     progress_pct=min(progress_pct, Decimal("100")),

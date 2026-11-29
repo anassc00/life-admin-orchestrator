@@ -51,6 +51,9 @@ function GoalCard({ goal }: { goal: SavingsDashboardGoal }) {
         </Text>
       </View>
       <Text style={styles.progressPct}>{Number(goal.progress_pct).toFixed(1)}% complete</Text>
+      {Number(goal.expected_monthly_contribution) > 0 && (
+        <Text style={styles.progressPct}>Aporte mensual sugerido: {fmt(Number(goal.expected_monthly_contribution))} USD</Text>
+      )}
       {goal.deadline && (
         <Text style={styles.deadline}>Due: {goal.deadline}</Text>
       )}
@@ -63,24 +66,29 @@ export default function SavingsScreen() {
   const [modalVisible, setModalVisible] = useState(false);
   const [motive, setMotive] = useState("");
   const [target, setTarget] = useState("");
-  const [contribution, setContribution] = useState("0");
+  const [contribution, setContribution] = useState("");
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
   async function handleCreateGoal() {
     if (!motive.trim() || !target) { setFormError("Motive and target amount are required."); return; }
+    const monthlyContribution = contribution.trim() ? Number(contribution.replace(",", ".")) : 0;
+    if (!Number.isFinite(monthlyContribution) || monthlyContribution < 0) {
+      setFormError("Introduce un aporte mensual válido o deja el campo vacío.");
+      return;
+    }
     setSaving(true);
     setFormError(null);
     try {
       await createSavingsGoal({
         motive: motive.trim(),
         target_amount_usd: parseFloat(target),
-        expected_monthly_contribution: parseFloat(contribution) || 0,
+        expected_monthly_contribution: monthlyContribution,
       });
       setModalVisible(false);
       setMotive("");
       setTarget("");
-      setContribution("0");
+      setContribution("");
       refresh();
     } catch (err) {
       setFormError(err instanceof Error ? err.message : "Failed to create goal.");
@@ -108,7 +116,10 @@ export default function SavingsScreen() {
     );
   }
 
-  const { saved_this_month_usd, savings_rate_pct, active_goals_count, goals } = savingsDashboard;
+  const { goals } = savingsDashboard;
+  const completedCount = goals.filter((goal) => goal.is_completed).length;
+  const activeCount = goals.filter((goal) => !goal.is_completed && Number(goal.deposited_usd) > 0).length;
+  const pendingCount = goals.length - completedCount - activeCount;
 
   return (
     <View style={styles.container}>
@@ -118,16 +129,16 @@ export default function SavingsScreen() {
         {/* Summary row */}
         <View style={styles.summaryRow}>
           <View style={styles.summaryCard}>
-            <Text style={styles.summaryLabel}>This month</Text>
-            <Text style={styles.summaryValue}>{fmt(Number(saved_this_month_usd))}</Text>
+            <Text style={styles.summaryLabel}>Completadas</Text>
+            <Text style={styles.summaryValue}>{completedCount}</Text>
           </View>
           <View style={styles.summaryCard}>
-            <Text style={styles.summaryLabel}>Rate</Text>
-            <Text style={styles.summaryValue}>{Number(savings_rate_pct).toFixed(1)}%</Text>
+            <Text style={styles.summaryLabel}>Activas</Text>
+            <Text style={styles.summaryValue}>{activeCount}</Text>
           </View>
           <View style={styles.summaryCard}>
-            <Text style={styles.summaryLabel}>Active</Text>
-            <Text style={styles.summaryValue}>{active_goals_count}</Text>
+            <Text style={styles.summaryLabel}>Por comenzar</Text>
+            <Text style={styles.summaryValue}>{pendingCount}</Text>
           </View>
         </View>
 
@@ -172,7 +183,7 @@ export default function SavingsScreen() {
               onChangeText={setTarget}
             />
 
-            <Text style={styles.label}>Monthly contribution (USD)</Text>
+            <Text style={styles.label}>Aporte mensual sugerido (USD, opcional)</Text>
             <TextInput
               style={styles.input}
               placeholder="0.00"

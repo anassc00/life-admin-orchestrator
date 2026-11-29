@@ -177,6 +177,7 @@ export interface SavingsGoalSummary {
 }
 
 export interface SavingsDashboardGoal {
+  expected_monthly_contribution: number;
   goal_id: string;
   motive: string;
   target_amount_usd: number;

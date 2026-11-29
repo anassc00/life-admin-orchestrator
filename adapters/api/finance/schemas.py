@@ -487,6 +487,7 @@ class SavingsRateResponseSchema(Schema):
 
 
 class SavingsDashboardGoalSchema(Schema):
+    expected_monthly_contribution: Decimal = Decimal("0")
     goal_id: UUID
     motive: str
     target_amount_usd: Decimal
