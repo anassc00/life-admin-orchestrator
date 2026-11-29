@@ -109,7 +109,7 @@ class DepositToSavingsUseCase:
             conversion_source=conversion.source if conversion else None,
             conversion_observed_at=conversion.observed_at if conversion else None,
             date=command.date,
-            notes=f"Savings deposit: {goal.motive}",
+            notes=f"Aporte a ahorro: {goal.motive}",
             savings_entry_id=deposit.id,
         )
 

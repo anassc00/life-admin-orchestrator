@@ -61,9 +61,15 @@ function expenseCategoryTitle(item: Transaction, categories: ReturnType<typeof u
   return parent ? `${parent.name} · ${category.name}` : category.name;
 }
 
+function savingsGoalTitle(item: Transaction): string | null {
+  if (item.type !== "savings" && item.type !== "savings_withdrawal") return null;
+  return item.notes?.replace(/^Savings deposit:\s*/i, "Aporte a ahorro: ").replace(/^Savings withdrawal:\s*/i, "Retiro de ahorro: ") ?? null;
+}
+
 function TransactionRow({ item, categories }: { item: Transaction; categories: ReturnType<typeof useCategories>["categories"] }) {
   const usd = fmtUsdEquivalent(item);
   const title = expenseCategoryTitle(item, categories)
+    || savingsGoalTitle(item)
     || item.description
     || (item.category === "other_payments" && item.notes ? item.notes : null)
     || (item.category ? label(item.category) : label(item.type));

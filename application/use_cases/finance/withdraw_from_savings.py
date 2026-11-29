@@ -108,7 +108,7 @@ class WithdrawFromSavingsUseCase:
             conversion_source=conversion.source if conversion else None,
             conversion_observed_at=conversion.observed_at if conversion else None,
             date=command.date,
-            notes=command.notes or f"Savings withdrawal: {goal.motive}",
+            notes=command.notes or f"Retiro de ahorro: {goal.motive}",
             savings_entry_id=entry.id,
         )
         with self._atomic():

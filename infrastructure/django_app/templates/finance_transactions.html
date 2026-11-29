@@ -320,10 +320,15 @@
           : `<span class="type-badge type-${tx.type}">${TYPE_ICONS[tx.type]} ${TYPE_LABELS[tx.type] || tx.type}</span>`;
 
         // Category/Description
+        const savingsNotes = tx.notes
+          ? tx.notes.replace(/^Savings deposit:\s*/i, 'Aporte a ahorro: ').replace(/^Savings withdrawal:\s*/i, 'Retiro de ahorro: ')
+          : '';
         const categoryLabel = tx.category
           ? `<span style="color:#9090b0;font-size:0.78rem">${tx.category}</span>`
           : tx.description
           ? `<span class="wrap" style="color:#9090b0;font-size:0.78rem">${escHtml(tx.description)}</span>`
+          : (tx.type === 'savings' || tx.type === 'savings_withdrawal') && savingsNotes
+          ? `<span class="wrap" style="color:#9090b0;font-size:0.78rem">${escHtml(savingsNotes)}</span>`
           : '<span style="color:#3a3a5a">—</span>';
 
         // Exchange rate display
