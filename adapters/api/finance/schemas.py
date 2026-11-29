@@ -8,11 +8,14 @@ from pydantic import model_validator
 
 from domain.entities.finance import (
     AccountType,
+    BudgetFundingSource,
+    BudgetPeriodType,
     Currency,
     DebtStatus,
     DebtType,
     Frequency,
     IncomeCategory,
+    SavingsEntryType,
     TransactionType,
 )
 
@@ -64,7 +67,7 @@ class RegisterIncomeRequest(Schema):
     account_id: UUID
     amount: Decimal
     currency: Currency
-    exchange_rate: Decimal
+    exchange_rate: Decimal | None = None
     category: IncomeCategory
     is_base_salary: bool = False
     date: datetime.date
@@ -87,7 +90,7 @@ class RegisterCurrencyExchangeRequest(Schema):
     currency_out: Currency
     amount_in: Decimal
     currency_in: Currency
-    exchange_rate: Decimal
+    exchange_rate: Decimal | None = None
     date: datetime.date
     notes: str | None = None
 
@@ -99,6 +102,7 @@ class CurrencyExchangeRegisteredResponseSchema(Schema):
     currency_out: Currency
     amount_in: Decimal
     currency_in: Currency
+    exchange_rate: Decimal
 
 
 class EditTransactionRequest(Schema):
@@ -127,7 +131,7 @@ class TransactionEditedResponseSchema(Schema):
 class CreateInvoiceRequest(Schema):
     vendor: str
     amount: Decimal
-    currency: str = "MXN"
+    currency: str = "VES"
     due_date: datetime.date
 
 
@@ -148,7 +152,7 @@ class InvoiceProcessedResponseSchema(Schema):
 class CategorizeExpenseRequest(Schema):
     description: str
     amount: Decimal
-    currency: str = "MXN"
+    currency: str = "VES"
     date: datetime.date
     category: str
     invoice_id: UUID | None = None
@@ -222,6 +226,27 @@ class SavingsDepositResponseSchema(Schema):
     goal_id: UUID
     amount: Decimal
     currency: Currency
+    entry_type: SavingsEntryType = SavingsEntryType.CONTRIBUTION
+
+
+class WithdrawFromSavingsRequest(Schema):
+    goal_id: UUID
+    account_id: UUID
+    amount: Decimal
+    currency: Currency
+    date: datetime.date
+    notes: str | None = None
+
+
+class UseSavingsForExpenseRequest(Schema):
+    goal_id: UUID
+    account_id: UUID
+    category_name: str
+    amount: Decimal
+    currency: Currency
+    date: datetime.date
+    description: str | None = None
+    notes: str | None = None
 
 
 class SavingsDepositContributionSchema(Schema):
@@ -230,10 +255,13 @@ class SavingsDepositContributionSchema(Schema):
     currency: Currency
     date: datetime.date
     notes: str | None = None
+    entry_type: SavingsEntryType = SavingsEntryType.CONTRIBUTION
+    amount_usd: Decimal | None = None
 
 
 class CreateExpenseCategoryRequest(Schema):
     name: str
+    parent_category_id: UUID | None = None
     is_fixed_expense: bool = False
     default_amount_usd: Decimal = Decimal("0")
 
@@ -241,6 +269,7 @@ class CreateExpenseCategoryRequest(Schema):
 class ExpenseCategoryResponseSchema(Schema):
     category_id: UUID
     name: str
+    parent_category_id: UUID | None = None
     is_fixed_expense: bool
     default_amount_usd: Decimal
 
@@ -248,11 +277,13 @@ class ExpenseCategoryResponseSchema(Schema):
 class RegisterExpenseRequest(Schema):
     account_id: UUID
     category_name: str
+    category_id: UUID | None = None
     amount: Decimal
     currency: Currency
-    exchange_rate: Decimal
+    exchange_rate: Decimal | None = None
     date: datetime.date
     description: str | None = None
+    budget_plan_id: UUID | None = None
 
 
 class ExpenseRegisteredResponseSchema(Schema):
@@ -299,6 +330,7 @@ class TransactionReversedResponseSchema(Schema):
     amount: Decimal
     currency: Currency
     date: datetime.date
+    related_reversal_transaction_id: UUID | None = None
 
 
 class TransactionListItemSchema(Schema):
@@ -307,6 +339,8 @@ class TransactionListItemSchema(Schema):
     amount: Decimal
     currency: Currency
     exchange_rate: Decimal
+    amount_usd: Decimal | None = None
+    conversion_source: str | None = None
     category: IncomeCategory | None = None
     category_id: UUID | None = None
     description: str | None = None
@@ -324,8 +358,12 @@ class TransactionListItemSchema(Schema):
 class CreateBudgetPlanRequest(Schema):
     year: int
     month: int
-    budget_usd: Decimal = Decimal("500")
+    budget_usd: Decimal
     income_usd: Decimal | None = None
+    period_type: BudgetPeriodType = BudgetPeriodType.MONTHLY
+    biweekly_period: int | None = None
+    funding_reference_year: int | None = None
+    funding_reference_month: int | None = None
 
 
 class BudgetPlanCreatedSchema(Schema):
@@ -335,6 +373,26 @@ class BudgetPlanCreatedSchema(Schema):
     month: int
     budget_usd: Decimal
     income_usd: Decimal | None = None
+    period_type: BudgetPeriodType = BudgetPeriodType.MONTHLY
+    biweekly_period: int | None = None
+    funding_reference_year: int | None = None
+    funding_reference_month: int | None = None
+    total_actual_usd: Decimal = Decimal("0")
+    budget_residual_usd: Decimal = Decimal("0")
+
+
+class AddBudgetFundingRequest(Schema):
+    amount_usd: Decimal
+    source: BudgetFundingSource
+    note: str | None = None
+
+
+class BudgetFundingResponseSchema(Schema):
+    allocation_id: UUID
+    plan_id: UUID
+    amount_usd: Decimal
+    source: BudgetFundingSource
+    note: str | None = None
 
 
 class SetPlannedItemRequest(Schema):
@@ -367,10 +425,18 @@ class BudgetPlanDetailSchema(Schema):
     month: int
     budget_usd: Decimal
     income_usd: Decimal | None
+    period_type: BudgetPeriodType = BudgetPeriodType.MONTHLY
+    biweekly_period: int | None = None
+    funding_reference_year: int | None = None
+    funding_reference_month: int | None = None
+    available_funds_usd: Decimal = Decimal("0")
+    funding_allocations: list[BudgetFundingResponseSchema] = []
     total_planned_usd: Decimal
     total_actual_usd: Decimal
+    planned_residual_usd: Decimal = Decimal("0")
+    funded_residual_usd: Decimal = Decimal("0")
+    budget_residual_usd: Decimal = Decimal("0")
     items: list[BudgetPlanItemDetailSchema]
-    rule_50_30_20: dict | None = None
 
 
 class BudgetVsActualSummarySchema(Schema):
@@ -382,6 +448,11 @@ class BudgetVsActualSummarySchema(Schema):
     total_actual_usd: Decimal
     pct_executed: Decimal
     over_budget_categories: int
+    available_funds_usd: Decimal = Decimal("0")
+    planned_residual_usd: Decimal = Decimal("0")
+    funded_residual_usd: Decimal = Decimal("0")
+    budget_residual_usd: Decimal = Decimal("0")
+    unbudgeted_expenses_usd: Decimal = Decimal("0")
 
 
 # ─────────────────────────────────────────────
@@ -527,6 +598,7 @@ class UpcomingInvoicesSchema(Schema):
 
 class FinanceDashboardSchema(Schema):
     net_worth_usd: Decimal
+    accounts: list[NetWorthBreakdownSchema] = []
     monthly_summary: MonthlyFinancialSummarySchema
     budget_status: BudgetVsActualSummarySchema | None
     savings_overview: SavingsDashboardSchema
@@ -555,6 +627,34 @@ class AnnualReportSchema(Schema):
     peak_expense_month: int | None
     peak_savings_month: int | None
     dominant_category_by_quarter: dict[str, str | None]
+
+
+class DateRangeReportMonthSchema(Schema):
+    year: int
+    month: int
+    income: Decimal
+    expenses: Decimal
+    savings: Decimal
+    net: Decimal
+
+
+class DateRangeReportSchema(Schema):
+    start_date: datetime.date
+    end_date: datetime.date
+    currency: Currency
+    total_income: Decimal
+    total_expenses: Decimal
+    total_savings: Decimal
+    net: Decimal
+    months: list[DateRangeReportMonthSchema]
+    expenses_by_category: dict[str, Decimal] = {}
+    original_currency_totals: dict[str, dict[str, Decimal]] = {}
+    exchange_totals: dict[str, dict[str, Decimal]] = {}
+    conversion_reference: dict[str, str] = {}
+    reference_rates: list[dict[str, object]] = []
+    budget_totals: list[dict[str, str]] = []
+    savings_goals: list[dict[str, str]] = []
+    account_balances: list[dict[str, str]] = []
 
 
 class CashflowDaySchema(Schema):
@@ -598,7 +698,6 @@ class SetExchangeRateRequest(Schema):
     year: int
     month: int
     usd_ves: Decimal
-    usd_mxn: Decimal | None = None
 
 
 class ExchangeRateSchema(Schema):
@@ -606,7 +705,6 @@ class ExchangeRateSchema(Schema):
     year: int
     month: int
     usd_ves: Decimal
-    usd_mxn: Decimal | None = None
 
 
 # F10 — Recurring transactions
@@ -671,8 +769,10 @@ class MonthlySnapshotSchema(Schema):
 class MarketRateSchema(Schema):
     source: str
     currency_pair: str
-    rate: Decimal
+    rate: Decimal | None
     fetched_at: datetime.datetime
+    status: str
+    error: str | None = None
 
 
 # BL2 — Debt schemas

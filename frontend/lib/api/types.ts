@@ -29,9 +29,9 @@ export interface ErrorResponse {
 // ---------- Finance: Accounts ----------
 
 export type AccountType = "cash" | "bank" | "wallet";
-export type Currency = "VES" | "USD" | "USDT" | "MXN";
+export type Currency = "VES" | "USD" | "USDT";
 export type IncomeCategory = "salary" | "professional_fees" | "other_payments";
-export type TransactionType = "income" | "expense" | "exchange_out" | "exchange_in" | "savings";
+export type TransactionType = "income" | "expense" | "exchange_out" | "exchange_in" | "savings" | "savings_withdrawal";
 
 export interface AccountSummary {
   account_id: string;
@@ -60,8 +60,12 @@ export interface Transaction {
   account_id: string;
   amount: number;
   currency: string;
-  type: "income" | "expense" | "exchange" | "reversal";
+  exchange_rate?: number | null;
+  amount_usd?: number | null;
+  conversion_source?: string | null;
+  type: TransactionType | "exchange" | "reversal";
   description: string | null;
+  notes?: string | null;
   category: string | null;
   date: string;
 }
@@ -70,7 +74,7 @@ export interface RegisterIncomeInput {
   account_id: string;
   amount: number;
   currency: Currency;
-  exchange_rate: number;
+  exchange_rate?: number;
   category: IncomeCategory;
   is_base_salary: boolean;
   date: string;
@@ -80,11 +84,14 @@ export interface RegisterIncomeInput {
 export interface RegisterExpenseInput {
   account_id: string;
   category_name: string;
+  category_id?: string;
   amount: number;
   currency: Currency;
-  exchange_rate: number;
+  exchange_rate?: number;
   date: string;
   description?: string;
+  budget_plan_id?: string;
+  savings_entry_id?: string;
 }
 
 export interface RegisterExchangeInput {
@@ -94,7 +101,7 @@ export interface RegisterExchangeInput {
   currency_out: Currency;
   amount_in: number;
   currency_in: Currency;
-  exchange_rate: number;
+  exchange_rate?: number;
   date: string;
   notes?: string;
 }
@@ -104,6 +111,7 @@ export interface RegisterExchangeInput {
 export interface Category {
   category_id: string;
   name: string;
+  parent_category_id: string | null;
   is_fixed_expense: boolean;
   default_amount_usd: number;
 }
@@ -111,11 +119,42 @@ export interface Category {
 // ---------- Finance: Dashboard ----------
 
 export interface FinanceDashboard {
-  total_balance_usd: number;
-  income_this_month_usd: number;
-  expenses_this_month_usd: number;
-  savings_this_month_usd: number;
-  accounts: AccountSummary[];
+  net_worth_usd: number;
+  accounts: Array<{ account_id: string; name: string; type: string; balances: Record<string, string>; usd_equivalent: number }>;
+  monthly_summary: {
+    year: number;
+    month: number;
+    total_income_usd: number;
+    total_expenses_usd: number;
+    total_savings_usd: number;
+    budget_usd: number;
+    balance_usd: number;
+  };
+  budget_status: {
+    plan_id: string;
+    year: number;
+    month: number;
+    budget_usd: number;
+    total_planned_usd: number;
+    total_actual_usd: number;
+    pct_executed: number;
+    over_budget_categories: number;
+    available_funds_usd: number;
+    planned_residual_usd: number;
+    funded_residual_usd: number;
+    budget_residual_usd: number;
+    unbudgeted_expenses_usd: number;
+  } | null;
+  savings_overview: SavingsDashboard;
+  upcoming_invoices: Array<{
+    invoice_id: string;
+    vendor: string;
+    amount: number;
+    currency: string;
+    due_date: string;
+    days_until_due: number;
+    is_overdue: boolean;
+  }>;
 }
 
 // ---------- Finance: Savings ----------
@@ -195,6 +234,89 @@ export interface AnnualReport {
   dominant_category_by_quarter: Record<string, string | null>;
 }
 
+export interface DateRangeReportMonth {
+  year: number;
+  month: number;
+  income: number;
+  expenses: number;
+  savings: number;
+  net: number;
+}
+
+export interface DateRangeReport {
+  start_date: string;
+  end_date: string;
+  currency: Currency;
+  total_income: number;
+  total_expenses: number;
+  total_savings: number;
+  net: number;
+  months: DateRangeReportMonth[];
+  expenses_by_category: Record<string, number>;
+  original_currency_totals: Record<string, { income: number; expenses: number; savings: number }>;
+  exchange_totals: Record<string, { outgoing: number; incoming: number }>;
+  conversion_reference: Record<string, string>;
+  reference_rates: Array<{ source: string; pair: string; rate: string | null; observed_at: string; status?: string; error?: string | null }>;
+  budget_totals: Array<{ plan_id: string; period: string; planned_usd: number; actual_usd: number; residual_usd: number }>;
+  savings_goals: Array<{ goal_id: string; motive: string; target_usd: number; contributed_usd: number; remaining_usd: number }>;
+  account_balances: Array<{ account_id: string; name: string; currency: string; amount: number; equivalent: number }>;
+}
+
+export type BudgetPeriodType = "monthly" | "biweekly";
+export type BudgetFundingSource = "income" | "savings" | "reserve" | "other";
+
+export interface BudgetFundingAllocation {
+  allocation_id: string;
+  plan_id: string;
+  amount_usd: number;
+  source: BudgetFundingSource;
+  note: string | null;
+}
+
+export interface BudgetPlanItem {
+  item_id: string;
+  category_id: string | null;
+  category_name: string | null;
+  planned_usd: number;
+  actual_usd: number;
+  deviation_usd: number;
+  deviation_pct: number;
+  over_budget: boolean;
+}
+
+export interface BudgetPlanDetail {
+  plan_id: string;
+  year: number;
+  month: number;
+  budget_usd: number;
+  income_usd: number | null;
+  period_type: BudgetPeriodType;
+  biweekly_period: number | null;
+  available_funds_usd: number;
+  funding_allocations: BudgetFundingAllocation[];
+  total_planned_usd: number;
+  total_actual_usd: number;
+  planned_residual_usd: number;
+  funded_residual_usd: number;
+  budget_residual_usd: number;
+  items: BudgetPlanItem[];
+}
+
+export interface BudgetPlanSummary {
+  plan_id: string;
+  user_id?: string;
+  year: number;
+  month: number;
+  budget_usd: number;
+  income_usd: number | null;
+  period_type: BudgetPeriodType;
+  biweekly_period: number | null;
+  funding_reference_year?: number | null;
+  funding_reference_month?: number | null;
+  total_actual_usd: number;
+  budget_residual_usd: number;
+}
+
 // ---------- Finance: Net Worth ----------
 
 export interface NetWorthAccount {
@@ -218,7 +340,7 @@ export interface NetWorth {
 // ---------- Notifications ----------
 
 export interface Notification {
-  notification_id: string;
+  id: string;
   type: string;
   title: string;
   body: string;
@@ -230,7 +352,9 @@ export interface Notification {
 
 export interface MarketRate {
   source: string;
-  currency: string;
-  rate: number;
-  created_at: string;
+  currency_pair: string;
+  rate: number | null;
+  fetched_at: string;
+  status: "success" | "error";
+  error: string | null;
 }

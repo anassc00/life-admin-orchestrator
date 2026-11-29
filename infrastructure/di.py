@@ -6,6 +6,7 @@ intentionally stateless — they create fresh instances on each call.
 For performance-critical paths, introduce a request-scoped cache here.
 """
 
+from application.use_cases.finance.add_budget_funding import AddBudgetFundingUseCase
 from application.use_cases.finance.categorize_expense import CategorizeExpenseUseCase
 from application.use_cases.finance.copy_budget_plan import CopyBudgetPlanUseCase
 from application.use_cases.finance.create_budget_plan import CreateBudgetPlanUseCase
@@ -19,6 +20,7 @@ from application.use_cases.finance.create_savings_distribution import (
 )
 from application.use_cases.finance.create_savings_goal import CreateSavingsGoalUseCase
 from application.use_cases.finance.delete_account import DeleteAccountUseCase
+from application.use_cases.finance.delete_budget_funding import DeleteBudgetFundingUseCase
 from application.use_cases.finance.delete_debt import DeleteDebtUseCase
 from application.use_cases.finance.delete_debt_payment import DeleteDebtPaymentUseCase
 from application.use_cases.finance.delete_planned_item import DeletePlannedItemUseCase
@@ -33,6 +35,7 @@ from application.use_cases.finance.edit_transaction import EditTransactionUseCas
 from application.use_cases.finance.execute_recurring_transactions import (
     ExecuteRecurringTransactionsUseCase,
 )
+from application.use_cases.finance.generate_date_range_report import GenerateDateRangeReportUseCase
 from application.use_cases.finance.generate_monthly_report import GenerateMonthlyReportUseCase
 from application.use_cases.finance.generate_monthly_snapshot import GenerateMonthlySnapshotUseCase
 from application.use_cases.finance.get_account_balance_history import (
@@ -70,7 +73,7 @@ from application.use_cases.finance.get_user_exchange_rate import GetUserExchange
 from application.use_cases.finance.list_recurring_transactions import (
     ListRecurringTransactionsUseCase,
 )
-from application.use_cases.finance.onboard_user import OnboardUserUseCase
+from application.use_cases.finance.normalize_money_to_usd import NormalizeMoneyToUsdUseCase
 from application.use_cases.finance.process_invoice import ProcessInvoiceUseCase
 from application.use_cases.finance.register_account import RegisterAccountUseCase
 from application.use_cases.finance.register_currency_exchange import RegisterCurrencyExchangeUseCase
@@ -85,6 +88,9 @@ from application.use_cases.finance.suggest_savings_distribution import (
     SuggestSavingsDistributionUseCase,
 )
 from application.use_cases.finance.update_account import UpdateAccountUseCase
+from application.use_cases.finance.update_budget_funding import UpdateBudgetFundingUseCase
+from application.use_cases.finance.use_savings_for_expense import UseSavingsForExpenseUseCase
+from application.use_cases.finance.withdraw_from_savings import WithdrawFromSavingsUseCase
 from application.use_cases.notifications.create_notification import CreateNotificationUseCase
 from application.use_cases.notifications.get_user_notifications import GetUserNotificationsUseCase
 from application.use_cases.notifications.mark_all_notifications_read import (
@@ -123,14 +129,6 @@ from infrastructure.repositories.user import (
 )
 
 # --- Auth / Users ---
-
-
-def get_onboard_user_use_case() -> OnboardUserUseCase:
-    return OnboardUserUseCase(
-        account_repo=DjangoAccountRepository(),
-        category_repo=DjangoExpenseCategoryRepository(),
-        savings_goal_repo=DjangoSavingsGoalRepository(),
-    )
 
 
 def get_register_user_use_case() -> RegisterUserUseCase:
@@ -196,6 +194,9 @@ def get_register_income_use_case() -> RegisterIncomeUseCase:
     return RegisterIncomeUseCase(
         account_repo=DjangoAccountRepository(),
         transaction_repo=DjangoTransactionRepository(),
+        money_normalizer=NormalizeMoneyToUsdUseCase(
+            market_rate_repo=DjangoMarketRateRepository()
+        ),
     )
 
 
@@ -212,6 +213,9 @@ def get_edit_transaction_use_case() -> EditTransactionUseCase:
         user_repo=DjangoUserRepository(),
         password_hasher=DjangoPasswordHasher(),
         account_repo=DjangoAccountRepository(),
+        money_normalizer=NormalizeMoneyToUsdUseCase(
+            market_rate_repo=DjangoMarketRateRepository()
+        ),
     )
 
 
@@ -220,10 +224,16 @@ def get_create_invoice_use_case() -> CreateInvoiceUseCase:
 
 
 def get_process_invoice_use_case() -> ProcessInvoiceUseCase:
+    from django.db import transaction
+
     return ProcessInvoiceUseCase(
         invoice_repo=DjangoInvoiceRepository(),
         transaction_repo=DjangoTransactionRepository(),
         account_repo=DjangoAccountRepository(),
+        money_normalizer=NormalizeMoneyToUsdUseCase(
+            market_rate_repo=DjangoMarketRateRepository()
+        ),
+        atomic_context=transaction.atomic,
     )
 
 
@@ -247,6 +257,10 @@ def get_register_expense_use_case() -> RegisterExpenseUseCase:
         account_repo=DjangoAccountRepository(),
         category_repo=DjangoExpenseCategoryRepository(),
         transaction_repo=DjangoTransactionRepository(),
+        money_normalizer=NormalizeMoneyToUsdUseCase(
+            market_rate_repo=DjangoMarketRateRepository()
+        ),
+        budget_plan_repo=DjangoBudgetPlanRepository(),
     )
 
 
@@ -261,6 +275,7 @@ def get_monthly_financial_summary_use_case() -> GetMonthlyFinancialSummaryUseCas
     return GetMonthlyFinancialSummaryUseCase(
         transaction_repo=DjangoTransactionRepository(),
         savings_deposit_repo=DjangoSavingsDepositRepository(),
+        budget_plan_repo=DjangoBudgetPlanRepository(),
     )
 
 
@@ -276,6 +291,34 @@ def get_deposit_to_savings_use_case() -> DepositToSavingsUseCase:
         savings_deposit_repo=DjangoSavingsDepositRepository(),
         transaction_repo=DjangoTransactionRepository(),
         account_repo=DjangoAccountRepository(),
+        atomic_context=transaction.atomic,
+        money_normalizer=NormalizeMoneyToUsdUseCase(
+            market_rate_repo=DjangoMarketRateRepository()
+        ),
+    )
+
+
+def get_withdraw_from_savings_use_case() -> WithdrawFromSavingsUseCase:
+    from django.db import transaction
+
+    return WithdrawFromSavingsUseCase(
+        savings_goal_repo=DjangoSavingsGoalRepository(),
+        savings_deposit_repo=DjangoSavingsDepositRepository(),
+        transaction_repo=DjangoTransactionRepository(),
+        account_repo=DjangoAccountRepository(),
+        atomic_context=transaction.atomic,
+        money_normalizer=NormalizeMoneyToUsdUseCase(
+            market_rate_repo=DjangoMarketRateRepository()
+        ),
+    )
+
+
+def get_use_savings_for_expense_use_case() -> UseSavingsForExpenseUseCase:
+    from django.db import transaction
+
+    return UseSavingsForExpenseUseCase(
+        withdraw_use_case=get_withdraw_from_savings_use_case(),
+        expense_use_case=get_register_expense_use_case(),
         atomic_context=transaction.atomic,
     )
 
@@ -346,6 +389,22 @@ def get_reverse_transaction_use_case() -> ReverseTransactionUseCase:
 
 def get_create_budget_plan_use_case() -> CreateBudgetPlanUseCase:
     return CreateBudgetPlanUseCase(budget_plan_repo=DjangoBudgetPlanRepository())
+
+
+def get_budget_plan_repository() -> DjangoBudgetPlanRepository:
+    return DjangoBudgetPlanRepository()
+
+
+def get_add_budget_funding_use_case() -> AddBudgetFundingUseCase:
+    return AddBudgetFundingUseCase(budget_plan_repo=DjangoBudgetPlanRepository())
+
+
+def get_update_budget_funding_use_case() -> UpdateBudgetFundingUseCase:
+    return UpdateBudgetFundingUseCase(budget_plan_repo=DjangoBudgetPlanRepository())
+
+
+def get_delete_budget_funding_use_case() -> DeleteBudgetFundingUseCase:
+    return DeleteBudgetFundingUseCase(budget_plan_repo=DjangoBudgetPlanRepository())
 
 
 def get_get_budget_plan_use_case() -> GetBudgetPlanUseCase:
@@ -473,6 +532,17 @@ def get_annual_report_use_case() -> GetAnnualReportUseCase:
     )
 
 
+def get_date_range_report_use_case() -> GenerateDateRangeReportUseCase:
+    return GenerateDateRangeReportUseCase(
+        transaction_repo=DjangoTransactionRepository(),
+        market_rate_repo=DjangoMarketRateRepository(),
+        budget_repo=DjangoBudgetPlanRepository(),
+        goal_repo=DjangoSavingsGoalRepository(),
+        deposit_repo=DjangoSavingsDepositRepository(),
+        account_repo=DjangoAccountRepository(),
+    )
+
+
 def get_cashflow_calendar_use_case() -> GetCashflowCalendarUseCase:
     return GetCashflowCalendarUseCase(transaction_repo=DjangoTransactionRepository())
 
@@ -515,6 +585,9 @@ def get_execute_recurring_transactions_use_case() -> ExecuteRecurringTransaction
         rt_repo=DjangoRecurringTransactionRepository(),
         transaction_repo=DjangoTransactionRepository(),
         account_repo=DjangoAccountRepository(),
+        money_normalizer=NormalizeMoneyToUsdUseCase(
+            market_rate_repo=DjangoMarketRateRepository()
+        ),
     )
 
 
@@ -539,6 +612,10 @@ def get_generate_monthly_snapshot_use_case() -> GenerateMonthlySnapshotUseCase:
 
 def get_latest_market_rates_use_case() -> GetLatestMarketRatesUseCase:
     return GetLatestMarketRatesUseCase(market_rate_repo=DjangoMarketRateRepository())
+
+
+def get_normalize_money_to_usd_use_case() -> NormalizeMoneyToUsdUseCase:
+    return NormalizeMoneyToUsdUseCase(market_rate_repo=DjangoMarketRateRepository())
 
 
 # ─────────────────────────────────────────────

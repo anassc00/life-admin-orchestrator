@@ -1,7 +1,9 @@
-from decimal import Decimal
+import datetime
+from decimal import Decimal, InvalidOperation
 from http import HTTPStatus
 from uuid import UUID
 
+from django.http import HttpResponse
 from ninja import Body, Router
 
 from adapters.api.finance.schemas import (
@@ -10,7 +12,9 @@ from adapters.api.finance.schemas import (
     AccountRegisteredResponseSchema,
     AccountSummarySchema,
     AccountUpdatedResponseSchema,
+    AddBudgetFundingRequest,
     AnnualReportSchema,
+    BudgetFundingResponseSchema,
     BudgetPlanCreatedSchema,
     BudgetPlanDetailSchema,
     BudgetVsActualSummarySchema,
@@ -23,6 +27,7 @@ from adapters.api.finance.schemas import (
     CreateSavingsDistributionRequest,
     CreateSavingsGoalRequest,
     CurrencyExchangeRegisteredResponseSchema,
+    DateRangeReportSchema,
     DebtCreateRequest,
     DebtPaymentCreateRequest,
     DebtPaymentSchema,
@@ -77,9 +82,13 @@ from adapters.api.finance.schemas import (
     TransactionReversedResponseSchema,
     UpcomingInvoicesSchema,
     UpdateAccountRequest,
+    UseSavingsForExpenseRequest,
+    WithdrawFromSavingsRequest,
 )
 from adapters.api.users.schemas import ErrorResponse
+from application.clock import local_date
 from application.dtos.finance import (
+    AddBudgetFundingCommand,
     CategorizeExpenseCommand,
     CopyBudgetPlanCommand,
     CreateBudgetPlanCommand,
@@ -87,7 +96,9 @@ from application.dtos.finance import (
     CreateInvoiceCommand,
     CreateSavingsDistributionCommand,
     CreateSavingsGoalCommand,
+    DateRangeReportQuery,
     DeleteAccountCommand,
+    DeleteBudgetFundingCommand,
     DeletePlannedItemCommand,
     DeleteSavingsDepositCommand,
     DeleteTransactionCommand,
@@ -112,14 +123,20 @@ from application.dtos.finance import (
     SavingsDistributionItemCommand,
     SetPlannedItemCommand,
     UpdateAccountCommand,
+    UpdateBudgetFundingCommand,
+    UseSavingsForExpenseCommand,
+    WithdrawFromSavingsCommand,
 )
+from domain.entities.finance import Currency
 from domain.exceptions.finance import (
     AccountAccessForbiddenError,
     AccountAlreadyExistsError,
     AccountHasTransactionsError,
     AccountNotFoundError,
+    BudgetFundingNotFoundError,
     BudgetPlanAccessForbiddenError,
     BudgetPlanAlreadyExistsError,
+    BudgetPlanDateMismatchError,
     BudgetPlanNotFoundError,
     DebtAlreadyPaidError,
     DebtNotFoundError,
@@ -127,13 +144,20 @@ from domain.exceptions.finance import (
     DebtPaymentExceedsBalanceError,
     DebtPaymentNotFoundError,
     DuplicateBaseSalaryError,
+    ExchangePairIntegrityError,
     ExpenseCategoryAlreadyExistsError,
     ExpenseCategoryNotFoundError,
+    InsufficientAccountFundsError,
+    InvalidBudgetFundingReferenceError,
+    InvalidBudgetPeriodError,
+    InvalidCurrencyExchangeError,
+    InvalidDateRangeError,
     InvalidEditionCredentialsError,
-    InvalidExchangeMathError,
+    InvalidMoneyAmountError,
     InvoiceAccessForbiddenError,
     InvoiceAlreadyPaidError,
     InvoiceNotFoundError,
+    MissingMarketRateError,
     NoPreviousBudgetPlanError,
     PlannedItemNotFoundError,
     RecurringTransactionAccessForbiddenError,
@@ -141,6 +165,7 @@ from domain.exceptions.finance import (
     SavingsDepositAccessForbiddenError,
     SavingsDepositCurrencyError,
     SavingsDepositNotFoundError,
+    SavingsGoalInsufficientFundsError,
     SavingsGoalNotFoundError,
     TransactionNotFoundError,
     TransactionReversalNotSupportedError,
@@ -149,8 +174,10 @@ from domain.exceptions.finance import (
 from infrastructure.di import (
     get_account_balance_history_use_case,
     get_accounts_by_user_use_case,
+    get_add_budget_funding_use_case,
     get_annual_report_use_case,
     get_budget_vs_actual_summary_use_case,
+    get_budget_plan_repository,
     get_cashflow_calendar_use_case,
     get_categorize_expense_use_case,
     get_copy_budget_plan_use_case,
@@ -160,7 +187,9 @@ from infrastructure.di import (
     get_create_recurring_transaction_use_case,
     get_create_savings_distribution_use_case,
     get_create_savings_goal_use_case,
+    get_date_range_report_use_case,
     get_delete_account_use_case,
+    get_delete_budget_funding_use_case,
     get_delete_debt_payment_use_case,
     get_delete_debt_use_case,
     get_delete_planned_item_use_case,
@@ -204,7 +233,10 @@ from infrastructure.di import (
     get_transactions_by_user_use_case,
     get_upcoming_invoices_use_case,
     get_update_account_use_case,
+    get_update_budget_funding_use_case,
+    get_use_savings_for_expense_use_case,
     get_user_exchange_rate_use_case,
+    get_withdraw_from_savings_use_case,
 )
 
 router = Router(tags=["Finance"])
@@ -221,7 +253,7 @@ router = Router(tags=["Finance"])
 def create_invoice(request, payload: CreateInvoiceRequest):
     user_id_str = request.session.get("user_id")
     if not user_id_str:
-        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
+        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Inicia sesión para continuar.")
     user_id = UUID(user_id_str)
     uc = get_create_invoice_use_case()
     result = uc.execute(
@@ -244,13 +276,14 @@ def create_invoice(request, payload: CreateInvoiceRequest):
         HTTPStatus.FORBIDDEN: ErrorResponse,
         HTTPStatus.NOT_FOUND: ErrorResponse,
         HTTPStatus.CONFLICT: ErrorResponse,
+        HTTPStatus.UNPROCESSABLE_ENTITY: ErrorResponse,
     },
     summary="Mark an invoice as paid (creates an expense transaction if account_id is provided)",
 )
 def process_invoice(request, invoice_id: UUID, account_id: UUID = None):
     user_id_str = request.session.get("user_id")
     if not user_id_str:
-        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
+        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Inicia sesión para continuar.")
     user_id = UUID(user_id_str)
     uc = get_process_invoice_use_case()
     try:
@@ -272,6 +305,8 @@ def process_invoice(request, invoice_id: UUID, account_id: UUID = None):
         return HTTPStatus.NOT_FOUND, ErrorResponse(detail=str(exc))
     except AccountAccessForbiddenError as exc:
         return HTTPStatus.FORBIDDEN, ErrorResponse(detail=str(exc))
+    except MissingMarketRateError as exc:
+        return HTTPStatus.UNPROCESSABLE_ENTITY, ErrorResponse(detail=str(exc))
 
 
 @router.post(
@@ -285,7 +320,7 @@ def process_invoice(request, invoice_id: UUID, account_id: UUID = None):
 def categorize_expense(request, payload: CategorizeExpenseRequest):
     user_id_str = request.session.get("user_id")
     if not user_id_str:
-        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
+        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Inicia sesión para continuar.")
     user_id = UUID(user_id_str)
     uc = get_categorize_expense_use_case()
     result = uc.execute(
@@ -317,13 +352,11 @@ def monthly_report(request, year: int, month: int):
     summary="Get the financial summary (income, expenses, savings) for a specific month (defaults to current month)",
 )
 def monthly_financial_summary(request, year: int = None, month: int = None):
-    from datetime import date
-
     user_id_str = request.session.get("user_id")
     if not user_id_str:
-        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
+        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Inicia sesión para continuar.")
 
-    today = date.today()
+    today = local_date()
     query_year = year if year is not None else today.year
     query_month = month if month is not None else today.month
 
@@ -421,11 +454,11 @@ def refresh_account_balances(request):
 
     user_id_str = request.session.get("user_id")
     if not user_id_str:
-        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
+        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Inicia sesión para continuar.")
     user_id = UUID(user_id_str)
 
-    INCOME_TYPES = ["income", "exchange_in"]  # noqa: N806
-    EXPENSE_TYPES = ["expense", "exchange_out"]  # noqa: N806
+    INCOME_TYPES = ["income", "exchange_in", "savings_withdrawal"]  # noqa: N806
+    EXPENSE_TYPES = ["expense", "exchange_out", "savings"]  # noqa: N806
 
     result = []
     for record in AccountModel.objects.filter(user_id=user_id):
@@ -465,7 +498,7 @@ def refresh_account_balances(request):
 def update_account(request, account_id: UUID, payload: UpdateAccountRequest):
     user_id_str = request.session.get("user_id")
     if not user_id_str:
-        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
+        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Inicia sesión para continuar.")
     user_id = UUID(user_id_str)
     uc = get_update_account_use_case()
     try:
@@ -500,7 +533,7 @@ def update_account(request, account_id: UUID, payload: UpdateAccountRequest):
 def delete_account(request, account_id: UUID):
     user_id_str = request.session.get("user_id")
     if not user_id_str:
-        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
+        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Inicia sesión para continuar.")
     user_id = UUID(user_id_str)
     uc = get_delete_account_use_case()
     try:
@@ -521,13 +554,14 @@ def delete_account(request, account_id: UUID):
         HTTPStatus.NOT_FOUND: ErrorResponse,
         HTTPStatus.FORBIDDEN: ErrorResponse,
         HTTPStatus.UNAUTHORIZED: ErrorResponse,
+        HTTPStatus.UNPROCESSABLE_ENTITY: ErrorResponse,
     },
     summary="Get monthly balance history for an account (default: last 6 months)",
 )
 def get_account_balance_history(request, account_id: UUID, months: int = 6):
     user_id_str = request.session.get("user_id")
     if not user_id_str:
-        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
+        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Inicia sesión para continuar.")
     user_id = UUID(user_id_str)
     uc = get_account_balance_history_use_case()
     try:
@@ -552,7 +586,7 @@ def get_account_balance_history(request, account_id: UUID, months: int = 6):
 def register_account(request, payload: RegisterAccountRequest):
     user_id_str = request.session.get("user_id")
     if not user_id_str:
-        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
+        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Inicia sesión para continuar.")
     user_id = UUID(user_id_str)
     uc = get_register_account_use_case()
     try:
@@ -584,13 +618,14 @@ def register_account(request, payload: RegisterAccountRequest):
         HTTPStatus.FORBIDDEN: ErrorResponse,
         HTTPStatus.CONFLICT: ErrorResponse,
         HTTPStatus.UNAUTHORIZED: ErrorResponse,
+        HTTPStatus.UNPROCESSABLE_ENTITY: ErrorResponse,
     },
     summary="Register an income transaction",
 )
 def register_income(request, payload: RegisterIncomeRequest):
     user_id_str = request.session.get("user_id")
     if not user_id_str:
-        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
+        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Inicia sesión para continuar.")
     user_id = UUID(user_id_str)
     uc = get_register_income_use_case()
     try:
@@ -600,7 +635,7 @@ def register_income(request, payload: RegisterIncomeRequest):
                 account_id=payload.account_id,
                 amount=payload.amount,
                 currency=payload.currency,
-                exchange_rate=payload.exchange_rate,
+                exchange_rate=payload.exchange_rate or Decimal("1"),
                 category=payload.category,
                 is_base_salary=payload.is_base_salary,
                 date=payload.date,
@@ -614,6 +649,8 @@ def register_income(request, payload: RegisterIncomeRequest):
         return HTTPStatus.FORBIDDEN, ErrorResponse(detail=str(exc))
     except DuplicateBaseSalaryError as exc:
         return HTTPStatus.CONFLICT, ErrorResponse(detail=str(exc))
+    except MissingMarketRateError as exc:
+        return HTTPStatus.UNPROCESSABLE_ENTITY, ErrorResponse(detail=str(exc))
 
 
 # --- Currency Exchange ---
@@ -632,7 +669,7 @@ def register_income(request, payload: RegisterIncomeRequest):
 def register_currency_exchange(request, payload: RegisterCurrencyExchangeRequest):
     user_id_str = request.session.get("user_id")
     if not user_id_str:
-        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
+        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Inicia sesión para continuar.")
     user_id = UUID(user_id_str)
     uc = get_register_currency_exchange_use_case()
     try:
@@ -645,7 +682,7 @@ def register_currency_exchange(request, payload: RegisterCurrencyExchangeRequest
                 currency_out=payload.currency_out,
                 amount_in=payload.amount_in,
                 currency_in=payload.currency_in,
-                exchange_rate=payload.exchange_rate,
+                exchange_rate=payload.exchange_rate or Decimal("1"),
                 date=payload.date,
                 notes=payload.notes,
             )
@@ -655,7 +692,7 @@ def register_currency_exchange(request, payload: RegisterCurrencyExchangeRequest
         return HTTPStatus.NOT_FOUND, ErrorResponse(detail=str(exc))
     except AccountAccessForbiddenError as exc:
         return HTTPStatus.FORBIDDEN, ErrorResponse(detail=str(exc))
-    except InvalidExchangeMathError as exc:
+    except (InvalidCurrencyExchangeError, InsufficientAccountFundsError) as exc:
         return HTTPStatus.UNPROCESSABLE_ENTITY, ErrorResponse(detail=str(exc))
 
 
@@ -684,13 +721,14 @@ def get_recent_transactions(request, limit: int = 10):
         HTTPStatus.NOT_FOUND: ErrorResponse,
         HTTPStatus.FORBIDDEN: ErrorResponse,
         HTTPStatus.UNAUTHORIZED: ErrorResponse,
+        HTTPStatus.UNPROCESSABLE_ENTITY: ErrorResponse,
     },
     summary="Edit transaction notes (requires password confirmation)",
 )
 def edit_transaction(request, transaction_id: UUID, payload: EditTransactionRequest):
     user_id_str = request.session.get("user_id")
     if not user_id_str:
-        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
+        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Inicia sesión para continuar.")
     user_id = UUID(user_id_str)
     uc = get_edit_transaction_use_case()
     try:
@@ -710,6 +748,8 @@ def edit_transaction(request, transaction_id: UUID, payload: EditTransactionRequ
         return HTTPStatus.FORBIDDEN, ErrorResponse(detail=str(exc))
     except InvalidEditionCredentialsError as exc:
         return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail=str(exc))
+    except ExchangePairIntegrityError as exc:
+        return HTTPStatus.UNPROCESSABLE_ENTITY, ErrorResponse(detail=str(exc))
 
 
 # --- Delete Transaction ---
@@ -722,13 +762,14 @@ def edit_transaction(request, transaction_id: UUID, payload: EditTransactionRequ
         HTTPStatus.NOT_FOUND: ErrorResponse,
         HTTPStatus.FORBIDDEN: ErrorResponse,
         HTTPStatus.UNAUTHORIZED: ErrorResponse,
+        HTTPStatus.UNPROCESSABLE_ENTITY: ErrorResponse,
     },
     summary="Delete a transaction (requires password confirmation). Exchange pairs are deleted atomically.",
 )
 def delete_transaction(request, transaction_id: UUID, payload: DeleteTransactionRequest):
     user_id_str = request.session.get("user_id")
     if not user_id_str:
-        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
+        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Inicia sesión para continuar.")
     user_id = UUID(user_id_str)
     uc = get_delete_transaction_use_case()
     try:
@@ -746,6 +787,8 @@ def delete_transaction(request, transaction_id: UUID, payload: DeleteTransaction
         return HTTPStatus.FORBIDDEN, ErrorResponse(detail=str(exc))
     except InvalidEditionCredentialsError as exc:
         return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail=str(exc))
+    except ExchangePairIntegrityError as exc:
+        return HTTPStatus.UNPROCESSABLE_ENTITY, ErrorResponse(detail=str(exc))
 
 
 @router.post(
@@ -757,12 +800,12 @@ def delete_transaction(request, transaction_id: UUID, payload: DeleteTransaction
         HTTPStatus.UNAUTHORIZED: ErrorResponse,
         HTTPStatus.UNPROCESSABLE_ENTITY: ErrorResponse,
     },
-    summary="Reverse an income or expense transaction (creates a counter-transaction). Requires password.",
+    summary="Reverse an income, expense, or exchange transaction. Requires password.",
 )
 def reverse_transaction(request, transaction_id: UUID, payload: ReverseTransactionRequest):
     user_id_str = request.session.get("user_id")
     if not user_id_str:
-        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
+        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Inicia sesión para continuar.")
     user_id = UUID(user_id_str)
     uc = get_reverse_transaction_use_case()
     try:
@@ -782,6 +825,8 @@ def reverse_transaction(request, transaction_id: UUID, payload: ReverseTransacti
         return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail=str(exc))
     except TransactionReversalNotSupportedError as exc:
         return HTTPStatus.UNPROCESSABLE_ENTITY, ErrorResponse(detail=str(exc))
+    except ExchangePairIntegrityError as exc:
+        return HTTPStatus.UNPROCESSABLE_ENTITY, ErrorResponse(detail=str(exc))
 
 
 # --- Expense Categories ---
@@ -792,13 +837,14 @@ def reverse_transaction(request, transaction_id: UUID, payload: ReverseTransacti
     response={
         HTTPStatus.CREATED: ExpenseCategoryResponseSchema,
         HTTPStatus.CONFLICT: ErrorResponse,
+        HTTPStatus.FORBIDDEN: ErrorResponse,
     },
     summary="Create a new expense category",
 )
 def create_expense_category(request, payload: CreateExpenseCategoryRequest):
     user_id_str = request.session.get("user_id")
     if not user_id_str:
-        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
+        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Inicia sesión para continuar.")
     user_id = UUID(user_id_str)
     uc = get_create_expense_category_use_case()
     try:
@@ -806,6 +852,7 @@ def create_expense_category(request, payload: CreateExpenseCategoryRequest):
             CreateExpenseCategoryCommand(
                 user_id=user_id,
                 name=payload.name,
+                parent_category_id=payload.parent_category_id,
                 is_fixed_expense=payload.is_fixed_expense,
                 default_amount_usd=payload.default_amount_usd,
             )
@@ -813,6 +860,8 @@ def create_expense_category(request, payload: CreateExpenseCategoryRequest):
         return HTTPStatus.CREATED, result.model_dump()
     except ExpenseCategoryAlreadyExistsError as exc:
         return HTTPStatus.CONFLICT, ErrorResponse(detail=str(exc))
+    except AccountAccessForbiddenError as exc:
+        return HTTPStatus.FORBIDDEN, ErrorResponse(detail=str(exc))
 
 
 @router.get(
@@ -840,13 +889,14 @@ def list_expense_categories(request):
         HTTPStatus.NOT_FOUND: ErrorResponse,
         HTTPStatus.FORBIDDEN: ErrorResponse,
         HTTPStatus.UNAUTHORIZED: ErrorResponse,
+        HTTPStatus.UNPROCESSABLE_ENTITY: ErrorResponse,
     },
     summary="Register an expense transaction",
 )
 def register_expense(request, expense_data: RegisterExpenseRequest = Body(...)):
     user_id_str = request.session.get("user_id")
     if not user_id_str:
-        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
+        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Inicia sesión para continuar.")
     user_id = UUID(user_id_str)
     uc = get_register_expense_use_case()
     try:
@@ -855,11 +905,13 @@ def register_expense(request, expense_data: RegisterExpenseRequest = Body(...)):
                 user_id=user_id,
                 account_id=expense_data.account_id,
                 category_name=expense_data.category_name,
+                category_id=expense_data.category_id,
                 amount=expense_data.amount,
                 currency=expense_data.currency,
-                exchange_rate=expense_data.exchange_rate,
+                exchange_rate=expense_data.exchange_rate or Decimal("1"),
                 date=expense_data.date,
                 description=expense_data.description,
+                budget_plan_id=expense_data.budget_plan_id,
             )
         )
         return HTTPStatus.CREATED, result.model_dump()
@@ -869,6 +921,10 @@ def register_expense(request, expense_data: RegisterExpenseRequest = Body(...)):
         return HTTPStatus.FORBIDDEN, ErrorResponse(detail=str(exc))
     except ExpenseCategoryNotFoundError as exc:
         return HTTPStatus.NOT_FOUND, ErrorResponse(detail=str(exc))
+    except MissingMarketRateError as exc:
+        return HTTPStatus.UNPROCESSABLE_ENTITY, ErrorResponse(detail=str(exc))
+    except (BudgetPlanNotFoundError, BudgetPlanDateMismatchError) as exc:
+        return HTTPStatus.UNPROCESSABLE_ENTITY, ErrorResponse(detail=str(exc))
 
 
 # --- Savings Goals ---
@@ -884,7 +940,7 @@ def register_expense(request, expense_data: RegisterExpenseRequest = Body(...)):
 def create_savings_goal(request, payload: CreateSavingsGoalRequest):
     user_id_str = request.session.get("user_id")
     if not user_id_str:
-        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
+        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Inicia sesión para continuar.")
     user_id = UUID(user_id_str)
     uc = get_create_savings_goal_use_case()
     result = uc.execute(
@@ -916,15 +972,17 @@ def list_savings_goals(request):
     "/savings/deposits",
     response={
         HTTPStatus.CREATED: SavingsDepositResponseSchema,
+        HTTPStatus.UNAUTHORIZED: ErrorResponse,
         HTTPStatus.NOT_FOUND: ErrorResponse,
+        HTTPStatus.FORBIDDEN: ErrorResponse,
         HTTPStatus.UNPROCESSABLE_ENTITY: ErrorResponse,
     },
-    summary="Deposit to a savings goal (USD/USDT accounts only)",
+    summary="Deposit VES, USD, or USDT into a savings goal",
 )
 def deposit_to_savings(request, payload: DepositToSavingsRequest):
     user_id_str = request.session.get("user_id")
     if not user_id_str:
-        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
+        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Inicia sesión para continuar.")
     user_id = UUID(user_id_str)
     uc = get_deposit_to_savings_use_case()
     try:
@@ -936,12 +994,98 @@ def deposit_to_savings(request, payload: DepositToSavingsRequest):
                 amount=payload.amount,
                 currency=payload.currency,
                 date=payload.date,
+                notes=payload.notes,
             )
         )
         return HTTPStatus.CREATED, result.model_dump()
     except SavingsGoalNotFoundError as exc:
         return HTTPStatus.NOT_FOUND, ErrorResponse(detail=str(exc))
-    except SavingsDepositCurrencyError as exc:
+    except AccountNotFoundError as exc:
+        return HTTPStatus.NOT_FOUND, ErrorResponse(detail=str(exc))
+    except AccountAccessForbiddenError as exc:
+        return HTTPStatus.FORBIDDEN, ErrorResponse(detail=str(exc))
+    except (SavingsDepositCurrencyError, InvalidMoneyAmountError, MissingMarketRateError) as exc:
+        return HTTPStatus.UNPROCESSABLE_ENTITY, ErrorResponse(detail=str(exc))
+
+
+@router.post(
+    "/savings/withdrawals",
+    response={
+        HTTPStatus.CREATED: SavingsDepositResponseSchema,
+        HTTPStatus.NOT_FOUND: ErrorResponse,
+        HTTPStatus.FORBIDDEN: ErrorResponse,
+        HTTPStatus.UNAUTHORIZED: ErrorResponse,
+        HTTPStatus.UNPROCESSABLE_ENTITY: ErrorResponse,
+    },
+    summary="Withdraw funds from a savings goal into an account",
+)
+def withdraw_from_savings(request, payload: WithdrawFromSavingsRequest):
+    user_id_str = request.session.get("user_id")
+    if not user_id_str:
+        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Inicia sesión para continuar.")
+    try:
+        result = get_withdraw_from_savings_use_case().execute(
+            WithdrawFromSavingsCommand(
+                user_id=UUID(user_id_str),
+                goal_id=payload.goal_id,
+                account_id=payload.account_id,
+                amount=payload.amount,
+                currency=payload.currency,
+                date=payload.date,
+                notes=payload.notes,
+            )
+        )
+        return HTTPStatus.CREATED, result.model_dump()
+    except SavingsGoalNotFoundError as exc:
+        return HTTPStatus.NOT_FOUND, ErrorResponse(detail=str(exc))
+    except AccountNotFoundError as exc:
+        return HTTPStatus.NOT_FOUND, ErrorResponse(detail=str(exc))
+    except AccountAccessForbiddenError as exc:
+        return HTTPStatus.FORBIDDEN, ErrorResponse(detail=str(exc))
+    except (SavingsGoalInsufficientFundsError, InvalidMoneyAmountError, MissingMarketRateError) as exc:
+        return HTTPStatus.UNPROCESSABLE_ENTITY, ErrorResponse(detail=str(exc))
+
+
+@router.post(
+    "/savings/goals/use-for-expense",
+    response={
+        HTTPStatus.CREATED: ExpenseRegisteredResponseSchema,
+        HTTPStatus.NOT_FOUND: ErrorResponse,
+        HTTPStatus.FORBIDDEN: ErrorResponse,
+        HTTPStatus.UNAUTHORIZED: ErrorResponse,
+        HTTPStatus.UNPROCESSABLE_ENTITY: ErrorResponse,
+    },
+    summary="Release savings goal funds and register an expense atomically",
+)
+def use_savings_for_expense(request, payload: UseSavingsForExpenseRequest):
+    user_id_str = request.session.get("user_id")
+    if not user_id_str:
+        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Inicia sesión para continuar.")
+    try:
+        result = get_use_savings_for_expense_use_case().execute(
+            UseSavingsForExpenseCommand(
+                user_id=UUID(user_id_str),
+                goal_id=payload.goal_id,
+                account_id=payload.account_id,
+                category_name=payload.category_name,
+                amount=payload.amount,
+                currency=payload.currency,
+                date=payload.date,
+                description=payload.description,
+                notes=payload.notes,
+            )
+        )
+        return HTTPStatus.CREATED, result.model_dump()
+    except (SavingsGoalNotFoundError, AccountNotFoundError, ExpenseCategoryNotFoundError) as exc:
+        return HTTPStatus.NOT_FOUND, ErrorResponse(detail=str(exc))
+    except AccountAccessForbiddenError as exc:
+        return HTTPStatus.FORBIDDEN, ErrorResponse(detail=str(exc))
+    except (
+        SavingsGoalInsufficientFundsError,
+        InvalidMoneyAmountError,
+        MissingMarketRateError,
+        InvalidCurrencyExchangeError,
+    ) as exc:
         return HTTPStatus.UNPROCESSABLE_ENTITY, ErrorResponse(detail=str(exc))
 
 
@@ -956,7 +1100,7 @@ def deposit_to_savings(request, payload: DepositToSavingsRequest):
 def edit_savings_goal(request, goal_id: UUID, payload: EditSavingsGoalRequest):
     user_id_str = request.session.get("user_id")
     if not user_id_str:
-        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
+        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Inicia sesión para continuar.")
     user_id = UUID(user_id_str)
     uc = get_edit_savings_goal_use_case()
     try:
@@ -1005,7 +1149,7 @@ def get_savings_goal_contributions(request, goal_id: UUID):
 def delete_savings_deposit(request, deposit_id: UUID):
     user_id_str = request.session.get("user_id")
     if not user_id_str:
-        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
+        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Inicia sesión para continuar.")
     user_id = UUID(user_id_str)
     uc = get_delete_savings_deposit_use_case()
     try:
@@ -1028,13 +1172,14 @@ def delete_savings_deposit(request, deposit_id: UUID):
         HTTPStatus.CREATED: BudgetPlanCreatedSchema,
         HTTPStatus.CONFLICT: ErrorResponse,
         HTTPStatus.UNAUTHORIZED: ErrorResponse,
+        HTTPStatus.UNPROCESSABLE_ENTITY: ErrorResponse,
     },
     summary="Create a monthly budget plan (B2)",
 )
 def create_budget_plan(request, payload: CreateBudgetPlanRequest):
     user_id_str = request.session.get("user_id")
     if not user_id_str:
-        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
+        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Inicia sesión para continuar.")
     user_id = UUID(user_id_str)
     uc = get_create_budget_plan_use_case()
     try:
@@ -1045,11 +1190,121 @@ def create_budget_plan(request, payload: CreateBudgetPlanRequest):
                 month=payload.month,
                 budget_usd=payload.budget_usd,
                 income_usd=payload.income_usd,
+                period_type=payload.period_type,
+                biweekly_period=payload.biweekly_period,
+                funding_reference_year=payload.funding_reference_year,
+                funding_reference_month=payload.funding_reference_month,
             )
         )
         return HTTPStatus.CREATED, result.model_dump()
     except BudgetPlanAlreadyExistsError as exc:
         return HTTPStatus.CONFLICT, ErrorResponse(detail=str(exc))
+    except InvalidBudgetPeriodError as exc:
+        return HTTPStatus.UNPROCESSABLE_ENTITY, ErrorResponse(detail=str(exc))
+    except InvalidBudgetFundingReferenceError as exc:
+        return HTTPStatus.UNPROCESSABLE_ENTITY, ErrorResponse(detail=str(exc))
+
+
+@router.post(
+    "/budget/{plan_id}/funding",
+    response={
+        HTTPStatus.CREATED: BudgetFundingResponseSchema,
+        HTTPStatus.NOT_FOUND: ErrorResponse,
+        HTTPStatus.FORBIDDEN: ErrorResponse,
+        HTTPStatus.UNAUTHORIZED: ErrorResponse,
+        HTTPStatus.UNPROCESSABLE_ENTITY: ErrorResponse,
+    },
+    summary="Add a USD funding allocation to a budget plan",
+)
+def add_budget_funding(request, plan_id: UUID, payload: AddBudgetFundingRequest):
+    user_id_str = request.session.get("user_id")
+    if not user_id_str:
+        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Inicia sesión para continuar.")
+    try:
+        result = get_add_budget_funding_use_case().execute(
+            AddBudgetFundingCommand(
+                user_id=UUID(user_id_str),
+                plan_id=plan_id,
+                amount_usd=payload.amount_usd,
+                source=payload.source,
+                note=payload.note,
+            )
+        )
+        return HTTPStatus.CREATED, result.model_dump()
+    except BudgetPlanNotFoundError as exc:
+        return HTTPStatus.NOT_FOUND, ErrorResponse(detail=str(exc))
+    except BudgetPlanAccessForbiddenError as exc:
+        return HTTPStatus.FORBIDDEN, ErrorResponse(detail=str(exc))
+    except InvalidMoneyAmountError as exc:
+        return HTTPStatus.UNPROCESSABLE_ENTITY, ErrorResponse(detail=str(exc))
+
+
+@router.put(
+    "/budget/{plan_id}/funding/{allocation_id}",
+    response={
+        HTTPStatus.OK: BudgetFundingResponseSchema,
+        HTTPStatus.NOT_FOUND: ErrorResponse,
+        HTTPStatus.FORBIDDEN: ErrorResponse,
+        HTTPStatus.UNAUTHORIZED: ErrorResponse,
+        HTTPStatus.UNPROCESSABLE_ENTITY: ErrorResponse,
+    },
+    summary="Update a USD funding allocation before period close",
+)
+def update_budget_funding(
+    request, plan_id: UUID, allocation_id: UUID, payload: AddBudgetFundingRequest
+):
+    user_id_str = request.session.get("user_id")
+    if not user_id_str:
+        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Inicia sesión para continuar.")
+    try:
+        result = get_update_budget_funding_use_case().execute(
+            UpdateBudgetFundingCommand(
+                user_id=UUID(user_id_str),
+                plan_id=plan_id,
+                allocation_id=allocation_id,
+                amount_usd=payload.amount_usd,
+                source=payload.source,
+                note=payload.note,
+            )
+        )
+        return HTTPStatus.OK, result.model_dump()
+    except BudgetFundingNotFoundError as exc:
+        return HTTPStatus.NOT_FOUND, ErrorResponse(detail=str(exc))
+    except BudgetPlanNotFoundError as exc:
+        return HTTPStatus.NOT_FOUND, ErrorResponse(detail=str(exc))
+    except BudgetPlanAccessForbiddenError as exc:
+        return HTTPStatus.FORBIDDEN, ErrorResponse(detail=str(exc))
+    except InvalidMoneyAmountError as exc:
+        return HTTPStatus.UNPROCESSABLE_ENTITY, ErrorResponse(detail=str(exc))
+
+
+@router.delete(
+    "/budget/{plan_id}/funding/{allocation_id}",
+    response={
+        HTTPStatus.NO_CONTENT: None,
+        HTTPStatus.NOT_FOUND: ErrorResponse,
+        HTTPStatus.FORBIDDEN: ErrorResponse,
+        HTTPStatus.UNAUTHORIZED: ErrorResponse,
+    },
+    summary="Delete a USD funding allocation before period close",
+)
+def delete_budget_funding(request, plan_id: UUID, allocation_id: UUID):
+    user_id_str = request.session.get("user_id")
+    if not user_id_str:
+        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Inicia sesión para continuar.")
+    try:
+        get_delete_budget_funding_use_case().execute(
+            DeleteBudgetFundingCommand(
+                user_id=UUID(user_id_str), plan_id=plan_id, allocation_id=allocation_id
+            )
+        )
+        return HTTPStatus.NO_CONTENT, None
+    except BudgetFundingNotFoundError as exc:
+        return HTTPStatus.NOT_FOUND, ErrorResponse(detail=str(exc))
+    except BudgetPlanNotFoundError as exc:
+        return HTTPStatus.NOT_FOUND, ErrorResponse(detail=str(exc))
+    except BudgetPlanAccessForbiddenError as exc:
+        return HTTPStatus.FORBIDDEN, ErrorResponse(detail=str(exc))
 
 
 @router.get(
@@ -1061,22 +1316,76 @@ def create_budget_plan(request, payload: CreateBudgetPlanRequest):
     },
     summary="Get budget plan with planned vs actual breakdown (B3)",
 )
-def get_budget_plan(request, year: int = None, month: int = None):
-    from datetime import date
-
+def get_budget_plan(
+    request,
+    year: int = None,
+    month: int = None,
+    period_type: str = "monthly",
+    biweekly_period: int = None,
+):
     user_id_str = request.session.get("user_id")
     if not user_id_str:
-        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
+        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Inicia sesión para continuar.")
 
-    today = date.today()
+    today = local_date()
     year = year or today.year
     month = month or today.month
     uc = get_get_budget_plan_use_case()
     try:
-        result = uc.execute(GetBudgetPlanQuery(user_id=UUID(user_id_str), year=year, month=month))
+        result = uc.execute(
+            GetBudgetPlanQuery(
+                user_id=UUID(user_id_str),
+                year=year,
+                month=month,
+                period_type=period_type,
+                biweekly_period=biweekly_period,
+            )
+        )
         return HTTPStatus.OK, result.model_dump()
     except BudgetPlanNotFoundError as exc:
         return HTTPStatus.NOT_FOUND, ErrorResponse(detail=str(exc))
+
+
+@router.get(
+    "/budget/plans",
+    response=list[BudgetPlanCreatedSchema],
+    summary="List the current user's budget plans ordered by target period",
+)
+def list_budget_plans(request):
+    user_id_str = request.session.get("user_id")
+    if not user_id_str:
+        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Inicia sesión para continuar.")
+    user_id = UUID(user_id_str)
+    plans = get_budget_plan_repository().list_by_user(user_id)
+    detail_uc = get_get_budget_plan_use_case()
+    result = []
+    for plan in plans:
+        detail = detail_uc.execute(
+            GetBudgetPlanQuery(
+                user_id=user_id,
+                year=plan.year,
+                month=plan.month,
+                period_type=plan.period_type.value,
+                biweekly_period=plan.biweekly_period,
+            )
+        )
+        result.append(
+            BudgetPlanCreatedSchema(
+                plan_id=plan.id,
+                user_id=plan.user_id,
+                year=plan.year,
+                month=plan.month,
+                budget_usd=plan.budget_usd,
+                income_usd=plan.income_usd,
+                period_type=plan.period_type,
+                biweekly_period=plan.biweekly_period,
+                funding_reference_year=plan.funding_reference_year,
+                funding_reference_month=plan.funding_reference_month,
+                total_actual_usd=detail.total_actual_usd,
+                budget_residual_usd=detail.budget_residual_usd,
+            )
+        )
+    return result
 
 
 @router.post(
@@ -1092,7 +1401,7 @@ def get_budget_plan(request, year: int = None, month: int = None):
 def set_planned_item(request, plan_id: UUID, payload: SetPlannedItemRequest):
     user_id_str = request.session.get("user_id")
     if not user_id_str:
-        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
+        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Inicia sesión para continuar.")
     user_id = UUID(user_id_str)
     uc = get_set_planned_item_use_case()
     try:
@@ -1124,7 +1433,7 @@ def set_planned_item(request, plan_id: UUID, payload: SetPlannedItemRequest):
 def delete_planned_item(request, plan_id: UUID, category_id: UUID):
     user_id_str = request.session.get("user_id")
     if not user_id_str:
-        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
+        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Inicia sesión para continuar.")
     user_id = UUID(user_id_str)
     uc = get_delete_planned_item_use_case()
     try:
@@ -1153,7 +1462,7 @@ def delete_planned_item(request, plan_id: UUID, category_id: UUID):
 def delete_savings_bucket_item(request, plan_id: UUID):
     user_id_str = request.session.get("user_id")
     if not user_id_str:
-        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
+        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Inicia sesión para continuar.")
     user_id = UUID(user_id_str)
     uc = get_delete_planned_item_use_case()
     try:
@@ -1180,7 +1489,7 @@ def delete_savings_bucket_item(request, plan_id: UUID):
 def copy_budget_plan_from_previous(request, plan_id: UUID):
     user_id_str = request.session.get("user_id")
     if not user_id_str:
-        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
+        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Inicia sesión para continuar.")
     user_id = UUID(user_id_str)
     uc = get_copy_budget_plan_use_case()
     try:
@@ -1204,13 +1513,11 @@ def copy_budget_plan_from_previous(request, plan_id: UUID):
     summary="Lightweight budget vs actual summary for the dashboard (B7)",
 )
 def get_budget_summary(request, year: int = None, month: int = None):
-    from datetime import date
-
     user_id_str = request.session.get("user_id")
     if not user_id_str:
-        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
+        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Inicia sesión para continuar.")
 
-    today = date.today()
+    today = local_date()
     year = year or today.year
     month = month or today.month
     uc = get_budget_vs_actual_summary_use_case()
@@ -1252,7 +1559,7 @@ def get_savings_projection(request):
 def get_savings_rate(request, months: int = 6):
     user_id_str = request.session.get("user_id")
     if not user_id_str:
-        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
+        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Inicia sesión para continuar.")
 
     uc = get_savings_rate_use_case()
     result = uc.execute(GetSavingsRateQuery(user_id=UUID(user_id_str), months=months))
@@ -1270,7 +1577,7 @@ def get_savings_rate(request, months: int = 6):
 def get_savings_dashboard(request):
     user_id_str = request.session.get("user_id")
     if not user_id_str:
-        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
+        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Inicia sesión para continuar.")
 
     uc = get_savings_dashboard_use_case()
     result = uc.execute(GetSavingsGoalsQuery(user_id=UUID(user_id_str)))
@@ -1289,7 +1596,7 @@ def get_savings_dashboard(request):
 def create_savings_distribution(request, payload: CreateSavingsDistributionRequest):
     user_id_str = request.session.get("user_id")
     if not user_id_str:
-        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
+        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Inicia sesión para continuar.")
     user_id = UUID(user_id_str)
     uc = get_create_savings_distribution_use_case()
     try:
@@ -1315,19 +1622,26 @@ def create_savings_distribution(request, payload: CreateSavingsDistributionReque
     "/savings/distribution/suggest",
     response={
         HTTPStatus.OK: SuggestSavingsDistributionResponseSchema,
+        HTTPStatus.BAD_REQUEST: ErrorResponse,
         HTTPStatus.UNAUTHORIZED: ErrorResponse,
     },
     summary="Suggest how to distribute a monthly savings budget (SA6)",
 )
-def suggest_savings_distribution(request, monthly_budget_usd: str = "500"):
+def suggest_savings_distribution(request, monthly_budget_usd: str):
     user_id_str = request.session.get("user_id")
     if not user_id_str:
-        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
+        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Inicia sesión para continuar.")
 
     uc = get_suggest_savings_distribution_use_case()
+    try:
+        amount = Decimal(monthly_budget_usd)
+    except (InvalidOperation, ValueError):
+        return HTTPStatus.BAD_REQUEST, ErrorResponse(
+            detail="El presupuesto mensual debe ser un monto decimal."
+        )
+
     result = uc.execute(
-        GetSavingsGoalsQuery(user_id=UUID(user_id_str)),
-        monthly_budget_usd=Decimal(monthly_budget_usd),
+        GetSavingsGoalsQuery(user_id=UUID(user_id_str)), monthly_budget_usd=amount
     )
     return HTTPStatus.OK, result.model_dump()
 
@@ -1348,7 +1662,7 @@ def suggest_savings_distribution(request, monthly_budget_usd: str = "500"):
 def get_net_worth(request):
     user_id_str = request.session.get("user_id")
     if not user_id_str:
-        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
+        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Inicia sesión para continuar.")
 
     uc = get_net_worth_use_case()
     result = uc.execute(UUID(user_id_str))
@@ -1366,7 +1680,7 @@ def get_net_worth(request):
 def get_finance_trend(request, months: int = 6):
     user_id_str = request.session.get("user_id")
     if not user_id_str:
-        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
+        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Inicia sesión para continuar.")
 
     uc = get_finance_trend_use_case()
     result = uc.execute(UUID(user_id_str), months=months)
@@ -1382,13 +1696,11 @@ def get_finance_trend(request, months: int = 6):
     summary="Expense breakdown by category for a given month (DH4)",
 )
 def get_expense_breakdown(request, year: int = None, month: int = None):
-    from datetime import date
-
     user_id_str = request.session.get("user_id")
     if not user_id_str:
-        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
+        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Inicia sesión para continuar.")
 
-    today = date.today()
+    today = local_date()
     year = year or today.year
     month = month or today.month
     uc = get_expense_breakdown_use_case()
@@ -1407,7 +1719,7 @@ def get_expense_breakdown(request, year: int = None, month: int = None):
 def get_upcoming_invoices(request):
     user_id_str = request.session.get("user_id")
     if not user_id_str:
-        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
+        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Inicia sesión para continuar.")
 
     uc = get_upcoming_invoices_use_case()
     result = uc.execute(UUID(user_id_str))
@@ -1425,7 +1737,7 @@ def get_upcoming_invoices(request):
 def get_finance_dashboard(request):
     user_id_str = request.session.get("user_id")
     if not user_id_str:
-        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
+        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Inicia sesión para continuar.")
 
     uc = get_finance_dashboard_use_case()
     result = uc.execute(UUID(user_id_str))
@@ -1446,13 +1758,11 @@ def get_finance_dashboard(request):
     summary="Extended monthly summary with savings rate and budget execution % (DH9)",
 )
 def extended_monthly_financial_summary(request, year: int = None, month: int = None):
-    from datetime import date
-
     user_id_str = request.session.get("user_id")
     if not user_id_str:
-        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
+        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Inicia sesión para continuar.")
 
-    today = date.today()
+    today = local_date()
     year = year or today.year
     month = month or today.month
     user_id = UUID(user_id_str)
@@ -1479,7 +1789,14 @@ def extended_monthly_financial_summary(request, year: int = None, month: int = N
     goals_uc = get_savings_goals_use_case()
     goals = goals_uc.execute(GetSavingsGoalsQuery(user_id=user_id))
     active_count = sum(1 for g in goals if not g.is_completed)
-    completed_this_month = 0  # Simplified — tracking goal completion date not yet stored
+    from infrastructure.django_app.models.finance import SavingsGoalModel
+
+    completed_this_month = SavingsGoalModel.objects.filter(
+        user_id=user_id,
+        is_completed=True,
+        updated_at__year=year,
+        updated_at__month=month,
+    ).count()
 
     return HTTPStatus.OK, {
         "year": summary.year,
@@ -1505,16 +1822,80 @@ def extended_monthly_financial_summary(request, year: int = None, month: int = N
     summary="Annual report: monthly breakdown + peak months (DH7)",
 )
 def get_annual_report(request, year: int = None):
-    from datetime import date
-
     user_id_str = request.session.get("user_id")
     if not user_id_str:
-        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
+        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Inicia sesión para continuar.")
 
-    year = year or date.today().year
+    year = year or local_date().year
     uc = get_annual_report_use_case()
     result = uc.execute(UUID(user_id_str), year=year)
     return HTTPStatus.OK, result.model_dump()
+
+
+@router.get(
+    "/reports/range",
+    response={
+        HTTPStatus.OK: DateRangeReportSchema,
+        HTTPStatus.BAD_REQUEST: ErrorResponse,
+        HTTPStatus.UNAUTHORIZED: ErrorResponse,
+    },
+    summary="Generate a report for a custom date range of up to one year",
+)
+def get_date_range_report(
+    request,
+    start_date: datetime.date,
+    end_date: datetime.date,
+    currency: Currency = Currency.USD,
+):
+    user_id_str = request.session.get("user_id")
+    if not user_id_str:
+        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Inicia sesión para continuar.")
+    try:
+        result = get_date_range_report_use_case().execute(
+            DateRangeReportQuery(
+                user_id=UUID(user_id_str),
+                start_date=start_date,
+                end_date=end_date,
+                currency=currency,
+            )
+        )
+        return HTTPStatus.OK, result.model_dump()
+    except InvalidDateRangeError as exc:
+        return HTTPStatus.BAD_REQUEST, ErrorResponse(detail=str(exc))
+
+
+@router.get(
+    "/reports/range.pdf",
+    summary="Download the custom date-range financial report as PDF",
+)
+def download_date_range_report_pdf(
+    request,
+    start_date: datetime.date,
+    end_date: datetime.date,
+    currency: Currency = Currency.USD,
+):
+    user_id_str = request.session.get("user_id")
+    if not user_id_str:
+        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Inicia sesión para continuar.")
+    try:
+        report = get_date_range_report_use_case().execute(
+            DateRangeReportQuery(
+                user_id=UUID(user_id_str),
+                start_date=start_date,
+                end_date=end_date,
+                currency=currency,
+            )
+        )
+        from infrastructure.reporting.pdf import render_date_range_report_pdf
+
+        pdf = render_date_range_report_pdf(report)
+        response = HttpResponse(pdf, content_type="application/pdf")
+        response["Content-Disposition"] = (
+            f'attachment; filename="financial-report-{start_date}-to-{end_date}.pdf"'
+        )
+        return response
+    except InvalidDateRangeError as exc:
+        return HTTPStatus.BAD_REQUEST, ErrorResponse(detail=str(exc))
 
 
 @router.get(
@@ -1526,13 +1907,11 @@ def get_annual_report(request, year: int = None):
     summary="Daily cashflow for a given month (DH8)",
 )
 def get_cashflow_calendar(request, year: int = None, month: int = None):
-    from datetime import date
-
     user_id_str = request.session.get("user_id")
     if not user_id_str:
-        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
+        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Inicia sesión para continuar.")
 
-    today = date.today()
+    today = local_date()
     year = year or today.year
     month = month or today.month
     uc = get_cashflow_calendar_use_case()
@@ -1553,7 +1932,7 @@ def get_cashflow_calendar(request, year: int = None, month: int = None):
 def list_exchange_rates(request):
     user_id_str = request.session.get("user_id")
     if not user_id_str:
-        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
+        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Inicia sesión para continuar.")
     uc = get_user_exchange_rate_use_case()
     rates = uc.list(UUID(user_id_str))
     return HTTPStatus.OK, [r.model_dump() for r in rates]
@@ -1572,7 +1951,7 @@ def set_exchange_rate(request, payload: SetExchangeRateRequest):
 
     user_id_str = request.session.get("user_id")
     if not user_id_str:
-        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
+        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Inicia sesión para continuar.")
     uc = get_set_user_exchange_rate_use_case()
     result = uc.execute(
         SetUserExchangeRateCommand(
@@ -1580,7 +1959,6 @@ def set_exchange_rate(request, payload: SetExchangeRateRequest):
             year=payload.year,
             month=payload.month,
             usd_ves=payload.usd_ves,
-            usd_mxn=payload.usd_mxn,
         )
     )
     return HTTPStatus.OK, result.model_dump()
@@ -1602,7 +1980,7 @@ def set_exchange_rate(request, payload: SetExchangeRateRequest):
 def list_recurring_transactions(request):
     user_id_str = request.session.get("user_id")
     if not user_id_str:
-        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
+        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Inicia sesión para continuar.")
     uc = get_list_recurring_transactions_use_case()
     rts = uc.execute(UUID(user_id_str))
     return HTTPStatus.OK, [r.model_dump() for r in rts]
@@ -1624,7 +2002,7 @@ def create_recurring_transaction(request, payload: CreateRecurringTransactionReq
 
     user_id_str = request.session.get("user_id")
     if not user_id_str:
-        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
+        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Inicia sesión para continuar.")
     uc = get_create_recurring_transaction_use_case()
     try:
         result = uc.execute(
@@ -1662,7 +2040,7 @@ def delete_recurring_transaction(request, rt_id: UUID):
 
     user_id_str = request.session.get("user_id")
     if not user_id_str:
-        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
+        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Inicia sesión para continuar.")
     uc = get_delete_recurring_transaction_use_case()
     try:
         uc.execute(DeleteRecurringTransactionCommand(user_id=UUID(user_id_str), rt_id=rt_id))
@@ -1682,13 +2060,11 @@ def delete_recurring_transaction(request, rt_id: UUID):
     summary="Manually trigger generation of due recurring transactions",
 )
 def execute_recurring_transactions(request):
-    from datetime import date
-
     user_id_str = request.session.get("user_id")
     if not user_id_str:
-        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
+        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Inicia sesión para continuar.")
     uc = get_execute_recurring_transactions_use_case()
-    created, skipped = uc.execute(date.today())
+    created, skipped = uc.execute(local_date())
     return HTTPStatus.OK, ExecuteRecurringResponse(created=created, skipped=skipped)
 
 
@@ -1713,7 +2089,7 @@ def generate_monthly_snapshot(request, payload: GenerateSnapshotRequest):
     """
     user_id_str = request.session.get("user_id")
     if not user_id_str:
-        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
+        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Inicia sesión para continuar.")
 
     uc = get_generate_monthly_snapshot_use_case()
     snapshot = uc.execute(
@@ -1743,7 +2119,7 @@ def generate_monthly_snapshot(request, payload: GenerateSnapshotRequest):
 def get_latest_market_rates(request):
     user_id_str = request.session.get("user_id")
     if not user_id_str:
-        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
+        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Inicia sesión para continuar.")
 
     uc = get_latest_market_rates_use_case()
     rates = uc.execute()
@@ -1753,6 +2129,8 @@ def get_latest_market_rates(request):
             currency_pair=r.currency_pair,
             rate=r.rate,
             fetched_at=r.fetched_at,
+            status=r.status,
+            error=r.error,
         )
         for r in rates
     ]
@@ -1786,7 +2164,7 @@ def _debt_to_schema(d) -> DebtSchema:
 def register_debt(request, payload: DebtCreateRequest):
     user_id_str = request.session.get("user_id")
     if not user_id_str:
-        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
+        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Inicia sesión para continuar.")
     from uuid import UUID
 
     user_id = UUID(user_id_str)
@@ -1812,7 +2190,7 @@ def register_debt(request, payload: DebtCreateRequest):
 def list_debts(request):
     user_id_str = request.session.get("user_id")
     if not user_id_str:
-        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
+        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Inicia sesión para continuar.")
     from uuid import UUID
 
     user_id = UUID(user_id_str)
@@ -1833,7 +2211,7 @@ def list_debts(request):
 def delete_debt(request, debt_id: UUID):
     user_id_str = request.session.get("user_id")
     if not user_id_str:
-        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
+        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Inicia sesión para continuar.")
     from uuid import UUID as _UUID
 
     user_id = _UUID(user_id_str)
@@ -1841,7 +2219,7 @@ def delete_debt(request, debt_id: UUID):
         get_delete_debt_use_case().execute(debt_id, user_id)
         return HTTPStatus.NO_CONTENT, None
     except DebtNotFoundError:
-        return HTTPStatus.NOT_FOUND, ErrorResponse(detail="Debt not found.")
+        return HTTPStatus.NOT_FOUND, ErrorResponse(detail="No se encontró la deuda.")
     except DebtNotOwnedByUserError:
         return HTTPStatus.FORBIDDEN, ErrorResponse(detail="Access forbidden.")
 
@@ -1861,7 +2239,7 @@ def delete_debt(request, debt_id: UUID):
 def register_debt_payment(request, debt_id: UUID, payload: DebtPaymentCreateRequest):
     user_id_str = request.session.get("user_id")
     if not user_id_str:
-        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
+        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Inicia sesión para continuar.")
     from uuid import UUID as _UUID
 
     user_id = _UUID(user_id_str)
@@ -1882,9 +2260,9 @@ def register_debt_payment(request, debt_id: UUID, payload: DebtPaymentCreateRequ
             created_at=payment.created_at,
         )
     except DebtNotFoundError:
-        return HTTPStatus.NOT_FOUND, ErrorResponse(detail="Debt not found.")
+        return HTTPStatus.NOT_FOUND, ErrorResponse(detail="No se encontró la deuda.")
     except DebtAlreadyPaidError:
-        return HTTPStatus.CONFLICT, ErrorResponse(detail="Debt is already fully paid.")
+        return HTTPStatus.CONFLICT, ErrorResponse(detail="La deuda ya está pagada.")
     except DebtPaymentExceedsBalanceError:
         return HTTPStatus.UNPROCESSABLE_ENTITY, ErrorResponse(
             detail="Payment exceeds outstanding balance."
@@ -1905,7 +2283,7 @@ def register_debt_payment(request, debt_id: UUID, payload: DebtPaymentCreateRequ
 def list_debt_payments(request, debt_id: UUID):
     user_id_str = request.session.get("user_id")
     if not user_id_str:
-        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
+        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Inicia sesión para continuar.")
     from infrastructure.repositories.finance import DjangoDebtPaymentRepository
 
     payments = DjangoDebtPaymentRepository().list_by_debt(debt_id)
@@ -1935,7 +2313,7 @@ def list_debt_payments(request, debt_id: UUID):
 def delete_debt_payment(request, debt_id: UUID, payment_id: UUID):
     user_id_str = request.session.get("user_id")
     if not user_id_str:
-        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
+        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Inicia sesión para continuar.")
     from uuid import UUID as _UUID
 
     user_id = _UUID(user_id_str)
@@ -1961,7 +2339,7 @@ def delete_debt_payment(request, debt_id: UUID, payment_id: UUID):
 def get_debt_projection(request, debt_id: UUID, months: int = 12):
     user_id_str = request.session.get("user_id")
     if not user_id_str:
-        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
+        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Inicia sesión para continuar.")
     from uuid import UUID as _UUID
 
     from infrastructure.repositories.finance import DjangoDebtRepository
@@ -1972,7 +2350,7 @@ def get_debt_projection(request, debt_id: UUID, months: int = 12):
         raw_items = uc.execute(debt_id, user_id, months)
         debt = DjangoDebtRepository().get_by_id(debt_id)
         if debt is None:
-            return HTTPStatus.NOT_FOUND, ErrorResponse(detail="Debt not found.")
+            return HTTPStatus.NOT_FOUND, ErrorResponse(detail="No se encontró la deuda.")
         projection_items = [
             DebtProjectionItemSchema(
                 month=item["month"],
@@ -1991,6 +2369,6 @@ def get_debt_projection(request, debt_id: UUID, months: int = 12):
             items=projection_items,
         )
     except DebtNotFoundError:
-        return HTTPStatus.NOT_FOUND, ErrorResponse(detail="Debt not found.")
+        return HTTPStatus.NOT_FOUND, ErrorResponse(detail="No se encontró la deuda.")
     except DebtNotOwnedByUserError:
         return HTTPStatus.FORBIDDEN, ErrorResponse(detail="Access forbidden.")

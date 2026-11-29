@@ -14,6 +14,7 @@ import type {
   DateRangeReport,
   Currency,
   BudgetPlanDetail,
+  BudgetPlanSummary,
   BudgetPeriodType,
   BudgetFundingAllocation,
   BudgetFundingSource,
@@ -303,6 +304,11 @@ export async function getBudgetPlan(
   const params = new URLSearchParams({ year: String(year), month: String(month), period_type: periodType });
   if (biweeklyPeriod) params.set("biweekly_period", String(biweeklyPeriod));
   const { data } = await request<BudgetPlanDetail>(`/finance/budget?${params.toString()}`);
+  return data;
+}
+
+export async function getBudgetPlans(): Promise<BudgetPlanSummary[]> {
+  const { data } = await request<BudgetPlanSummary[]>("/finance/budget/plans");
   return data;
 }
 
