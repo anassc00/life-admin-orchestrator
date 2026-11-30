@@ -14,6 +14,8 @@ class NotificationType(StrEnum):
     INVOICE_DUE = "invoice_due"
     SAVINGS_MILESTONE = "savings_milestone"
     RECURRING_FAILED = "recurring_failed"
+    BANK_FEE_REVIEW = "bank_fee_review"
+    RATES_UPDATED = "rates_updated"
 
 
 class Notification(BaseModel):
