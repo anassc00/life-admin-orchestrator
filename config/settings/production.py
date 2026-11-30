@@ -2,9 +2,14 @@ from .base import *  # noqa: F401, F403
 
 DEBUG = False
 
+# Railway healthchecks send Host: healthcheck.railway.app over plain HTTP.
+ALLOWED_HOSTS = [*ALLOWED_HOSTS, "healthcheck.railway.app"]  # noqa: F405
+
 SECURE_HSTS_SECONDS = 31536000
 SECURE_HSTS_INCLUDE_SUBDOMAINS = True
 SECURE_SSL_REDIRECT = True
+# Don't redirect the Railway healthcheck (plain HTTP, no X-Forwarded-Proto) to HTTPS.
+SECURE_REDIRECT_EXEMPT = [r"^health/$"]
 SESSION_COOKIE_SECURE = True
 CSRF_COOKIE_SECURE = True
 
