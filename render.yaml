@@ -1,15 +1,9 @@
-# Render Blueprint — provisions Postgres, Key Value (Valkey), web, and worker.
+# Render Blueprint — provisions Key Value (Valkey), web, and worker.
 # Docs: https://render.com/docs/blueprint-spec
 #
 # NOTE (verified 2026-07): background workers have NO free plan (~$7/mo),
 # so Celery beat runs EMBEDDED in the worker (--beat) to keep it to one
 # paid service. Split beat into its own service only if you scale to >1 worker.
-
-databases:
-  - name: life-admin-db
-    databaseName: life_admin
-    user: life_admin
-    plan: free # expires after 30 days (+14 grace) — upgrade for real use
 
 services:
   # ── Key Value (Valkey — drop-in Redis replacement) ─────────────────────────
@@ -27,9 +21,7 @@ services:
     healthCheckPath: /health/
     envVars:
       - key: DATABASE_URL
-        fromDatabase:
-          name: life-admin-db
-          property: connectionString
+        sync: false # Neon PostgreSQL connection string, set manually in Render
       - key: REDIS_URL
         fromService:
           name: life-admin-redis
@@ -57,9 +49,7 @@ services:
     dockerCommand: celery -A config worker --beat --loglevel=info --concurrency=2 --scheduler django_celery_beat.schedulers:DatabaseScheduler
     envVars:
       - key: DATABASE_URL
-        fromDatabase:
-          name: life-admin-db
-          property: connectionString
+        sync: false # same Neon PostgreSQL connection string as the web service
       - key: REDIS_URL
         fromService:
           name: life-admin-redis
