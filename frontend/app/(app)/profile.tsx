@@ -27,7 +27,7 @@ export default function ProfileScreen() {
       </Pressable>
 
       <Pressable style={styles.menuItem} onPress={() => router.push("/(app)/reports/")}>
-        <Text style={styles.menuLabel}>Informe anual</Text>
+        <Text style={styles.menuLabel}>Informe</Text>
         <Text style={styles.menuArrow}>›</Text>
       </Pressable>
 

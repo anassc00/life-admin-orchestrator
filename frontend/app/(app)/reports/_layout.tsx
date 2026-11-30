@@ -9,6 +9,8 @@ export default function ReportsLayout() {
         headerTintColor: c.text,
         contentStyle: { backgroundColor: c.bg1 },
       }}
-    />
+    >
+      <Stack.Screen name="index" options={{ title: "Informes" }} />
+    </Stack>
   );
 }

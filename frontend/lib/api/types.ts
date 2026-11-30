@@ -244,6 +244,14 @@ export interface DateRangeReportMonth {
   net: number;
 }
 
+export interface DateRangeReportDay {
+  date: string;
+  income: number;
+  expenses: number;
+  savings: number;
+  net: number;
+}
+
 export interface DateRangeReport {
   start_date: string;
   end_date: string;
@@ -253,6 +261,7 @@ export interface DateRangeReport {
   total_savings: number;
   net: number;
   months: DateRangeReportMonth[];
+  days: DateRangeReportDay[];
   expenses_by_category: Record<string, number>;
   original_currency_totals: Record<string, { income: number; expenses: number; savings: number }>;
   exchange_totals: Record<string, { outgoing: number; incoming: number }>;

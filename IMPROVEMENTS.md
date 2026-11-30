@@ -98,6 +98,12 @@ financial payloads.
 
 ## Optional improvements
 
+- Corregir y reactivar la exportación PDF de Informes. El botón queda oculto por
+  decisión de la usuaria (29 de noviembre de 2026), ya que la exportación falla.
+  Validar autenticación, manejo de errores HTTP y apertura/guardado del archivo en
+  dispositivos móviles y web. El PDF debe respetar el período y la moneda del
+  informe consultado, con detalle diario y totales al final, antes de volver a
+  mostrar el botón.
 - Add dependency-aware readiness checks for PostgreSQL and the broker.
 - Add a deployment smoke test that checks `/health/`, `/api/v1/docs`, authentication,
   and one authorized finance request against a staging environment.

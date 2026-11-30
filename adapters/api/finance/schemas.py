@@ -643,6 +643,14 @@ class DateRangeReportMonthSchema(Schema):
     net: Decimal
 
 
+class DateRangeReportDaySchema(Schema):
+    date: datetime.date
+    income: Decimal
+    expenses: Decimal
+    savings: Decimal
+    net: Decimal
+
+
 class DateRangeReportSchema(Schema):
     start_date: datetime.date
     end_date: datetime.date
@@ -652,6 +660,7 @@ class DateRangeReportSchema(Schema):
     total_savings: Decimal
     net: Decimal
     months: list[DateRangeReportMonthSchema]
+    days: list[DateRangeReportDaySchema] = []
     expenses_by_category: dict[str, Decimal] = {}
     original_currency_totals: dict[str, dict[str, Decimal]] = {}
     exchange_totals: dict[str, dict[str, Decimal]] = {}

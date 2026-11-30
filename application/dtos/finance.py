@@ -840,6 +840,14 @@ class DateRangeReportMonth(BaseModel):
     net: Decimal
 
 
+class DateRangeReportDay(BaseModel):
+    date: date
+    income: Decimal
+    expenses: Decimal
+    savings: Decimal
+    net: Decimal
+
+
 class DateRangeReportResponse(BaseModel):
     start_date: date
     end_date: date
@@ -849,6 +857,7 @@ class DateRangeReportResponse(BaseModel):
     total_savings: Decimal
     net: Decimal
     months: list[DateRangeReportMonth]
+    days: list[DateRangeReportDay] = []
     expenses_by_category: dict[str, Decimal] = {}
     original_currency_totals: dict[str, dict[str, Decimal]] = {}
     exchange_totals: dict[str, dict[str, Decimal]] = {}
