@@ -24,13 +24,13 @@ class ResetPasswordRequestUseCase:
         user = self._user_repo.get_by_email(command.email)
         if user is None:
             return ResetPasswordRequestResponse(
-                detail="If that email exists, a reset link was sent."
+                detail="Si el correo está registrado, se ha solicitado la recuperación de la contraseña."
             )
 
         token = PasswordResetToken(user_id=user.id)
         self._token_repo.save(token)
 
         return ResetPasswordRequestResponse(
-            detail="If that email exists, a reset link was sent.",
+            detail="Si el correo está registrado, se ha solicitado la recuperación de la contraseña.",
             reset_token=token.token,
         )

@@ -32,8 +32,8 @@ Three non-obvious decisions needed alignment before implementation.
 
 | Option | Pros | Cons |
 |---|---|---|
-| Convert VES/MXN debts using user-configured rates | Accurate multi-currency liabilities | Requires the user to have set exchange rates; fails silently if not set |
-| Only USD/USDT debts subtracted from net worth (chosen) | Consistent with existing `GetNetWorthUseCase` policy for assets | VES/MXN debts are tracked but do not affect the USD net-worth figure |
+| Convert VES debts using user-configured rates | Accurate multi-currency liabilities | Requires the user to have set exchange rates; fails silently if not set |
+| Only USD/USDT debts subtracted from net worth (chosen) | Consistent with existing `GetNetWorthUseCase` policy for assets | VES debts are tracked but do not affect the USD net-worth figure |
 
 **Decision:** Follow the same policy as account balances. `GetNetWorthUseCase` sums `outstanding_balance` for `currency in (USD, USDT)` debts only. Non-USD debts appear in `GET /api/finance/debts/` but are excluded from the net-worth calculation until a multi-currency rate conversion feature is added. The `NetWorthResponse` exposes `liabilities_usd` (USD/USDT only) alongside `gross_assets_usd` and the updated `total_usd` (= gross_assets − liabilities).
 

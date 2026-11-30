@@ -25,10 +25,16 @@ class GetCashflowCalendarUseCase:
 
         for tx in transactions:
             day = tx.date.day
+            # New transactions carry an immutable USD conversion snapshot. Use
+            # it whenever available so the calendar agrees with reports and
+            # monthly aggregates; the rate calculation remains for legacy rows.
+            amount_usd = tx.amount_usd
+            if amount_usd is None:
+                amount_usd = tx.amount / (tx.exchange_rate or Decimal("1"))
             if tx.type == TransactionType.INCOME:
-                daily[day]["income"] += tx.amount / (tx.exchange_rate or Decimal("1"))
+                daily[day]["income"] += amount_usd
             elif tx.type == TransactionType.EXPENSE:
-                daily[day]["expenses"] += tx.amount / (tx.exchange_rate or Decimal("1"))
+                daily[day]["expenses"] += amount_usd
 
         items = [
             CashflowDayItem(

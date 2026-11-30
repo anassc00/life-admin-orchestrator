@@ -1,11 +1,17 @@
 from datetime import date
 from decimal import Decimal
 
-from application.dtos.finance import EditTransactionCommand, TransactionEditedResponse
+from application.dtos.finance import (
+    EditTransactionCommand,
+    NormalizeMoneyToUsdCommand,
+    TransactionEditedResponse,
+)
+from application.use_cases.finance.normalize_money_to_usd import NormalizeMoneyToUsdUseCase
 from domain.entities.finance import TransactionType
 from domain.exceptions.finance import (
     AccountAccessForbiddenError,
     AccountNotFoundError,
+    ExchangePairIntegrityError,
     InvalidEditionCredentialsError,
     TransactionNotFoundError,
     UnauthorizedEditError,
@@ -23,11 +29,13 @@ class EditTransactionUseCase:
         user_repo: UserRepository,
         password_hasher: PasswordHasher,
         account_repo: AccountRepository | None = None,
+        money_normalizer: NormalizeMoneyToUsdUseCase | None = None,
     ) -> None:
         self._transaction_repo = transaction_repo
         self._user_repo = user_repo
         self._password_hasher = password_hasher
         self._account_repo = account_repo
+        self._money_normalizer = money_normalizer
 
     def execute(self, command: EditTransactionCommand) -> TransactionEditedResponse:
         tx = self._transaction_repo.get_by_id(command.transaction_id)
@@ -62,42 +70,93 @@ class EditTransactionUseCase:
             )
         if command.description is not None:
             update_fields["description"] = command.description
-        if command.exchange_rate is not None:
+        if command.exchange_rate is not None and self._money_normalizer is None:
             update_fields["exchange_rate"] = command.exchange_rate
         if command.category_id is not None:
             update_fields["category_id"] = command.category_id
 
         updated_tx = tx.model_copy(update=update_fields)
-        self._transaction_repo.save(updated_tx)
 
+        related = None
+        if tx.type in _EXCHANGE_TYPES:
+            if tx.related_transaction_id is None:
+                raise ExchangePairIntegrityError()
+            if command.account_id is not None or command.currency is not None:
+                raise ExchangePairIntegrityError()
+            related = self._transaction_repo.get_by_id(tx.related_transaction_id)
+            if (
+                related is None
+                or related.related_transaction_id != tx.id
+                or related.user_id != tx.user_id
+                or related.type == tx.type
+            ):
+                raise ExchangePairIntegrityError()
+
+        # A new edit must never leave an old USD snapshot attached to a new
+        # amount/currency. In the production DI path the normalizer resolves
+        # the latest BCV/fixed-parity conversion; the optional legacy path
+        # keeps existing callers compatible with manual historical edits.
+        if (
+            self._money_normalizer is not None
+            and tx.type not in _EXCHANGE_TYPES
+            and (
+                command.amount is not None or command.currency is not None
+            )
+        ):
+            conversion = self._money_normalizer.execute(
+                NormalizeMoneyToUsdCommand(
+                    amount=updated_tx.amount,
+                    currency=updated_tx.currency,
+                )
+            )
+            updated_tx = updated_tx.model_copy(
+                update={
+                    "exchange_rate": (
+                        Decimal("1") / conversion.rate_to_usd
+                        if conversion.rate_to_usd
+                        else Decimal("1")
+                    ),
+                    "amount_usd": conversion.amount_usd,
+                    "conversion_source": conversion.source,
+                    "conversion_observed_at": conversion.observed_at,
+                }
+            )
         # Cascade to the paired exchange transaction when amount or rate changes.
         # Currency is intentionally NOT cascaded: each side of an exchange pair
         # holds a different currency by design.
         amount_changed = command.amount is not None
-        rate_changed = command.exchange_rate is not None
+        rate_changed = command.exchange_rate is not None and self._money_normalizer is None
         if (
             tx.type in _EXCHANGE_TYPES
             and tx.related_transaction_id is not None
             and (amount_changed or rate_changed)
         ):
-            related = self._transaction_repo.get_by_id(tx.related_transaction_id)
-            if related is not None:
-                new_amount = Decimal(str(updated_tx.amount))
-                new_rate = Decimal(str(updated_tx.exchange_rate))
+            new_amount = Decimal(str(updated_tx.amount))
+            new_rate = Decimal(str(updated_tx.exchange_rate))
 
-                if tx.type == TransactionType.EXCHANGE_OUT:
-                    # OUT changed → recalculate IN amount: amount_in = amount_out * rate
-                    related_updates: dict[str, object] = {
-                        "amount": new_amount * new_rate,
-                        "exchange_rate": new_rate,
-                    }
-                else:
-                    # IN changed → recalculate OUT amount: amount_out = amount_in / rate
-                    related_updates = {
-                        "amount": new_amount / new_rate if new_rate else related.amount,
-                        "exchange_rate": new_rate,
-                    }
-                self._transaction_repo.save(related.model_copy(update=related_updates))
+            if tx.type == TransactionType.EXCHANGE_OUT:
+                # OUT changed → recalculate IN amount: amount_in = amount_out * rate
+                related_updates: dict[str, object] = {
+                    "amount": new_amount * new_rate,
+                    "exchange_rate": Decimal("1") / new_rate if new_rate else Decimal("0"),
+                }
+            else:
+                # IN changed → recalculate OUT amount: amount_out = amount_in / rate
+                related_updates = {
+                    "amount": new_amount / new_rate if new_rate else related.amount,
+                    "exchange_rate": Decimal("1") / new_rate if new_rate else Decimal("0"),
+                }
+            related = related.model_copy(
+                update={**related_updates, "date": updated_tx.date, "notes": updated_tx.notes}
+            )
+
+        if related is not None:
+            self._transaction_repo.save_exchange_pair(
+                updated_tx if updated_tx.type is TransactionType.EXCHANGE_OUT else related,
+                related if updated_tx.type is TransactionType.EXCHANGE_OUT else updated_tx,
+            )
+        else:
+            self._transaction_repo.save(updated_tx)
 
         return TransactionEditedResponse(
             transaction_id=updated_tx.id,

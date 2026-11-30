@@ -1,5 +1,5 @@
 """
-Squashed migration — consolidates 0001–0017 into a single initial state.
+Historical initial migration for the finance app (later migrations extend it through 0018).
 
 Run on a fresh database:
     python manage.py migrate

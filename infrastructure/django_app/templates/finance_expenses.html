@@ -10,7 +10,7 @@
     .btn-cat:hover { background: var(--c-primary-dim); }
     .row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.65rem; }
     .account-hint { font-size: 0.75rem; color: var(--c-text-dim); margin-top: -0.75rem; margin-bottom: 0.85rem; min-height: 1em; }
-    .btn-submit { width: 100%; background: var(--c-primary); border: none; color: var(--c-text-white); font-size: 0.95rem; font-weight: 700; padding: 0.7rem; border-radius: 0.7rem; cursor: pointer; transition: background 0.2s; margin-top: 0.25rem; }
+    .btn-submit { width: 100%; background: var(--c-primary); border: none; color: var(--c-on-primary); font-size: 0.95rem; font-weight: 700; padding: 0.7rem; border-radius: 0.7rem; cursor: pointer; transition: background 0.2s; margin-top: 0.25rem; }
     .btn-submit:hover { background: var(--c-primary-hover); }
     .btn-submit:disabled { background: var(--c-savings-bg); cursor: not-allowed; }
     #error { background: var(--c-expense-bg); border: 1px solid var(--c-expense-border); color: var(--c-expense); padding: 0.65rem 0.9rem; border-radius: 0.55rem; font-size: 0.83rem; margin-bottom: 1rem; display: none; }
@@ -29,7 +29,7 @@
     .checkbox-row { display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.85rem; cursor: pointer; }
     .checkbox-row input[type="checkbox"] { width: auto; margin: 0; accent-color: var(--c-primary); }
     .checkbox-row span { font-size: 0.88rem; color: var(--c-primary-light); }
-    .btn-modal-submit { background: var(--c-primary); border: none; color: var(--c-text-white); font-size: 0.88rem; font-weight: 700; padding: 0.55rem 1.2rem; border-radius: 0.6rem; cursor: pointer; transition: background 0.2s; }
+    .btn-modal-submit { background: var(--c-primary); border: none; color: var(--c-on-primary); font-size: 0.88rem; font-weight: 700; padding: 0.55rem 1.2rem; border-radius: 0.6rem; cursor: pointer; transition: background 0.2s; }
     .btn-modal-submit:hover { background: var(--c-primary-hover); }
     .category-list { margin-top: 1.25rem; border-top: 1px solid var(--c-border); padding-top: 1rem; }
     .category-item { display: flex; justify-content: space-between; align-items: center; padding: 0.55rem 0; border-bottom: 1px solid var(--c-border-soft); font-size: 0.85rem; color: var(--c-primary-light); }
@@ -60,10 +60,6 @@
               <option value="USDT">USDT</option>
               <option value="VES">VES</option>
             </select>
-          </div>
-          <div>
-            <label for="exchange_rate">Tasa vs USD</label>
-            <input id="exchange_rate" type="number" step="0.000001" min="0.000001" value="1.0" required />
           </div>
         </div>
 
@@ -103,6 +99,9 @@
         <label for="cat-name">Nombre</label>
         <input id="cat-name" type="text" placeholder="Ej: Alimentación" maxlength="255" />
 
+        <label for="cat-parent">Subcategoría de (opcional)</label>
+        <select id="cat-parent"><option value="">Categoría principal</option></select>
+
         <label class="checkbox-row">
           <input type="checkbox" id="cat-fixed" />
           <span>Gasto fijo</span>
@@ -122,7 +121,7 @@
     const accounts = [];
     const categories = [];
 
-    document.getElementById('date').value = new Date().toISOString().split('T')[0];
+    document.getElementById('date').value = caracasDate();
 
     function updateAccountByCurrency() {
       const currency = document.getElementById('currency').value;
@@ -140,20 +139,8 @@
       }
     }
 
-    function updateExchangeRate() {
-      const cur = document.getElementById('currency').value;
-      const rateField = document.getElementById('exchange_rate');
-      if (cur === 'USD' || cur === 'USDT') {
-        rateField.value = '1.0';
-        rateField.disabled = true;
-      } else {
-        rateField.disabled = false;
-      }
-    }
-
     document.getElementById('currency').addEventListener('change', () => {
       updateAccountByCurrency();
-      updateExchangeRate();
     });
 
     async function loadAccounts() {
@@ -167,7 +154,6 @@
           document.getElementById('btn-submit').disabled = true;
         }
         updateAccountByCurrency();
-        updateExchangeRate();
       } catch { }
     }
 
@@ -178,6 +164,7 @@
         categories.length = 0;
         categories.push(...data);
         rebuildCategorySelect();
+        rebuildParentCategorySelect();
         renderCategoryList();
       } catch { }
     }
@@ -192,6 +179,18 @@
         o.textContent = c.name + (c.is_fixed_expense ? ' (fijo)' : '');
         if (c.name === prev) o.selected = true;
         sel.appendChild(o);
+      });
+    }
+
+    function rebuildParentCategorySelect() {
+      const sel = document.getElementById('cat-parent');
+      if (!sel) return;
+      sel.innerHTML = '<option value="">Categoría principal</option>';
+      categories.filter(c => !c.parent_category_id).forEach(c => {
+        const option = document.createElement('option');
+        option.value = c.category_id;
+        option.textContent = c.name;
+        sel.appendChild(option);
       });
     }
 
@@ -227,6 +226,7 @@
 
       const payload = {
         name,
+        parent_category_id: document.getElementById('cat-parent').value || null,
         is_fixed_expense: document.getElementById('cat-fixed').checked,
         default_amount_usd: parseFloat(document.getElementById('cat-amount').value) || 0,
       };
@@ -239,6 +239,7 @@
       const data = await res.json();
       if (res.ok) {
         document.getElementById('cat-name').value = '';
+        document.getElementById('cat-parent').value = '';
         document.getElementById('cat-fixed').checked = false;
         document.getElementById('cat-amount').value = '0';
         await loadCategories();
@@ -292,22 +293,14 @@
         return;
       }
 
-      const exchangeRate = parseFloat(document.getElementById('exchange_rate').value);
-      if (isNaN(exchangeRate) || exchangeRate <= 0) {
-        errEl.textContent = 'La tasa de cambio debe ser un número mayor que cero.';
-        errEl.style.display = 'block';
-        return;
-      }
-
       const rawDate = document.getElementById('date').value;
-      const isoDate = rawDate || new Date().toISOString().split('T')[0];
+      const isoDate = rawDate || caracasDate();
 
       const payload = {
         account_id: accountId,
         category_name: categoryName,
         amount: amount,
         currency: document.getElementById('currency').value,
-        exchange_rate: exchangeRate,
         date: isoDate,
         description: document.getElementById('description').value.trim() || null,
       };
@@ -325,11 +318,10 @@
           successEl.textContent = 'Egreso registrado correctamente.';
           successEl.style.display = 'block';
           document.getElementById('form').reset();
-          document.getElementById('date').value = new Date().toISOString().split('T')[0];
+      document.getElementById('date').value = caracasDate();
           document.getElementById('account_id').value = '';
           document.getElementById('account_display').value = '';
           updateAccountByCurrency();
-          updateExchangeRate();
         } else {
           errEl.textContent = formatApiError(data);
           errEl.style.display = 'block';

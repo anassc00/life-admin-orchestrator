@@ -75,8 +75,8 @@ class TestAccountBalanceCalculation(TestCase):
 
         assert accounts[0].current_balance.get("USD") == "70.00"
 
-    def test_balance_with_savings_not_counted(self):
-        """Savings should NOT be included in account balance (user's clarification)."""
+    def test_balance_with_savings_reduces_available_balance(self):
+        """Money set aside in savings is no longer available in the account."""
         self._create_transaction(TransactionType.INCOME, Decimal("100.00"), Currency.USD)
         self._create_transaction(TransactionType.SAVINGS, Decimal("20.00"), Currency.USD)
 
@@ -85,8 +85,8 @@ class TestAccountBalanceCalculation(TestCase):
         repo = DjangoAccountRepository()
         accounts = repo.list_by_user(self.user.id)
 
-        # 100 (income) - 0 (no expense) = 100 (savings NOT added)
-        assert accounts[0].current_balance.get("USD") == "100.00"
+        # 100 (income) - 20 (savings contribution) = 80 available.
+        assert accounts[0].current_balance.get("USD") == "80.00"
 
     def test_balance_with_exchange_in_and_out(self):
         """Exchange in adds, exchange out subtracts."""

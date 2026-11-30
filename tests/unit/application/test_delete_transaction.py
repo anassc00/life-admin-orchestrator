@@ -68,7 +68,9 @@ class TestDeleteTransactionUseCase:
         user_id = uuid4()
         related_id = uuid4()
         tx = self._make_tx(user_id, TransactionType.EXCHANGE_OUT, related_id=related_id)
-        tx_repo.get_by_id.return_value = tx
+        related = self._make_tx(user_id, TransactionType.EXCHANGE_IN, related_id=tx.id)
+        related = related.model_copy(update={"id": related_id})
+        tx_repo.get_by_id.side_effect = [tx, related]
 
         cmd = DeleteTransactionCommand(user_id=user_id, transaction_id=tx.id, password="secret")
         result = uc.execute(cmd)

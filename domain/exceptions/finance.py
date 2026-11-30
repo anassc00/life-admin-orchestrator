@@ -3,118 +3,176 @@ from uuid import UUID
 
 class AccountAlreadyExistsError(Exception):
     def __init__(self, name: str) -> None:
-        super().__init__(f"An account named '{name}' already exists for this user.")
+        super().__init__(f"Ya tienes una cuenta llamada '{name}'.")
         self.name = name
 
 
 class AccountNotFoundError(Exception):
     def __init__(self, account_id: UUID | None = None) -> None:
-        msg = f"Account '{account_id}' not found." if account_id else "Account not found."
+        msg = (
+            f"No se encontró la cuenta '{account_id}'."
+            if account_id
+            else "No se encontró la cuenta."
+        )
         super().__init__(msg)
 
 
 class TransactionNotFoundError(Exception):
     def __init__(self, transaction_id: UUID | None = None) -> None:
         msg = (
-            f"Transaction '{transaction_id}' not found."
+            f"No se encontró el movimiento '{transaction_id}'."
             if transaction_id
-            else "Transaction not found."
+            else "No se encontró el movimiento."
         )
         super().__init__(msg)
 
 
 class AccountAccessForbiddenError(Exception):
     def __init__(self) -> None:
-        super().__init__("This account does not belong to you.")
+        super().__init__("Esta cuenta no te pertenece.")
 
 
 class UnauthorizedEditError(Exception):
     def __init__(self) -> None:
-        super().__init__("You are not authorized to edit this transaction.")
+        super().__init__("No tienes permiso para editar este movimiento.")
 
 
 class InvoiceNotFoundError(Exception):
     def __init__(self, invoice_id: UUID) -> None:
-        super().__init__(f"Invoice {invoice_id} not found")
+        super().__init__(f"No se encontró la factura {invoice_id}")
         self.invoice_id = invoice_id
 
 
 class InvoiceAlreadyPaidError(Exception):
     def __init__(self, invoice_id: UUID) -> None:
-        super().__init__(f"Invoice {invoice_id} is already paid")
+        super().__init__(f"La factura {invoice_id} ya está pagada")
         self.invoice_id = invoice_id
 
 
 class InvoiceAccessForbiddenError(Exception):
     def __init__(self) -> None:
-        super().__init__("This invoice does not belong to you.")
+        super().__init__("Esta factura no te pertenece.")
 
 
 class ExpenseCategoryNotFoundError(Exception):
     def __init__(self, category_id: UUID | None = None, category_name: str | None = None) -> None:
         if category_name:
-            msg = f"Expense category '{category_name}' not found."
+            msg = f"No se encontró la categoría '{category_name}'."
         elif category_id:
-            msg = f"Expense category '{category_id}' not found."
+            msg = f"No se encontró la categoría '{category_id}'."
         else:
-            msg = "Expense category not found."
+            msg = "No se encontró la categoría del gasto."
         super().__init__(msg)
 
 
 class ExpenseCategoryAlreadyExistsError(Exception):
     def __init__(self, name: str) -> None:
-        super().__init__(f"An expense category named '{name}' already exists for this user.")
+        super().__init__(f"Ya tienes una categoría llamada '{name}'.")
         self.name = name
 
 
 class InvalidExchangeMathError(Exception):
     def __init__(self) -> None:
         super().__init__(
-            "The exchange amounts and rate are inconsistent. "
-            "Expected: amount_in ≈ amount_out × exchange_rate (within 1%)."
+            "Los montos y la tasa del intercambio no coinciden. "
+            "El monto recibido debe coincidir con el enviado multiplicado por la tasa (margen del 1%)."
         )
+
+
+class InvalidCurrencyExchangeError(Exception):
+    def __init__(self) -> None:
+        super().__init__("Los intercambios requieren monedas diferentes y montos positivos.")
+
+
+class ExchangePairIntegrityError(Exception):
+    def __init__(self) -> None:
+        super().__init__(
+            "El intercambio está incompleto o no puede editarse como un movimiento individual."
+        )
+
+
+class InsufficientAccountFundsError(Exception):
+    def __init__(self, currency: str) -> None:
+        super().__init__(f"La cuenta de origen no tiene suficientes fondos en {currency}.")
+
+
+class MissingMarketRateError(Exception):
+    def __init__(self, currency_pair: str) -> None:
+        super().__init__(
+            f"No hay una tasa registrada para {currency_pair}. No se guardó el movimiento."
+        )
+        self.currency_pair = currency_pair
+
+
+class InvalidMoneyAmountError(Exception):
+    def __init__(self) -> None:
+        super().__init__("Los montos no pueden ser negativos.")
+
+
+class BudgetFundingNotFoundError(Exception):
+    def __init__(self, allocation_id: UUID | None = None) -> None:
+        message = (
+            f"No se encontró el aporte '{allocation_id}'."
+            if allocation_id
+            else "No se encontró el aporte al presupuesto."
+        )
+        super().__init__(message)
+
+
+class InvalidDateRangeError(Exception):
+    def __init__(self, message: str) -> None:
+        super().__init__(message)
+
+
+class UnsupportedOperationalCurrencyError(Exception):
+    def __init__(self, currency: str) -> None:
+        super().__init__(f"Moneda no admitida: {currency}")
 
 
 class InvalidEditionCredentialsError(Exception):
     def __init__(self) -> None:
-        super().__init__("Invalid credentials. Transaction edit not authorized.")
+        super().__init__("Credenciales incorrectas. No se autorizó la edición del movimiento.")
 
 
 class SavingsDepositCurrencyError(Exception):
     def __init__(self) -> None:
-        super().__init__(
-            "Savings deposits must come from a USD or USDT account. VES accounts are not allowed."
-        )
+        super().__init__("Los aportes a ahorros deben usar VES, USD o USDT.")
 
 
 class SavingsGoalNotFoundError(Exception):
     def __init__(self, goal_id: UUID | None = None) -> None:
-        msg = f"Savings goal '{goal_id}' not found." if goal_id else "Savings goal not found."
+        msg = (
+            f"No se encontró la meta de ahorro '{goal_id}'."
+            if goal_id
+            else "No se encontró la meta de ahorro."
+        )
         super().__init__(msg)
+
+
+class SavingsGoalInsufficientFundsError(Exception):
+    def __init__(self) -> None:
+        super().__init__("La meta de ahorro no tiene fondos suficientes.")
 
 
 class DuplicateBaseSalaryError(Exception):
     def __init__(self, year: int, month: int) -> None:
         super().__init__(
-            f"A base salary income already exists for {year}-{month:02d}. "
-            "Only one base salary per period is allowed."
+            f"Ya existe un sueldo base para {year}-{month:02d}. "
+            "Solo se permite un sueldo base por período."
         )
 
 
 class AccountHasTransactionsError(Exception):
     def __init__(self) -> None:
         super().__init__(
-            "Cannot delete this account because it has associated transactions. "
-            "Delete all transactions for this account first."
+            "No se puede eliminar una cuenta con movimientos asociados. "
+            "Primero elimina sus movimientos."
         )
 
 
 class TransactionReversalNotSupportedError(Exception):
     def __init__(self) -> None:
-        super().__init__(
-            "Only INCOME and EXPENSE transactions can be reversed. "
-            "For exchange pairs, use delete and recreate."
-        )
+        super().__init__("No se puede revertir este tipo de movimiento.")
 
 
 # --- Budget ---
@@ -123,66 +181,88 @@ class TransactionReversalNotSupportedError(Exception):
 class BudgetPlanNotFoundError(Exception):
     def __init__(self, year: int | None = None, month: int | None = None) -> None:
         if year and month:
-            msg = f"Budget plan for {year}-{month:02d} not found."
+            msg = f"No se encontró un presupuesto para {year}-{month:02d}."
         else:
-            msg = "Budget plan not found."
+            msg = "No se encontró el presupuesto."
         super().__init__(msg)
 
 
 class BudgetPlanAlreadyExistsError(Exception):
     def __init__(self, year: int, month: int) -> None:
         super().__init__(
-            f"A budget plan for {year}-{month:02d} already exists. "
-            "Use PUT to update the existing plan."
+            f"Ya existe un presupuesto para {year}-{month:02d}. "
+            "Abre el presupuesto existente para revisarlo."
         )
+
+
+class InvalidBudgetPeriodError(Exception):
+    def __init__(self) -> None:
+        super().__init__(
+            "Selecciona primera quincena (días 1–15) o segunda quincena (día 16 al fin de mes)."
+        )
+
+
+class InvalidBudgetFundingReferenceError(Exception):
+    def __init__(self) -> None:
+        super().__init__("La referencia de fondos debe incluir año y mes.")
+
+
+class BudgetPlanDateMismatchError(Exception):
+    def __init__(self) -> None:
+        super().__init__("El presupuesto seleccionado no incluye la fecha del gasto.")
 
 
 class BudgetPlanAccessForbiddenError(Exception):
     def __init__(self) -> None:
-        super().__init__("This budget plan does not belong to you.")
+        super().__init__("Este presupuesto no te pertenece.")
 
 
 class PlannedItemNotFoundError(Exception):
     def __init__(self) -> None:
-        super().__init__("Planned item not found.")
+        super().__init__("No se encontró el gasto previsto.")
+
+
+class PlannedItemAlreadyExistsError(Exception):
+    def __init__(self) -> None:
+        super().__init__("El presupuesto destino ya tiene un gasto para esa categoría.")
 
 
 class NoPreviousBudgetPlanError(Exception):
     def __init__(self, year: int, month: int) -> None:
         super().__init__(
-            f"No budget plan found for the month prior to {year}-{month:02d}. "
-            "Create the previous month's plan first."
+            f"No hay presupuesto para el mes anterior a {year}-{month:02d}. "
+            "Primero crea el presupuesto del mes anterior."
         )
 
 
 class SavingsDepositNotFoundError(Exception):
     def __init__(self, deposit_id: UUID | None = None) -> None:
         msg = (
-            f"Savings deposit '{deposit_id}' not found."
+            f"No se encontró el aporte '{deposit_id}'."
             if deposit_id
-            else "Savings deposit not found."
+            else "No se encontró el aporte de ahorro."
         )
         super().__init__(msg)
 
 
 class SavingsDepositAccessForbiddenError(Exception):
     def __init__(self) -> None:
-        super().__init__("This savings deposit does not belong to you.")
+        super().__init__("Este aporte no te pertenece.")
 
 
 class RecurringTransactionNotFoundError(Exception):
     def __init__(self, rt_id: UUID | None = None) -> None:
         msg = (
-            f"Recurring transaction '{rt_id}' not found."
+            f"No se encontró el movimiento recurrente '{rt_id}'."
             if rt_id
-            else "Recurring transaction not found."
+            else "No se encontró el movimiento recurrente."
         )
         super().__init__(msg)
 
 
 class RecurringTransactionAccessForbiddenError(Exception):
     def __init__(self) -> None:
-        super().__init__("This recurring transaction does not belong to you.")
+        super().__init__("Este movimiento recurrente no te pertenece.")
 
 
 # BL2 — Debt exceptions
@@ -190,29 +270,31 @@ class RecurringTransactionAccessForbiddenError(Exception):
 
 class DebtNotFoundError(Exception):
     def __init__(self, debt_id: UUID | None = None) -> None:
-        msg = f"Debt '{debt_id}' not found." if debt_id else "Debt not found."
+        msg = f"No se encontró la deuda '{debt_id}'." if debt_id else "No se encontró la deuda."
         super().__init__(msg)
 
 
 class DebtPaymentNotFoundError(Exception):
     def __init__(self, payment_id: UUID | None = None) -> None:
-        msg = f"Debt payment '{payment_id}' not found." if payment_id else "Debt payment not found."
+        msg = (
+            f"No se encontró el pago '{payment_id}'."
+            if payment_id
+            else "No se encontró el pago de deuda."
+        )
         super().__init__(msg)
 
 
 class DebtAlreadyPaidError(Exception):
     def __init__(self, debt_id: UUID | None = None) -> None:
-        msg = (
-            f"Debt '{debt_id}' is already fully paid." if debt_id else "Debt is already fully paid."
-        )
+        msg = f"La deuda '{debt_id}' ya está pagada." if debt_id else "La deuda ya está pagada."
         super().__init__(msg)
 
 
 class DebtPaymentExceedsBalanceError(Exception):
     def __init__(self) -> None:
-        super().__init__("Payment amount exceeds the outstanding balance.")
+        super().__init__("El pago supera el saldo pendiente.")
 
 
 class DebtNotOwnedByUserError(Exception):
     def __init__(self) -> None:
-        super().__init__("This debt does not belong to you.")
+        super().__init__("Esta deuda no te pertenece.")

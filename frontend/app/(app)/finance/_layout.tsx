@@ -11,7 +11,7 @@ export default function FinanceLayout() {
         contentStyle: { backgroundColor: c.bg1 },
       }}
     >
-      <Stack.Screen name="index" options={{ title: "Cuentas" }} />
+      <Stack.Screen name="index" options={{ headerShown: false }} />
       <Stack.Screen name="new-account" options={{ title: "Nueva cuenta" }} />
     </Stack>
   );

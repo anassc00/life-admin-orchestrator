@@ -43,7 +43,7 @@
     </div>
 
     <div class="info-card">
-      Las tasas de cambio se usan para convertir saldos a USD en el net-worth. Registra la tasa para cada mes en que quieras un cálculo preciso.
+      Las tasas de cambio se usan para convertir saldos a USD en el patrimonio neto. Registra la tasa para cada mes en que quieras un cálculo preciso.
     </div>
 
     <div class="form-card">
@@ -75,10 +75,6 @@
           <input id="f-usd-ves" type="number" step="0.01" min="0.01" placeholder="Ej: 55.00" />
         </div>
       </div>
-      <div class="form-group" style="max-width:160px">
-        <label for="f-usd-mxn">USD → MXN <span style="color:#6060a0;font-weight:400">(opcional)</span></label>
-        <input id="f-usd-mxn" type="number" step="0.01" min="0.01" placeholder="Ej: 17.50" />
-      </div>
       <div class="form-actions">
         <button class="btn-primary" id="btn-save-rate">Guardar</button>
         <span class="form-error" id="form-error"></span>
@@ -94,11 +90,10 @@
           <tr>
             <th>Período</th>
             <th>USD → VES</th>
-            <th>USD → MXN</th>
           </tr>
         </thead>
         <tbody id="rates-body">
-          <tr><td colspan="3" class="empty-state">Cargando...</td></tr>
+          <tr><td colspan="2" class="empty-state">Cargando...</td></tr>
         </tbody>
       </table>
     </div>
@@ -110,9 +105,9 @@
     const MONTHS = ['','Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
 
     // ── Pre-fill current month ────────────────────────────────────────
-    const now = new Date();
-    document.getElementById('f-year').value  = now.getFullYear();
-    document.getElementById('f-month').value = now.getMonth() + 1;
+    const currentPeriod = caracasYearMonth();
+    document.getElementById('f-year').value  = currentPeriod.year;
+    document.getElementById('f-month').value = currentPeriod.month;
 
     // ── Load history ──────────────────────────────────────────────────
     async function loadRates() {
@@ -122,14 +117,14 @@
         const rates = await res.json();
         renderTable(rates);
       } catch {
-        document.getElementById('rates-body').innerHTML = '<tr><td colspan="3" class="empty-state">Error de conexión.</td></tr>';
+        document.getElementById('rates-body').innerHTML = '<tr><td colspan="2" class="empty-state">Error de conexión.</td></tr>';
       }
     }
 
     function renderTable(rates) {
       const tbody = document.getElementById('rates-body');
       if (!rates.length) {
-        tbody.innerHTML = '<tr><td colspan="3" class="empty-state">Sin tasas registradas aún.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="2" class="empty-state">Sin tasas registradas aún.</td></tr>';
         return;
       }
       // Sort newest first
@@ -138,7 +133,6 @@
         <tr>
           <td class="period-col">${MONTHS[r.month]} ${r.year}</td>
           <td class="rate-col">${parseFloat(r.usd_ves).toLocaleString('es-VE',{minimumFractionDigits:2,maximumFractionDigits:2})}</td>
-          <td class="optional-col">${r.usd_mxn ? parseFloat(r.usd_mxn).toLocaleString('es-VE',{minimumFractionDigits:2,maximumFractionDigits:2}) : '—'}</td>
         </tr>`).join('');
     }
 
@@ -147,8 +141,6 @@
       const year    = parseInt(document.getElementById('f-year').value);
       const month   = parseInt(document.getElementById('f-month').value);
       const usd_ves = parseFloat(document.getElementById('f-usd-ves').value);
-      const mxnVal  = document.getElementById('f-usd-mxn').value.trim();
-      const usd_mxn = mxnVal ? parseFloat(mxnVal) : null;
 
       const errEl = document.getElementById('form-error');
       const okEl  = document.getElementById('form-success');
@@ -158,13 +150,11 @@
       if (!year || year < 2020)   { showFormError('Ingresa un año válido (2020 o posterior).'); return; }
       if (!month || month < 1 || month > 12) { showFormError('Selecciona un mes válido.'); return; }
       if (!(usd_ves > 0))          { showFormError('La tasa USD → VES es obligatoria y debe ser positiva.'); return; }
-      if (usd_mxn !== null && !(usd_mxn > 0)) { showFormError('Si ingresas USD → MXN debe ser positiva.'); return; }
 
       const btn = document.getElementById('btn-save-rate');
       btn.disabled = true; btn.textContent = 'Guardando...';
 
       const payload = { year, month, usd_ves };
-      if (usd_mxn !== null) payload.usd_mxn = usd_mxn;
 
       try {
         const res = await fetch('/api/finance/exchange-rates', {

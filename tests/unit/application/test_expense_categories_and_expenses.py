@@ -80,6 +80,37 @@ class TestCreateExpenseCategoryUseCase:
         assert result.name == "Alimentación"
         repo.save.assert_called_once()
 
+    def test_creates_subcategory_with_parent_reference(self):
+        uc, repo = self._make_uc()
+        repo.exists_by_name_and_user.return_value = False
+        user_id = uuid4()
+        parent_id = uuid4()
+        repo.get_by_id.return_value = ExpenseCategory(user_id=user_id, name="Comida")
+        result = uc.execute(
+            CreateExpenseCategoryCommand(
+                user_id=user_id, name="Supermercado", parent_category_id=parent_id
+            )
+        )
+        assert result.parent_category_id == parent_id
+        assert repo.save.call_args[0][0].parent_category_id == parent_id
+
+    def test_rejects_parent_category_owned_by_another_user(self):
+        uc, repo = self._make_uc()
+        repo.exists_by_name_and_user.return_value = False
+        user_id = uuid4()
+        repo.get_by_id.return_value = ExpenseCategory(user_id=uuid4(), name="Other")
+
+        with pytest.raises(AccountAccessForbiddenError):
+            uc.execute(
+                CreateExpenseCategoryCommand(
+                    user_id=user_id,
+                    name="Subcategory",
+                    parent_category_id=uuid4(),
+                )
+            )
+
+        repo.save.assert_not_called()
+
     def test_raises_when_category_name_already_exists_for_user(self):
         uc, repo = self._make_uc()
         user_id = uuid4()
@@ -175,6 +206,19 @@ class TestRegisterExpenseUseCase:
         assert saved_tx.amount == Decimal("50.00")
         assert saved_tx.category_id == category.id
         assert saved_tx.description == "Mercado semanal"
+
+    def test_registers_expense_by_category_id(self):
+        uc, acc_repo, cat_repo, tx_repo = self._make_uc()
+        user_id = uuid4()
+        account = _make_account(user_id=user_id)
+        category = _make_category(user_id=user_id)
+        acc_repo.get_by_id.return_value = account
+        cat_repo.get_by_id.return_value = category
+        command = self._command(user_id, account.id)
+        command = command.model_copy(update={"category_id": category.id})
+        uc.execute(command)
+        cat_repo.get_by_id.assert_called_once_with(category.id)
+        assert tx_repo.save.call_args[0][0].category_id == category.id
 
     def test_raises_when_account_not_found(self):
         uc, acc_repo, cat_repo, tx_repo = self._make_uc()

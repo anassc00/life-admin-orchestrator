@@ -17,6 +17,7 @@ from domain.entities.finance import (
     MarketRate,
     RateSource,
     SavingsDeposit,
+    SavingsEntryType,
 )
 from domain.entities.notifications import Notification
 from domain.repositories.finance import (
@@ -51,7 +52,8 @@ class InMemorySavingsDepositRepository(SavingsDepositRepository):
 
         return sum(
             (
-                d.amount
+                (d.amount_usd if d.amount_usd is not None else d.amount)
+                * (-1 if d.entry_type is SavingsEntryType.WITHDRAWAL else 1)
                 for d in self._store.values()
                 if d.user_id == user_id and d.date.year == year and d.date.month == month
             ),
@@ -61,13 +63,12 @@ class InMemorySavingsDepositRepository(SavingsDepositRepository):
     def get_total_deposited_usd(self, goal_id: UUID) -> "Decimal":
         from decimal import Decimal
 
-        from domain.entities.finance import Currency
-
         return sum(
             (
-                d.amount
+                (d.amount_usd if d.amount_usd is not None else d.amount)
+                * (-1 if d.entry_type is SavingsEntryType.WITHDRAWAL else 1)
                 for d in self._store.values()
-                if d.goal_id == goal_id and d.currency == Currency.USD
+                if d.goal_id == goal_id
             ),
             Decimal("0"),
         )
@@ -81,7 +82,8 @@ class InMemorySavingsDepositRepository(SavingsDepositRepository):
         totals: dict[UUID, Decimal] = defaultdict(Decimal)
         for d in self._store.values():
             if d.user_id == user_id and d.date.year == year and d.date.month == month:
-                totals[d.goal_id] += d.amount
+                amount = d.amount_usd if d.amount_usd is not None else d.amount
+                totals[d.goal_id] += amount * (-1 if d.entry_type is SavingsEntryType.WITHDRAWAL else 1)
         return list(totals.items())
 
 

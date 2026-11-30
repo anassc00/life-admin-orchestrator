@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from unittest.mock import MagicMock
 from uuid import uuid4
@@ -8,7 +8,7 @@ import pytest
 from application.dtos.finance import CreateInvoiceCommand, ProcessInvoiceCommand
 from application.use_cases.finance.create_invoice import CreateInvoiceUseCase
 from application.use_cases.finance.process_invoice import ProcessInvoiceUseCase
-from domain.entities.finance import TransactionType
+from domain.entities.finance import ConversionSource, TransactionType
 from domain.exceptions.finance import (
     InvoiceAccessForbiddenError,
     InvoiceAlreadyPaidError,
@@ -109,7 +109,7 @@ class TestProcessInvoiceUseCase:
                 user_id=owner_id,
                 vendor="Telmex",
                 amount=Decimal("599.00"),
-                currency="MXN",
+                currency="USD",
                 due_date=date(2026, 5, 15),
             )
         )
@@ -121,7 +121,7 @@ class TestProcessInvoiceUseCase:
                 user_id=owner_id,
                 invoice_id=created.invoice_id,
                 account_id=account_id,
-                exchange_rate=Decimal("17.50"),
+                exchange_rate=Decimal("1"),
             )
         )
 
@@ -166,3 +166,32 @@ class TestProcessInvoiceUseCase:
 
         assert result.status == "paid"
         assert result.transaction_id is None
+
+    def test_operational_invoice_payment_persists_usd_snapshot(self, repo, owner_id):
+        tx_repo = MagicMock(spec=TransactionRepository)
+        normalizer = MagicMock()
+        normalizer.execute.return_value = MagicMock(
+            amount_usd=Decimal("100.000000"),
+            rate_to_usd=Decimal("0.02"),
+            source=ConversionSource.BCV,
+            observed_at=datetime(2026, 5, 1, tzinfo=UTC),
+        )
+        created = self._create_invoice(repo, owner_id, vendor="Electricidad", amount="5000")
+
+        process_uc = ProcessInvoiceUseCase(
+            invoice_repo=repo,
+            transaction_repo=tx_repo,
+            money_normalizer=normalizer,
+        )
+        process_uc.execute(
+            ProcessInvoiceCommand(
+                user_id=owner_id,
+                invoice_id=created.invoice_id,
+                account_id=uuid4(),
+            )
+        )
+
+        normalizer.execute.assert_called_once()
+        saved_tx = tx_repo.save.call_args[0][0]
+        assert saved_tx.amount_usd == Decimal("100.000000")
+        assert saved_tx.conversion_source is ConversionSource.BCV

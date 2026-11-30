@@ -1,4 +1,5 @@
 from decimal import Decimal
+from types import SimpleNamespace
 from unittest.mock import MagicMock
 from uuid import uuid4
 
@@ -34,7 +35,7 @@ class TestGetMonthlyFinancialSummaryUseCase:
         assert result.total_expenses_usd == Decimal("1000.00")
         assert result.total_savings_usd == Decimal("0")
         assert result.balance_usd == Decimal("1500.00")
-        assert result.budget_usd == Decimal("500")
+        assert result.budget_usd == Decimal("0")
         assert result.year == 2026
         assert result.month == 5
 
@@ -65,3 +66,24 @@ class TestGetMonthlyFinancialSummaryUseCase:
 
         tx_repo.get_monthly_totals_usd.assert_called_once_with(user_id, 2026, 4)
         savings_repo.get_monthly_savings_usd.assert_called_once_with(user_id, 2026, 4)
+
+    def test_uses_configured_monthly_budget_instead_of_a_hardcoded_default(self) -> None:
+        tx_repo = MagicMock()
+        savings_repo = MagicMock()
+        budget_repo = MagicMock()
+        tx_repo.get_monthly_totals_usd.return_value = (Decimal("1000"), Decimal("200"))
+        savings_repo.get_monthly_savings_usd.return_value = Decimal("100")
+        budget_repo.get_by_user_and_period.return_value = SimpleNamespace(
+            budget_usd=Decimal("750")
+        )
+
+        uc = GetMonthlyFinancialSummaryUseCase(
+            transaction_repo=tx_repo,
+            savings_deposit_repo=savings_repo,
+            budget_plan_repo=budget_repo,
+        )
+
+        result = uc.execute(GetMonthlyFinancialSummaryQuery(user_id=uuid4(), year=2026, month=5))
+
+        assert result.budget_usd == Decimal("750")
+        budget_repo.get_by_user_and_period.assert_called_once()

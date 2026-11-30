@@ -11,7 +11,7 @@
     .rate-row { display: flex; align-items: flex-end; gap: 0.65rem; margin-bottom: 1rem; }
     .rate-row > div { flex: 1; margin-bottom: 0; }
     .rate-row input { margin-bottom: 0; }
-    .btn-submit { width: 100%; background: var(--c-primary); border: none; color: var(--c-text-white); font-size: 0.95rem; font-weight: 700; padding: 0.7rem; border-radius: 0.7rem; cursor: pointer; transition: background 0.2s; margin-top: 0.25rem; }
+    .btn-submit { width: 100%; background: var(--c-primary); border: none; color: var(--c-on-primary); font-size: 0.95rem; font-weight: 700; padding: 0.7rem; border-radius: 0.7rem; cursor: pointer; transition: background 0.2s; margin-top: 0.25rem; }
     .btn-submit:hover { background: var(--c-primary-hover); }
     .btn-submit:disabled { background: var(--c-savings-bg); cursor: not-allowed; }
     #error { background: var(--c-expense-bg); border: 1px solid var(--c-expense-border); color: var(--c-expense); padding: 0.65rem 0.9rem; border-radius: 0.55rem; font-size: 0.83rem; margin-bottom: 1rem; display: none; }
@@ -64,7 +64,7 @@
           </div>
           <div>
             <label for="amount_in">Monto obtenido</label>
-            <input id="amount_in" type="number" step="any" min="0.000001" placeholder="0.00" readonly required />
+            <input id="amount_in" type="number" step="any" min="0.000001" placeholder="0.00" required />
           </div>
         </div>
         <label>Cuenta destino (auto)</label>
@@ -72,8 +72,7 @@
         <input id="dest_account_id" type="hidden" />
         <div class="account-hint" id="in-hint"></div>
 
-        <label for="exchange_rate">Tasa de mercado <span style="color:#6060a0;font-weight:400">(Ej: 1 USD = X VES)</span></label>
-        <input id="exchange_rate" type="number" step="any" min="0.000001" placeholder="Ej: 36" required />
+        <div class="account-hint">La tasa efectiva se calculará automáticamente con el monto que sale y el monto que entra.</div>
 
         <label for="date">Fecha</label>
         <input id="date" type="date" required />
@@ -88,22 +87,27 @@
 {% block extra_script %}
 <script>
     const allAccounts = [];
-    document.getElementById('date').value = new Date().toISOString().split('T')[0];
+    document.getElementById('date').value = caracasDate();
 
-    function accountForCurrency(currency) {
-      return allAccounts.find(a => a.default_currencies.includes(currency)) || null;
+    function accountForCurrency(currency, requireFunds) {
+      return allAccounts.find(a =>
+        a.supported_currencies.includes(currency) &&
+        (!requireFunds || Number(a.current_balance?.[currency] || 0) > 0)
+      ) || null;
     }
 
     function updateAccountDisplay(currencyId, displayId, hiddenId, hintId) {
       const currency = document.getElementById(currencyId).value;
-      const acc = accountForCurrency(currency);
+      const acc = accountForCurrency(currency, hiddenId === 'source_account_id');
       const display = document.getElementById(displayId);
       const hidden = document.getElementById(hiddenId);
       const hint   = document.getElementById(hintId);
       if (acc) {
-        display.value = `${acc.name} (${acc.type})`;
+        display.value = `${acc.name} (${financeLabel(acc.type)})`;
         hidden.value  = acc.account_id;
-        hint.textContent = `Cuenta predeterminada para ${currency}`;
+        hint.textContent = hiddenId === 'source_account_id'
+          ? `Cuenta con fondos disponible para ${currency}`
+          : `Cuenta compatible con ${currency}`;
       } else {
         display.value = '';
         hidden.value  = '';
@@ -114,46 +118,10 @@
     function updateAll() {
       updateAccountDisplay('currency_out', 'out_display', 'source_account_id', 'out-hint');
       updateAccountDisplay('currency_in',  'in_display',  'dest_account_id',   'in-hint');
-      updateRateLabel();
-      recalculate();
-    }
-
-    function updateRateLabel() {
-      const currOut = document.getElementById('currency_out').value;
-      const currIn  = document.getElementById('currency_in').value;
-      const label = document.querySelector('label[for="exchange_rate"] span');
-      if (label) {
-        label.textContent = `(1 ${currOut} = X ${currIn})`;
-      }
-    }
-
-    function recalculate() {
-      const out      = parseFloat(document.getElementById('amount_out').value);
-      const rate     = parseFloat(document.getElementById('exchange_rate').value);
-      const currOut  = document.getElementById('currency_out').value;
-      const currIn   = document.getElementById('currency_in').value;
-
-      if (out > 0 && rate > 0) {
-        let result;
-        // Local (VES) to Strong (USD/USDT): divide
-        // Strong (USD/USDT) to Local (VES): multiply
-        if ((currOut === 'VES') && (currIn === 'USD' || currIn === 'USDT')) {
-          result = out / rate;
-        } else if ((currOut === 'USD' || currOut === 'USDT') && currIn === 'VES') {
-          result = out * rate;
-        } else {
-          // Same currency or other combinations: use rate as multiplier by default
-          result = out * rate;
-        }
-        // Round to 4 decimal places before displaying
-        result = Number(result.toFixed(4));
-        document.getElementById('amount_in').value = result;
-      }
     }
 
     document.getElementById('currency_out').addEventListener('change', updateAll);
     document.getElementById('currency_in').addEventListener('change', updateAll);
-    ['amount_out', 'exchange_rate'].forEach(id => document.getElementById(id).addEventListener('input', recalculate));
 
     async function loadAccounts() {
       const res = await fetch('/api/finance/accounts');
@@ -187,7 +155,10 @@
 
       const amountOut = Number(parseFloat(document.getElementById('amount_out').value).toFixed(4));
       const amountIn  = Number(parseFloat(document.getElementById('amount_in').value).toFixed(4));
-      const rate      = Number(parseFloat(document.getElementById('exchange_rate').value).toFixed(4));
+      if (!(amountOut > 0) || !(amountIn > 0)) {
+        errEl.textContent = 'Indica montos de salida y entrada mayores que cero.';
+        errEl.style.display = 'block'; return;
+      }
 
       btn.disabled = true; btn.textContent = 'Registrando...';
 
@@ -198,7 +169,6 @@
         currency_out:  document.getElementById('currency_out').value,
         amount_in:     amountIn,
         currency_in:   document.getElementById('currency_in').value,
-        exchange_rate: rate,
         date:  document.getElementById('date').value,
         notes: document.getElementById('notes').value.trim() || null,
       };

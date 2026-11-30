@@ -1,6 +1,7 @@
 import uuid
 
 from django.db import models
+from django.db.models import Q
 
 
 class AccountModel(models.Model):
@@ -34,6 +35,10 @@ class TransactionModel(models.Model):
     amount = models.DecimalField(max_digits=18, decimal_places=6)
     currency = models.CharField(max_length=10)
     exchange_rate = models.DecimalField(max_digits=18, decimal_places=6)
+    # Conversion snapshot used by the new USD-normalised finance model.
+    amount_usd = models.DecimalField(max_digits=18, decimal_places=6, null=True, blank=True)
+    conversion_source = models.CharField(max_length=20, null=True, blank=True)
+    conversion_observed_at = models.DateTimeField(null=True, blank=True)
     # DEPRECATED: almacena el enum IncomeCategory como string (salary / professional_fees /
     # other_payments) para transacciones de tipo INCOME. No usar para gastos — para eso existe
     # category_id (FK a ExpenseCategoryModel). Eliminación planeada en v2.0 tras crear un campo
@@ -41,6 +46,8 @@ class TransactionModel(models.Model):
     category = models.CharField(max_length=50, null=True, blank=True)
     is_base_salary = models.BooleanField(default=False)
     category_id = models.UUIDField(null=True, blank=True)
+    budget_plan_id = models.UUIDField(null=True, blank=True, db_index=True)
+    savings_entry_id = models.UUIDField(null=True, blank=True, db_index=True)
     description = models.CharField(max_length=500, null=True, blank=True)
     date = models.DateField()
     notes = models.TextField(null=True, blank=True)
@@ -56,6 +63,12 @@ class TransactionModel(models.Model):
 
     class Meta:
         db_table = "transactions"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(currency__in=["VES", "USD", "USDT"]),
+                name="tx_currency_supported",
+            ),
+        ]
         indexes = [
             # Covers list_by_user filtered by date range (main transactions endpoint)
             models.Index(fields=["user_id", "date"], name="tx_user_date_idx"),
@@ -73,6 +86,7 @@ class ExpenseCategoryModel(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     user_id = models.UUIDField(db_index=True)
     name = models.CharField(max_length=255)
+    parent_category_id = models.UUIDField(null=True, blank=True, db_index=True)
     is_fixed_expense = models.BooleanField(default=False)
     default_amount_usd = models.DecimalField(max_digits=14, decimal_places=2, default=0)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -119,6 +133,10 @@ class SavingsDepositModel(models.Model):
         related_name="savings_deposits",
     )
     amount = models.DecimalField(max_digits=14, decimal_places=6)
+    entry_type = models.CharField(max_length=20, default="contribution")
+    amount_usd = models.DecimalField(max_digits=14, decimal_places=6, null=True, blank=True)
+    conversion_source = models.CharField(max_length=20, null=True, blank=True)
+    conversion_observed_at = models.DateTimeField(null=True, blank=True)
     currency = models.CharField(max_length=10)
     date = models.DateField()
     notes = models.TextField(null=True, blank=True)
@@ -126,6 +144,12 @@ class SavingsDepositModel(models.Model):
 
     class Meta:
         db_table = "savings_deposits"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(currency__in=["VES", "USD", "USDT"]),
+                name="savings_currency_supported",
+            ),
+        ]
         indexes = [
             # Covers get_monthly_savings_usd (user_id + date range)
             models.Index(fields=["user_id", "date"], name="deposit_user_date_idx"),
@@ -140,14 +164,30 @@ class BudgetPlanModel(models.Model):
     user_id = models.UUIDField(db_index=True)
     year = models.IntegerField()
     month = models.IntegerField()
-    budget_usd = models.DecimalField(max_digits=14, decimal_places=2, default=500)
-    income_usd = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)  # B8
+    budget_usd = models.DecimalField(max_digits=14, decimal_places=2)
+    # Legacy column name retained; interpreted as optional funds available for the plan.
+    income_usd = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
+    period_type = models.CharField(max_length=20, default="monthly")
+    biweekly_period = models.PositiveSmallIntegerField(null=True, blank=True)
+    funding_reference_year = models.IntegerField(null=True, blank=True)
+    funding_reference_month = models.IntegerField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         db_table = "budget_plans"
-        unique_together = [("user_id", "year", "month")]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user_id", "year", "month", "period_type"],
+                condition=Q(period_type="monthly"),
+                name="budget_monthly_unique",
+            ),
+            models.UniqueConstraint(
+                fields=["user_id", "year", "month", "period_type", "biweekly_period"],
+                condition=Q(period_type="biweekly"),
+                name="budget_biweekly_unique",
+            ),
+        ]
         indexes = [
             models.Index(fields=["user_id", "year", "month"], name="budget_user_period_idx"),
         ]
@@ -173,12 +213,29 @@ class PlannedItemModel(models.Model):
         return f"PlannedItem(${self.planned_amount_usd})"
 
 
+class BudgetFundingAllocationModel(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    plan = models.ForeignKey(
+        BudgetPlanModel,
+        on_delete=models.CASCADE,
+        related_name="funding_allocations",
+    )
+    amount_usd = models.DecimalField(max_digits=14, decimal_places=2)
+    source = models.CharField(max_length=20)
+    note = models.TextField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "budget_funding_allocations"
+        indexes = [models.Index(fields=["plan", "created_at"])]
+
+
 class InvoiceModel(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     user_id = models.UUIDField(db_index=True)
     vendor = models.CharField(max_length=255)
     amount = models.DecimalField(max_digits=14, decimal_places=2)
-    currency = models.CharField(max_length=3, default="MXN")
+    currency = models.CharField(max_length=3, default="VES")
     due_date = models.DateField()
     is_paid = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -186,6 +243,12 @@ class InvoiceModel(models.Model):
 
     class Meta:
         db_table = "invoices"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(currency__in=["VES", "USD", "USDT"]),
+                name="invoice_currency_supported",
+            ),
+        ]
 
     def __str__(self) -> str:
         return f"Invoice({self.vendor}, {self.amount} {self.currency})"
@@ -196,7 +259,7 @@ class ExpenseModel(models.Model):
     user_id = models.UUIDField(db_index=True)
     description = models.TextField()
     amount = models.DecimalField(max_digits=14, decimal_places=2)
-    currency = models.CharField(max_length=3, default="MXN")
+    currency = models.CharField(max_length=3, default="VES")
     category = models.CharField(max_length=100)
     # DB4 — FK normalizada a ExpenseCategoryModel; NULL si el string de categoría
     # generado por IA no pudo resolverse a una categoría estructurada del usuario.
@@ -220,6 +283,12 @@ class ExpenseModel(models.Model):
 
     class Meta:
         db_table = "expenses"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(currency__in=["VES", "USD", "USDT"]),
+                name="expense_currency_supported",
+            ),
+        ]
 
     def __str__(self) -> str:
         return f"Expense({self.category}, {self.amount} {self.currency})"
@@ -276,7 +345,6 @@ class UserExchangeRateModel(models.Model):
     year = models.IntegerField()
     month = models.IntegerField()
     usd_ves = models.DecimalField(max_digits=14, decimal_places=4)  # VES per 1 USD
-    usd_mxn = models.DecimalField(max_digits=14, decimal_places=4, null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -312,6 +380,12 @@ class RecurringTransactionModel(models.Model):
 
     class Meta:
         db_table = "recurring_transactions"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(currency__in=["VES", "USD", "USDT"]),
+                name="recurring_currency_supported",
+            ),
+        ]
 
     def __str__(self) -> str:
         return f"RecurringTransaction({self.type}, {self.amount} {self.currency}, {self.frequency})"
@@ -346,8 +420,10 @@ class MarketRateModel(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     source = models.CharField(max_length=20)  # "bcv" or "binance"
     currency_pair = models.CharField(max_length=20)  # e.g. "USD/VES", "EUR/VES"
-    rate = models.DecimalField(max_digits=20, decimal_places=6)
+    rate = models.DecimalField(max_digits=20, decimal_places=6, null=True, blank=True)
     fetched_at = models.DateTimeField(db_index=True)
+    status = models.CharField(max_length=20, default="success")
+    error = models.TextField(null=True, blank=True)
 
     class Meta:
         db_table = "market_rates"
@@ -379,6 +455,12 @@ class DebtModel(models.Model):
 
     class Meta:
         db_table = "debts"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(currency__in=["VES", "USD", "USDT"]),
+                name="debt_currency_supported",
+            ),
+        ]
         indexes = [
             models.Index(fields=["user_id", "status"]),
         ]

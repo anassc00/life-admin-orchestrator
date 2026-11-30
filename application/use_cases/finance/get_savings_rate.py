@@ -1,6 +1,6 @@
-from datetime import date
 from decimal import Decimal
 
+from application.clock import local_date
 from application.dtos.finance import GetSavingsRateQuery, SavingsRateMonthItem, SavingsRateResponse
 from domain.repositories.finance import SavingsDepositRepository, TransactionRepository
 
@@ -17,7 +17,7 @@ class GetSavingsRateUseCase:
         self._savings_repo = savings_deposit_repo
 
     def execute(self, query: GetSavingsRateQuery) -> SavingsRateResponse:
-        today = date.today()
+        today = local_date()
         items = []
 
         for i in range(query.months - 1, -1, -1):

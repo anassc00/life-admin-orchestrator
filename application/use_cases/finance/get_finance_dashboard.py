@@ -1,6 +1,6 @@
-from datetime import date
 from uuid import UUID
 
+from application.clock import local_date
 from application.dtos.finance import (
     FinanceDashboardResponse,
     GetBudgetPlanQuery,
@@ -24,6 +24,7 @@ from domain.repositories.finance import (
     DebtRepository,
     ExpenseCategoryRepository,
     InvoiceRepository,
+    MarketRateRepository,
     SavingsDepositRepository,
     SavingsGoalRepository,
     TransactionRepository,
@@ -43,10 +44,15 @@ class GetFinanceDashboardUseCase:
         budget_plan_repo: BudgetPlanRepository,
         category_repo: ExpenseCategoryRepository,
         debt_repo: DebtRepository,
+        market_rate_repo: MarketRateRepository | None = None,
     ) -> None:
-        self._net_worth_uc = GetNetWorthUseCase(account_repo, debt_repo)
+        self._net_worth_uc = GetNetWorthUseCase(account_repo, debt_repo, market_rate_repo)
         self._trend_uc = GetFinanceTrendUseCase(transaction_repo)
-        self._summary_uc = GetMonthlyFinancialSummaryUseCase(transaction_repo, savings_deposit_repo)
+        self._summary_uc = GetMonthlyFinancialSummaryUseCase(
+            transaction_repo,
+            savings_deposit_repo,
+            budget_plan_repo,
+        )
         self._savings_dashboard_uc = GetSavingsDashboardUseCase(
             savings_goal_repo, savings_deposit_repo, transaction_repo
         )
@@ -54,7 +60,7 @@ class GetFinanceDashboardUseCase:
         self._budget_uc = GetBudgetVsActualSummaryUseCase(budget_plan_repo, transaction_repo)
 
     def execute(self, user_id: UUID) -> FinanceDashboardResponse:
-        today = date.today()
+        today = local_date()
         year, month = today.year, today.month
 
         net_worth = self._net_worth_uc.execute(user_id)
@@ -74,7 +80,9 @@ class GetFinanceDashboardUseCase:
             pass
 
         return FinanceDashboardResponse(
-            net_worth_usd=net_worth.total_usd,
+            # Inicio shows the total held in accounts, without subtracting debts.
+            net_worth_usd=net_worth.gross_assets_usd,
+            accounts=net_worth.accounts,
             monthly_summary=monthly_summary,
             budget_status=budget_status,
             savings_overview=savings_overview,

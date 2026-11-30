@@ -8,8 +8,54 @@ Siguiente validación manual: ingresos, gastos e intercambios, comenzando por un
 ingreso de sueldo de 100 USD en una cuenta USD vacía.
 
 
+## Estabilización y aceptación por bloques — 2026-11-28
+
+- [x] Icono propio de Life Admin configurado para Expo, iOS, Android y web;
+  detalles en [Diseño del icono](docs/app-icon.md).
+- [x] Ojo de contraseña, textos visibles en español y etiquetas de enumeraciones.
+- [x] Registro sin cuentas, categorías ni metas precargadas; limpieza local con
+  respaldo. Conservar el usuario actual: no repetir el restablecimiento.
+- [x] Una moneda por cuenta en Expo/web y validación API; saldo mostrado en esa moneda.
+- [x] Iconos de navegación, campana, bandeja y marcado de notificaciones con control
+  de pertenencia al usuario.
+- [x] Actualización al volver a las listas y después de guardar en los formularios.
+- [x] Presupuestos visibles por mes, meses con nombre, primera/segunda quincena y
+  creación con un solo monto disponible. Totales coherentes con gastos sin partidas.
+- [x] Tasas BCV dólar/euro y Binance compra/venta consultadas y guardadas correctamente.
+- [x] 254 pruebas aprobadas, TypeScript, Ruff y comprobaciones de JavaScript/Metro.
+- [ ] Prueba del usuario por bloques, empezando por acceso y cuentas.
+- [ ] Recepción push en una compilación nativa configurada (la bandeja sí se puede
+  probar en Expo Go).
+- [ ] Revisión y commits de los bloques aceptados; todavía no se hizo commit ni push.
+- [ ] Deuda global: 615 errores mypy en 68 archivos y 31 archivos fuera de formato.
+
+El detalle, la auditoría de español y el orden de aceptación están en
+[Estabilización de la interfaz](docs/ui-stabilization.md).
+Esta entrada prevalece sobre los estados históricos siguientes.
+
+
 This document reflects the current repository state. It is an operational record, not
 a list of changes that still need to be repeated.
+
+## UI and registration update — 2026-11-28
+
+- Pinker Cherry Cola `#681D3D` anchors the UI; Apple Green `#8DB600` is the
+  contrasting action color across Expo and web, including standalone auth pages.
+- Shared `brand` and `onPrimary` tokens keep backgrounds and button text readable.
+  The tested button foreground/background combinations exceed 4.5:1 contrast.
+- Registration asks for alias, email, and password. Self-registration on mobile
+  returns a bearer token, persists it, and opens the authenticated app directly;
+  web self-registration creates a rotated session and opens the dashboard.
+- Alias uses existing name storage without a migration. Public registration creates
+  an independent session per user; only the first user in an empty installation is
+  given the bootstrap admin role.
+- The app header includes a Life Admin wallet icon and a rotating BCV/Binance rate
+  ticker beside notifications.
+- Validation: 247 tests pass, TypeScript and Ruff lint pass, Django checks pass,
+  and the updated Android bundle and backend health endpoint both return HTTP 200.
+  Physical-device acceptance is tracked in `PENDING_TASK.md`.
+- Fixed the existing account-list delete-handler syntax error found during web
+  validation; all 34 rendered template script blocks now pass JavaScript parsing.
 
 ## Current deployment shape
 
@@ -98,12 +144,21 @@ financial payloads.
 
 ## Optional improvements
 
+- Agregar filtros a la sección de Movimientos para consultar por fecha, tipo,
+  cuenta, categoría y moneda.
+- Evaluar un diferenciador visual y funcional para las deudas dentro de los
+  presupuestos, sin mezclarlas con los gastos ordinarios hasta definir el
+  comportamiento esperado.
+
 - Corregir y reactivar la exportación PDF de Informes. El botón queda oculto por
   decisión de la usuaria (29 de noviembre de 2026), ya que la exportación falla.
   Validar autenticación, manejo de errores HTTP y apertura/guardado del archivo en
   dispositivos móviles y web. El PDF debe respetar el período y la moneda del
   informe consultado, con detalle diario y totales al final, antes de volver a
   mostrar el botón.
+- Agregar una pantalla de detalle por meta de ahorro con su historial de aportes,
+  retiros, fechas y equivalentes en USD. Por ahora se utiliza el historial general
+  de Movimientos.
 - Add dependency-aware readiness checks for PostgreSQL and the broker.
 - Add a deployment smoke test that checks `/health/`, `/api/v1/docs`, authentication,
   and one authorized finance request against a staging environment.

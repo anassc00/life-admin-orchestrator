@@ -135,3 +135,35 @@ def test_new_account_uses_one_currency(client: Client) -> None:
     accounts = client.get("/api/v1/finance/accounts").json()
     assert len(accounts) == 1
     assert accounts[0]["supported_currencies"] == accounts[0]["default_currencies"] == ["VES"]
+
+
+def test_notification_inbox_and_read_actions_are_user_scoped(client: Client) -> None:
+    from uuid import uuid4
+
+    from django.utils import timezone
+
+    from infrastructure.django_app.models.notifications import NotificationModel
+
+    user = register(client).json()
+    own = NotificationModel.objects.create(
+        user_id=user["user_id"],
+        type="bank_fee_review",
+        title="Revisa las comisiones",
+        body="Revisa tus cuentas en VES.",
+        created_at=timezone.now(),
+    )
+    other = NotificationModel.objects.create(
+        user_id=uuid4(),
+        type="bank_fee_review",
+        title="Privada",
+        body="Otra cuenta",
+        created_at=timezone.now(),
+    )
+    response = client.get("/api/v1/notifications").json()
+    assert response["unread_count"] == 1
+    assert [item["id"] for item in response["notifications"]] == [str(own.id)]
+    assert client.post(f"/api/v1/notifications/{other.id}/read").status_code == 404
+    other.refresh_from_db()
+    assert not other.is_read
+    assert client.post(f"/api/v1/notifications/{own.id}/read").status_code == 200
+    assert client.get("/api/v1/notifications").json()["unread_count"] == 0

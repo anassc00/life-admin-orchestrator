@@ -2,16 +2,22 @@ from decimal import Decimal
 from uuid import UUID
 
 from application.dtos.finance import NetWorthBreakdownItem, NetWorthResponse
-from domain.entities.finance import AccountType
-from domain.repositories.finance import AccountRepository, DebtRepository
+from domain.entities.finance import AccountType, RateSource
+from domain.repositories.finance import AccountRepository, DebtRepository, MarketRateRepository
 
 
 class GetNetWorthUseCase:
     """Sum all account balances minus USD/USDT liabilities (BL2). Breakdown by account type."""
 
-    def __init__(self, account_repo: AccountRepository, debt_repo: DebtRepository) -> None:
+    def __init__(
+        self,
+        account_repo: AccountRepository,
+        debt_repo: DebtRepository,
+        market_rate_repo: MarketRateRepository | None = None,
+    ) -> None:
         self._repo = account_repo
         self._debt_repo = debt_repo
+        self._market_rate_repo = market_rate_repo
 
     def execute(self, user_id: UUID) -> NetWorthResponse:
         accounts = self._repo.list_by_user(user_id)
@@ -22,14 +28,22 @@ class GetNetWorthUseCase:
             AccountType.WALLET.value: Decimal("0"),
         }
         items = []
+        bcv_rate = None
+        if self._market_rate_repo is not None:
+            market_rate = self._market_rate_repo.get_latest(RateSource.BCV, "USD/VES")
+            if market_rate is not None and market_rate.rate is not None and market_rate.rate > 0:
+                bcv_rate = market_rate.rate
 
         for account in accounts:
             account_total_usd = Decimal("0")
             for currency, balance_str in account.current_balance.items():
                 balance = Decimal(balance_str)
-                # USD and USDT treated as 1:1; VES/MXN skipped (ADR-006)
+                # USD and USDT are treated as 1:1. VES is converted with the
+                # latest persisted BCV USD/VES rate, matching transaction snapshots.
                 if currency in ("USD", "USDT"):
                     account_total_usd += balance
+                elif currency == "VES" and bcv_rate is not None:
+                    account_total_usd += balance / bcv_rate
 
             gross_assets_usd += account_total_usd
             by_type[account.type.value] = (

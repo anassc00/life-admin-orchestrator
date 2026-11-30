@@ -1,6 +1,7 @@
 from pathlib import Path
 
 import dj_database_url
+from celery.schedules import crontab
 from decouple import config
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
@@ -118,7 +119,25 @@ CELERY_RESULT_BACKEND = config("REDIS_URL", default="redis://localhost:6379/0")
 CELERY_TASK_SERIALIZER = "json"
 CELERY_RESULT_SERIALIZER = "json"
 CELERY_ACCEPT_CONTENT = ["json"]
-CELERY_TIMEZONE = TIME_ZONE
+CELERY_TIMEZONE = "America/Caracas"
+CELERY_BEAT_SCHEDULE = {
+    "fetch-market-rates-09": {
+        "task": "tasks.finance.fetch_market_rates",
+        "schedule": crontab(minute=0, hour=9),
+    },
+    "fetch-market-rates-14": {
+        "task": "tasks.finance.fetch_market_rates",
+        "schedule": crontab(minute=0, hour=14),
+    },
+    "fetch-market-rates-21": {
+        "task": "tasks.finance.fetch_market_rates",
+        "schedule": crontab(minute=0, hour=21),
+    },
+    "review-ves-bank-fees-month-end": {
+        "task": "tasks.notifications.review_ves_bank_fees",
+        "schedule": crontab(minute=30, hour=21),
+    },
+}
 CELERY_BEAT_SCHEDULER = "django_celery_beat.schedulers:DatabaseScheduler"
 
 # --- Anthropic ---

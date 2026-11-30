@@ -1,6 +1,8 @@
 from django.contrib import admin
+from django.http import HttpRequest, HttpResponse
 from django.urls import path
 from ninja import NinjaAPI
+from ninja.errors import ValidationError
 
 from adapters.api.finance.views import router as finance_router
 from adapters.api.health import health
@@ -29,6 +31,21 @@ api_v1 = NinjaAPI(
 api_v1.add_router("/auth", users_router)
 api_v1.add_router("/finance", finance_router)
 api_v1.add_router("/notifications", notifications_router)
+
+
+def spanish_validation_error(
+    request: HttpRequest, exc: ValidationError | type[ValidationError]
+) -> HttpResponse:
+    # Do not expose English Pydantic internals or sensitive input values in the UI.
+    return api.create_response(
+        request,
+        {"detail": "Revisa los datos del formulario: hay campos incompletos o inválidos."},
+        status=422,
+    )
+
+
+api.add_exception_handler(ValidationError, spanish_validation_error)
+api_v1.add_exception_handler(ValidationError, spanish_validation_error)
 
 urlpatterns = [
     path("health/", health, name="health"),

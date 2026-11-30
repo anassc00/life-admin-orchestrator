@@ -2,7 +2,7 @@
 Tests for:
   - SavingsGoal and SavingsDeposit domain entities
   - CreateSavingsGoalUseCase
-  - DepositToSavingsUseCase (validates USD/USDT constraint + creates SAVINGS transaction)
+  - DepositToSavingsUseCase (normalizes VES/USD/USDT + creates SAVINGS transaction)
   - Enhanced GetMonthlyFinancialSummaryUseCase (USD-normalised totals + savings)
 """
 
@@ -34,7 +34,7 @@ from domain.entities.finance import (
     SavingsGoal,
     TransactionType,
 )
-from domain.exceptions.finance import SavingsDepositCurrencyError, SavingsGoalNotFoundError
+from domain.exceptions.finance import SavingsGoalNotFoundError
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -203,10 +203,12 @@ class TestDepositToSavingsUseCase:
         assert result.amount == Decimal("300")
         deposit_repo.save.assert_called_once()
         tx_repo.save.assert_called_once()
+        saved_deposit = deposit_repo.save.call_args[0][0]
         saved_tx = tx_repo.save.call_args[0][0]
         assert saved_tx.type == TransactionType.SAVINGS
         assert saved_tx.amount == Decimal("300")
         assert saved_tx.currency == Currency.USD
+        assert saved_tx.savings_entry_id == saved_deposit.id
 
     def test_usdt_account_is_accepted(self):
         uc, user_id, goal_id, account_id, deposit_repo, tx_repo = _make_deposit_uc([Currency.USDT])
@@ -225,23 +227,23 @@ class TestDepositToSavingsUseCase:
         assert isinstance(result, SavingsDepositCreatedResponse)
         deposit_repo.save.assert_called_once()
 
-    def test_ves_account_raises_savings_deposit_currency_error(self):
+    def test_ves_account_is_accepted(self):
         uc, user_id, goal_id, account_id, deposit_repo, tx_repo = _make_deposit_uc([Currency.VES])
 
-        with pytest.raises(SavingsDepositCurrencyError):
-            uc.execute(
-                DepositToSavingsCommand(
-                    user_id=user_id,
-                    goal_id=goal_id,
-                    account_id=account_id,
-                    amount=Decimal("3600"),
-                    currency=Currency.VES,
-                    date=date(2026, 5, 1),
-                )
+        result = uc.execute(
+            DepositToSavingsCommand(
+                user_id=user_id,
+                goal_id=goal_id,
+                account_id=account_id,
+                amount=Decimal("3600"),
+                currency=Currency.VES,
+                date=date(2026, 5, 1),
             )
+        )
 
-        deposit_repo.save.assert_not_called()
-        tx_repo.save.assert_not_called()
+        assert result.currency == Currency.VES
+        deposit_repo.save.assert_called_once()
+        tx_repo.save.assert_called_once()
 
     def test_goal_not_found_raises_error(self):
         goal_repo = MagicMock()
@@ -462,9 +464,9 @@ class TestEnhancedMonthlyFinancialSummary:
         """
         income:   $400 (base salary, from VES 14400 at rate 36 = $400)
         expenses: $300 (200 USD direct + VES 3600 at rate 36 = $100)
-        savings:  $50  (USD deposit - not deducted from balance)
-        balance:  $400 - $300 = $100 (savings remain in account)
-        budget:   $500 (fixed default)
+        savings:  $50 (USD deposit deducted from balance)
+        balance:  $400 - $300 - $50 = $50
+        budget:   $0 (no budget repository is injected in this isolated unit test)
         """
         tx_repo = MagicMock()
         savings_repo = MagicMock()
@@ -482,8 +484,8 @@ class TestEnhancedMonthlyFinancialSummary:
         assert result.total_income_usd == Decimal("400")
         assert result.total_expenses_usd == Decimal("300")
         assert result.total_savings_usd == Decimal("50")
-        assert result.budget_usd == Decimal("500")
-        assert result.balance_usd == Decimal("100")
+        assert result.budget_usd == Decimal("0")
+        assert result.balance_usd == Decimal("50")
 
     def test_returns_zeros_when_no_activity(self):
         tx_repo = MagicMock()

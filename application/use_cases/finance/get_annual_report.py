@@ -1,7 +1,7 @@
-from datetime import date
 from decimal import Decimal
 from uuid import UUID
 
+from application.clock import local_date
 from application.dtos.finance import AnnualReportMonthItem, AnnualReportResponse
 from domain.repositories.finance import (
     MonthlySnapshotRepository,
@@ -29,7 +29,7 @@ class GetAnnualReportUseCase:
         self._snapshot_repo = snapshot_repo
 
     def execute(self, user_id: UUID, year: int) -> AnnualReportResponse:
-        today = date.today()
+        today = local_date()
         monthly_items = []
 
         for m in range(1, 13):

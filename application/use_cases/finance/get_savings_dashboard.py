@@ -1,6 +1,6 @@
-from datetime import date
 from decimal import Decimal
 
+from application.clock import local_date
 from application.dtos.finance import (
     GetSavingsGoalsQuery,
     SavingsDashboardGoalItem,
@@ -27,7 +27,7 @@ class GetSavingsDashboardUseCase:
         self._tx_repo = transaction_repo
 
     def execute(self, query: GetSavingsGoalsQuery) -> SavingsDashboardResponse:
-        today = date.today()
+        today = local_date()
         year, month = today.year, today.month
 
         # Monthly totals

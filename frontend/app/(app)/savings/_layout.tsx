@@ -9,6 +9,8 @@ export default function SavingsLayout() {
         headerTintColor: c.text,
         contentStyle: { backgroundColor: c.bg1 },
       }}
-    />
+    >
+      <Stack.Screen name="index" options={{ headerShown: false }} />
+    </Stack>
   );
 }

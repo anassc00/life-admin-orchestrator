@@ -9,6 +9,7 @@ from application.use_cases.finance.edit_transaction import EditTransactionUseCas
 from domain.entities.finance import Transaction, TransactionType
 from domain.entities.user import User
 from domain.exceptions.finance import (
+    ExchangePairIntegrityError,
     InvalidEditionCredentialsError,
     TransactionNotFoundError,
     UnauthorizedEditError,
@@ -133,9 +134,8 @@ class TestEditTransactionUseCase:
         saved_tx = self.transaction_repo.save.call_args[0][0]
         assert saved_tx.currency == Currency.VES
 
-    def test_currency_change_does_not_cascade_to_exchange_pair(self):
-        """Changing currency on one side of an exchange pair must NOT touch the other side,
-        since each side holds a different currency by design."""
+    def test_currency_change_is_rejected_for_exchange_pair(self):
+        """An exchange pair cannot be left inconsistent by editing one currency."""
         from domain.entities.finance import Currency
 
         tx_in_id = uuid4()
@@ -171,12 +171,12 @@ class TestEditTransactionUseCase:
             password="correct_password",
             currency=Currency.USDT,  # change OUT currency only
         )
-        self.sut.execute(command)
+        from domain.exceptions.finance import ExchangePairIntegrityError
 
-        # Only OUT is saved — currency changes never cascade
-        self.transaction_repo.save.assert_called_once()
-        saved_out = self.transaction_repo.save.call_args[0][0]
-        assert saved_out.currency == Currency.USDT
+        with pytest.raises(ExchangePairIntegrityError):
+            self.sut.execute(command)
+        self.transaction_repo.save.assert_not_called()
+        self.transaction_repo.save_exchange_pair.assert_not_called()
 
     def test_response_always_includes_currency(self):
         from domain.entities.finance import Currency
@@ -236,9 +236,8 @@ class TestEditTransactionUseCase:
         )
         self.sut.execute(command)
 
-        # save called twice: once for OUT, once for IN
-        assert self.transaction_repo.save.call_count == 2
-        saved_in = self.transaction_repo.save.call_args_list[1][0][0]
+        self.transaction_repo.save_exchange_pair.assert_called_once()
+        _, saved_in = self.transaction_repo.save_exchange_pair.call_args.args
         # amount_in = amount_out * rate = 200 * 36 = 7200
         assert saved_in.amount == Decimal("7200.00")
 
@@ -256,11 +255,12 @@ class TestEditTransactionUseCase:
         )
         self.sut.execute(command)
 
-        assert self.transaction_repo.save.call_count == 2
-        saved_in = self.transaction_repo.save.call_args_list[1][0][0]
+        self.transaction_repo.save_exchange_pair.assert_called_once()
+        _, saved_in = self.transaction_repo.save_exchange_pair.call_args.args
         # amount_in = amount_out * new_rate = 100 * 40 = 4000
         assert saved_in.amount == Decimal("4000.00")
-        assert saved_in.exchange_rate == Decimal("40.00")
+        # The paired incoming leg stores the reciprocal rate (USD per VES).
+        assert saved_in.exchange_rate == Decimal("0.025")
 
     def test_editing_regular_expense_does_not_cascade(self):
         """EXPENSE transactions have no related pair — only one save."""
@@ -287,6 +287,7 @@ class TestEditTransactionUseCase:
             password="correct_password",
             amount=Decimal("150.00"),
         )
-        # Should not raise; only OUT is saved
-        self.sut.execute(command)
-        self.transaction_repo.save.assert_called_once()
+        with pytest.raises(ExchangePairIntegrityError):
+            self.sut.execute(command)
+        self.transaction_repo.save.assert_not_called()
+        self.transaction_repo.save_exchange_pair.assert_not_called()

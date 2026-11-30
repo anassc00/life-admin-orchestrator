@@ -15,6 +15,7 @@ from application.use_cases.finance.execute_recurring_transactions import (
 from domain.entities.finance import (
     Account,
     AccountType,
+    ConversionSource,
     Currency,
     Frequency,
     RecurringTransaction,
@@ -147,3 +148,38 @@ class TestExecuteRecurringTransactionsUseCase:
 
         assert result == (1, 0)
         self.tx_repo.save.assert_called_once()
+
+    def test_normalizes_operational_currency_when_converter_is_injected(self):
+        rt = _make_rt(last_generated=YESTERDAY, currency=Currency.VES, amount=Decimal("3650"))
+        self.rt_repo.list_active_due.return_value = [rt]
+        self.account_repo.get_by_id.return_value = _make_account(rt.account_id)
+        normalizer = MagicMock()
+        normalizer.execute.return_value = MagicMock(
+            amount_usd=Decimal("100.000000"),
+            rate_to_usd=Decimal("0.027397"),
+            source=ConversionSource.BCV,
+            observed_at=None,
+        )
+        self.sut = ExecuteRecurringTransactionsUseCase(
+            rt_repo=self.rt_repo,
+            transaction_repo=self.tx_repo,
+            account_repo=self.account_repo,
+            money_normalizer=normalizer,
+        )
+
+        self.sut.execute(TODAY)
+
+        saved = self.tx_repo.save.call_args[0][0]
+        assert saved.amount_usd == Decimal("100.000000")
+        assert saved.conversion_source is ConversionSource.BCV
+
+    def test_missing_account_is_skipped_and_not_marked_generated(self):
+        rt = _make_rt(last_generated=YESTERDAY)
+        self.rt_repo.list_active_due.return_value = [rt]
+        self.account_repo.get_by_id.return_value = None
+
+        result = self.sut.execute(TODAY)
+
+        assert result == (0, 1)
+        self.tx_repo.save.assert_not_called()
+        self.rt_repo.save.assert_not_called()

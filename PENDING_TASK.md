@@ -8,6 +8,55 @@ Siguiente validación manual: ingresos, gastos e intercambios, comenzando por un
 ingreso de sueldo de 100 USD en una cuenta USD vacía.
 
 
+## Estabilización y aceptación por bloques — 2026-11-28
+
+- [ ] Aceptar visualmente el nuevo icono en el encabezado de Expo y en una nueva
+  compilación instalada de Life Admin (iOS/Android).
+- [x] Ojo de contraseña, textos visibles en español y etiquetas de enumeraciones.
+- [x] Registro sin cuentas, categorías ni metas precargadas; limpieza local con
+  respaldo. Conservar el usuario actual: no repetir el restablecimiento.
+- [x] Una moneda por cuenta en Expo/web y validación API; saldo mostrado en esa moneda.
+- [x] Iconos de navegación, campana, bandeja y marcado de notificaciones con control
+  de pertenencia al usuario.
+- [x] Actualización al volver a las listas y después de guardar en los formularios.
+- [x] Presupuestos visibles por mes, meses con nombre, primera/segunda quincena y
+  creación con un solo monto disponible. Totales coherentes con gastos sin partidas.
+- [x] Tasas BCV dólar/euro y Binance compra/venta consultadas y guardadas correctamente.
+- [x] 254 pruebas aprobadas, TypeScript, Ruff y comprobaciones de JavaScript/Metro.
+- [ ] Prueba del usuario por bloques, empezando por acceso y cuentas.
+- [ ] Recepción push en una compilación nativa configurada (la bandeja sí se puede
+  probar en Expo Go).
+- [ ] Revisión y commits de los bloques aceptados; todavía no se hizo commit ni push.
+- [ ] Deuda global: 615 errores mypy en 68 archivos y 31 archivos fuera de formato.
+
+El detalle, la auditoría de español y el orden de aceptación están en
+[Estabilización de la interfaz](docs/ui-stabilization.md).
+Esta entrada prevalece sobre los estados históricos siguientes.
+
+
+## UI and registration acceptance — 2026-11-28
+
+- [x] Replace the old Metro runtime with an Expo SDK 57-compatible dependency.
+- [x] Use Apple Green for action contrast and pinker Cherry Cola for the UI base.
+- [x] Replace first/last-name inputs with a validated alias in web and Expo registration.
+- [x] Persist the mobile registration token and activate auth without a separate login.
+- [x] Verify cookie-free bearer access, web session rotation, invalid aliases,
+  and rollback if token creation fails.
+- [x] Allow public registration for each user with isolated sessions and user data.
+- [x] Add a rotating BCV and Binance reference-rate ticker beside notifications.
+- [x] Run 247 tests, TypeScript, Ruff lint, Django checks, and Android bundle checks.
+- [ ] Confirm the new palette on the owner's phone after Reload in Expo Go.
+- [ ] Confirm register → dashboard → close/reopen → still signed in on a device.
+  Use an isolated test database when checking self-registration on a shared or
+  deployed environment. Local accounts and financial data must be preserved.
+- [ ] Confirm a second person can register without an admin session and verify the
+  animated rates ticker on device.
+- [ ] Resolve repository-wide typing and formatting debt separately: mypy reports
+  644 errors in 70 files; the format check reports 35 files outside this change's
+  edited Python scope. Edited Python files pass formatting checks.
+
+See `docs/finance-restructuring-progress.md` for the continuing implementation record.
+
 ## Context
 
 The Expo/React Native app in `frontend/` starts but may fail to communicate with the

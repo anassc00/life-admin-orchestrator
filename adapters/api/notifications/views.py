@@ -5,7 +5,12 @@ from uuid import UUID
 
 from ninja import Router
 
-from adapters.api.notifications.schemas import NotificationListSchema, NotificationSchema
+from adapters.api.notifications.schemas import (
+    NotificationListSchema,
+    NotificationSchema,
+    PushTokenResponse,
+    RegisterPushTokenRequest,
+)
 from adapters.api.users.schemas import ErrorResponse
 from domain.exceptions.notifications import NotificationNotFoundError
 from infrastructure.di import (
@@ -17,6 +22,52 @@ from infrastructure.di import (
 router = Router(tags=["Notifications"])
 
 
+@router.post(
+    "/push-tokens",
+    response={
+        HTTPStatus.OK: PushTokenResponse,
+        HTTPStatus.BAD_REQUEST: ErrorResponse,
+        HTTPStatus.UNAUTHORIZED: ErrorResponse,
+    },
+    summary="Register or reactivate a native push token",
+)
+def register_push_token(request, payload: RegisterPushTokenRequest):
+    user_id_str = request.session.get("user_id")
+    if not user_id_str:
+        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Inicia sesión para continuar.")
+    from infrastructure.django_app.models.push import PushTokenModel
+
+    token = payload.token.strip()
+    if not token:
+        return HTTPStatus.BAD_REQUEST, ErrorResponse(
+            detail="Se requiere el identificador del dispositivo para recibir notificaciones."
+        )
+    record, _ = PushTokenModel.objects.update_or_create(
+        token=token,
+        defaults={"user_id": UUID(user_id_str), "platform": payload.platform, "is_active": True},
+    )
+    return HTTPStatus.OK, PushTokenResponse(
+        token=record.token, platform=record.platform, is_active=record.is_active
+    )
+
+
+@router.delete(
+    "/push-tokens",
+    response={HTTPStatus.OK: dict, HTTPStatus.UNAUTHORIZED: ErrorResponse},
+    summary="Deactivate a native push token",
+)
+def unregister_push_token(request, payload: RegisterPushTokenRequest):
+    user_id_str = request.session.get("user_id")
+    if not user_id_str:
+        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Inicia sesión para continuar.")
+    from infrastructure.django_app.models.push import PushTokenModel
+
+    updated = PushTokenModel.objects.filter(user_id=UUID(user_id_str), token=payload.token).update(
+        is_active=False
+    )
+    return HTTPStatus.OK, {"deactivated": bool(updated)}
+
+
 @router.get(
     "",
     response={HTTPStatus.OK: NotificationListSchema, HTTPStatus.UNAUTHORIZED: ErrorResponse},
@@ -25,7 +76,7 @@ router = Router(tags=["Notifications"])
 def list_notifications(request):
     user_id_str = request.session.get("user_id")
     if not user_id_str:
-        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
+        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Inicia sesión para continuar.")
 
     user_id = UUID(user_id_str)
     uc = get_user_notifications_use_case()
@@ -63,12 +114,12 @@ def list_notifications(request):
 def mark_notification_read(request, notification_id: UUID):
     user_id_str = request.session.get("user_id")
     if not user_id_str:
-        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
+        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Inicia sesión para continuar.")
 
     try:
         get_mark_notification_read_use_case().execute(notification_id, UUID(user_id_str))
     except NotificationNotFoundError:
-        return HTTPStatus.NOT_FOUND, ErrorResponse(detail="Notification not found.")
+        return HTTPStatus.NOT_FOUND, ErrorResponse(detail="No se encontró la notificación.")
 
     from infrastructure.repositories.notifications import DjangoNotificationRepository
 
@@ -91,7 +142,7 @@ def mark_notification_read(request, notification_id: UUID):
 def mark_all_notifications_read(request):
     user_id_str = request.session.get("user_id")
     if not user_id_str:
-        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Not authenticated.")
+        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Inicia sesión para continuar.")
 
     get_mark_all_notifications_read_use_case().execute(UUID(user_id_str))
     return HTTPStatus.OK, {"ok": True}

@@ -15,7 +15,7 @@ class TestInvoice:
             amount=Decimal("1500.00"),
             due_date=date(2026, 5, 1),
         )
-        assert invoice.currency == "MXN"
+        assert invoice.currency.value == "VES"
         assert invoice.is_paid is False
         assert invoice.id is not None
 
@@ -52,5 +52,5 @@ class TestExpense:
             category="utilities",
             date=date(2026, 4, 15),
         )
-        assert expense.currency == "MXN"
+        assert expense.currency.value == "VES"
         assert expense.invoice_id is None

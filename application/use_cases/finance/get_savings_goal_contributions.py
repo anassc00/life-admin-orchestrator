@@ -31,6 +31,8 @@ class GetSavingsGoalContributionsUseCase:
                 currency=deposit.currency,
                 date=deposit.date,
                 notes=deposit.notes,
+                entry_type=deposit.entry_type,
+                amount_usd=deposit.amount_usd,
             )
             for deposit in deposits
         ]

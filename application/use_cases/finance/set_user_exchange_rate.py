@@ -15,13 +15,11 @@ class SetUserExchangeRateCommand:
         year: int,
         month: int,
         usd_ves: Decimal,
-        usd_mxn: Decimal | None = None,
     ) -> None:
         self.user_id = user_id
         self.year = year
         self.month = month
         self.usd_ves = usd_ves
-        self.usd_mxn = usd_mxn
 
 
 class SetUserExchangeRateUseCase:
@@ -31,7 +29,7 @@ class SetUserExchangeRateUseCase:
     def execute(self, cmd: SetUserExchangeRateCommand) -> UserExchangeRate:
         existing = self._repo.get_by_user_and_period(cmd.user_id, cmd.year, cmd.month)
         if existing:
-            rate = existing.model_copy(update={"usd_ves": cmd.usd_ves, "usd_mxn": cmd.usd_mxn})
+            rate = existing.model_copy(update={"usd_ves": cmd.usd_ves})
         else:
             rate = UserExchangeRate(
                 id=uuid.uuid4(),
@@ -39,7 +37,6 @@ class SetUserExchangeRateUseCase:
                 year=cmd.year,
                 month=cmd.month,
                 usd_ves=cmd.usd_ves,
-                usd_mxn=cmd.usd_mxn,
             )
         self._repo.save(rate)
         return rate

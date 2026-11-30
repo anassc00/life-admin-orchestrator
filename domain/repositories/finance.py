@@ -5,6 +5,7 @@ from uuid import UUID
 
 from domain.entities.finance import (
     Account,
+    BudgetFundingAllocation,
     BudgetPlan,
     Debt,
     DebtPayment,
@@ -102,7 +103,7 @@ class TransactionRepository(ABC):
     def get_monthly_totals_usd(
         self, user_id: UUID, year: int, month: int
     ) -> tuple[Decimal, Decimal]:
-        """Return (base_income_usd, expenses_usd) normalised via amount/exchange_rate."""
+        """Return (total_income_usd, expenses_usd) normalized via snapshots or legacy rates."""
         ...
 
     @abstractmethod
@@ -203,7 +204,14 @@ class SavingsDepositRepository(ABC):
 
 class BudgetPlanRepository(ABC):
     @abstractmethod
-    def get_by_user_and_period(self, user_id: UUID, year: int, month: int) -> BudgetPlan | None: ...
+    def get_by_user_and_period(
+        self,
+        user_id: UUID,
+        year: int,
+        month: int,
+        period_type: str = "monthly",
+        biweekly_period: int | None = None,
+    ) -> BudgetPlan | None: ...
 
     @abstractmethod
     def get_by_id(self, plan_id: UUID) -> BudgetPlan | None: ...
@@ -232,6 +240,18 @@ class BudgetPlanRepository(ABC):
     ) -> PlannedItem | None:
         """Return the planned item for a specific category in a plan (None = savings bucket)."""
         ...
+
+    @abstractmethod
+    def save_funding_allocation(self, allocation: BudgetFundingAllocation) -> None: ...
+
+    @abstractmethod
+    def get_funding_allocation(self, allocation_id: UUID) -> BudgetFundingAllocation | None: ...
+
+    @abstractmethod
+    def list_funding_allocations(self, plan_id: UUID) -> list[BudgetFundingAllocation]: ...
+
+    @abstractmethod
+    def delete_funding_allocation(self, allocation_id: UUID) -> None: ...
 
 
 class SavingsDistributionRepository(ABC):

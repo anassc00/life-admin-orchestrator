@@ -5,6 +5,7 @@ import { useEffect } from "react";
 import { Stack, useRouter, useSegments } from "expo-router";
 
 import { AuthContext, useAuthReducer } from "@/features/auth/authStore";
+import { registerDeviceForPushNotifications } from "@/features/notifications/pushRegistration";
 
 export default function RootLayout() {
   const auth = useAuthReducer();
@@ -22,6 +23,13 @@ export default function RootLayout() {
       router.replace("/(app)");
     }
   }, [auth.state.status, segments, router]);
+
+  useEffect(() => {
+    if (auth.state.status !== "authenticated") return;
+    registerDeviceForPushNotifications().catch(() => {
+      // Push is optional; in-app notifications remain available.
+    });
+  }, [auth.state.status]);
 
   return (
     <AuthContext.Provider value={auth}>

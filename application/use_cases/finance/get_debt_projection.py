@@ -1,7 +1,7 @@
-from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 from uuid import UUID
 
+from application.clock import local_date
 from domain.exceptions.finance import DebtNotFoundError, DebtNotOwnedByUserError
 from domain.repositories.finance import DebtRepository
 
@@ -21,7 +21,7 @@ class GetDebtProjectionUseCase:
 
         monthly_rate = debt.interest_rate / Decimal("1200")  # annual % → monthly decimal
         balance = debt.outstanding_balance
-        today = date.today()
+        today = local_date()
         projection = []
 
         for i in range(1, months + 1):

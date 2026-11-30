@@ -29,7 +29,6 @@
   .plan-stat-value.income-val { color: var(--c-income); }
   .plan-stat-sep { width: 1px; height: 2.5rem; background: var(--c-border); }
 
-  /* ── 50/30/20 pills ── */
   .budget-pills { display: flex; gap: 0.6rem; flex-wrap: wrap; margin-top: 0.75rem; }
   .pill { display: flex; flex-direction: column; align-items: center; padding: 0.4rem 0.9rem; border-radius: 2rem; font-size: 0.75rem; font-weight: 700; border: 1px solid transparent; gap: 0.05rem; }
   .pill-needs  { background: var(--c-info-bg);     border-color: var(--c-info-border);     color: var(--c-info); }
@@ -44,6 +43,7 @@
   .empty-plan h2 { font-size: 1.1rem; font-weight: 700; color: var(--c-text-soft); margin-bottom: 0.5rem; }
   .empty-plan p { font-size: 0.85rem; color: var(--c-text-dim); margin-bottom: 1.75rem; }
   .create-form { text-align: left; max-width: 360px; margin: 0 auto; }
+  .create-form select { width: 100%; background: var(--c-surface); color: var(--c-text); border: 1px solid var(--c-border); border-radius: 0.45rem; padding: 0.55rem; margin-bottom: 0.8rem; }
   .create-form-btns { display: flex; gap: 0.65rem; }
 
   /* ── Table ── */
@@ -118,6 +118,12 @@
       <button id="btn-prev-month" title="Mes anterior">&#8592;</button>
       <span class="month-label" id="month-label">Cargando...</span>
       <button id="btn-next-month" title="Mes siguiente">&#8594;</button>
+      <select id="period-type" title="Periodicidad" style="margin-left:.5rem;background:var(--c-surface);color:var(--c-text);border:1px solid var(--c-border);border-radius:.45rem;padding:.35rem;">
+        <option value="monthly">Mensual</option><option value="biweekly">Quincenal</option>
+      </select>
+      <select id="biweekly-period" title="Quincena" style="display:none;margin-left:.35rem;background:var(--c-surface);color:var(--c-text);border:1px solid var(--c-border);border-radius:.45rem;padding:.35rem;">
+        <option value="1">Primera quincena</option><option value="2">Segunda quincena</option>
+      </select>
     </div>
   </div>
 
@@ -156,9 +162,11 @@
   const MONTHS_ES = ['enero','febrero','marzo','abril','mayo','junio',
     'julio','agosto','septiembre','octubre','noviembre','diciembre'];
 
-  const now = new Date();
-  let curYear  = now.getFullYear();
-  let curMonth = now.getMonth() + 1;
+  const currentPeriod = caracasYearMonth();
+  let curYear  = currentPeriod.year;
+  let curMonth = currentPeriod.month;
+  let periodType = 'monthly';
+  let biweeklyPeriod = null;
 
   let planData     = null;   // current budget plan from API
   let allCategories = [];    // all expense categories
@@ -172,7 +180,7 @@
   }
 
   const fmtUSD = v =>
-    new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 2 }).format(v);
+    new Intl.NumberFormat('es-VE', { style: 'currency', currency: 'USD', maximumFractionDigits: 2 }).format(v);
 
   const fmtAmt = v => '$' + parseFloat(v).toFixed(2);
 
@@ -210,7 +218,9 @@
     area.innerHTML = '<div class="loading-row"><span class="spinner"></span> Cargando...</div>';
 
     try {
-      const res = await fetch(`/api/finance/budget?year=${curYear}&month=${curMonth}`);
+      const params = new URLSearchParams({ year: curYear, month: curMonth, period_type: periodType });
+      if (biweeklyPeriod) params.set('biweekly_period', biweeklyPeriod);
+      const res = await fetch(`/api/finance/budget?${params}`);
       if (res.status === 401) { window.location.href = '/login/'; return; }
       if (res.status === 404 || !res.ok) {
         planData = null;
@@ -237,10 +247,8 @@
         <p>Crea un presupuesto para este mes o copia el del mes anterior.</p>
         <div class="create-form">
           <div id="create-error" style="background:rgba(248,113,113,0.1);border:1px solid rgba(248,113,113,0.3);color:#f87171;padding:0.55rem 0.8rem;border-radius:0.5rem;font-size:0.8rem;margin-bottom:1rem;display:none;"></div>
-          <label for="new-budget">Presupuesto total (USD)</label>
+          <label for="new-budget">Dinero disponible para este presupuesto (USD)</label>
           <input id="new-budget" type="number" step="0.01" min="0" placeholder="500.00" />
-          <label for="new-income">Ingreso esperado (USD) <span style="color:#6060a0;font-weight:400;">opcional</span></label>
-          <input id="new-income" type="number" step="0.01" min="0" placeholder="0.00" />
           <div class="create-form-btns">
             <button class="btn-primary" id="btn-create-plan">Crear plan</button>
             <button class="btn-ghost-purple" id="btn-copy-prev">Copiar mes anterior</button>
@@ -260,24 +268,13 @@
     const budget     = parseFloat(p.budget_usd) || 0;
     const income     = parseFloat(p.income_usd) || 0;
     const totalPlanned = (p.items || []).reduce((s, i) => s + parseFloat(i.planned_usd), 0);
-    const totalActual  = (p.items || []).reduce((s, i) => s + parseFloat(i.actual_usd), 0);
+    const totalActual  = parseFloat(p.total_actual_usd) || 0;
     const totalDev     = totalPlanned - totalActual;
     const execPct      = totalPlanned > 0 ? Math.min((totalActual / totalPlanned) * 100, 100) : 0;
     const execOver     = totalPlanned > 0 && totalActual > totalPlanned;
-
-    /* ── 50/30/20 pills ── */
-    let pillsHTML = '';
-    if (income > 0) {
-      const needs  = income * 0.50;
-      const wants  = income * 0.30;
-      const saves  = income * 0.20;
-      pillsHTML = `
-        <div class="budget-pills">
-          <div class="pill pill-needs"><span class="pill-title">Necesidades (50%)</span><span class="pill-amount">${fmtAmt(needs)}</span></div>
-          <div class="pill pill-wants"><span class="pill-title">Deseos (30%)</span><span class="pill-amount">${fmtAmt(wants)}</span></div>
-          <div class="pill pill-saves"><span class="pill-title">Ahorro (20%)</span><span class="pill-amount">${fmtAmt(saves)}</span></div>
-        </div>`;
-    }
+    const funded = parseFloat(p.available_funds_usd || 0);
+    const plannedResidual = parseFloat(p.planned_residual_usd || 0);
+    const fundedResidual = parseFloat(p.funded_residual_usd || 0);
 
     /* ── Table rows ── */
     const rowsHTML = (p.items && p.items.length > 0)
@@ -306,7 +303,7 @@
           ${income > 0 ? `
           <div class="plan-stat-sep"></div>
           <div class="plan-stat">
-            <span class="plan-stat-label">Ingreso esperado</span>
+            <span class="plan-stat-label">Dinero disponible</span>
             <span class="plan-stat-value income-val">${fmtAmt(income)}</span>
           </div>` : ''}
           <div class="plan-stat-sep"></div>
@@ -320,7 +317,11 @@
             <span class="plan-stat-value" style="${execOver ? 'color:#f87171' : 'color:#34d399'}">${fmtAmt(totalActual)}</span>
           </div>
         </div>
-        ${pillsHTML}
+        <div class="budget-pills">
+          <div class="pill pill-needs"><span class="pill-title">Fondos asignados</span><span class="pill-amount">${fmtAmt(funded)}</span></div>
+          <div class="pill pill-wants"><span class="pill-title">Disponible tras planear</span><span class="pill-amount">${fmtAmt(plannedResidual)}</span></div>
+          <div class="pill pill-saves"><span class="pill-title">Disponible tras gastos</span><span class="pill-amount">${fmtAmt(fundedResidual)}</span></div>
+        </div>
         <div class="exec-bar-wrap">
           <div class="section-label" style="margin-bottom:0.4rem;">Ejecucion del presupuesto</div>
           <div class="exec-bar-bg">
@@ -330,6 +331,13 @@
             <span>Real: ${fmtAmt(totalActual)}</span>
             <span>${execPct.toFixed(0)}% del plan &bull; Plan: ${fmtAmt(totalPlanned)}</span>
           </div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:1rem;">
+        <div class="section-label">Fondos del periodo</div>
+        <div id="funding-list">
+          ${renderFundingRows(p.funding_allocations || [])}
         </div>
       </div>
 
@@ -370,8 +378,60 @@
 
     /* ── Attach events ── */
     attachTableEvents();
+    attachFundingEvents();
     document.getElementById('btn-open-add-modal').addEventListener('click', openAddModal);
     document.getElementById('btn-copy-prev-plan').addEventListener('click', handleCopyPrev);
+  }
+
+  function renderFundingRows(allocations) {
+    if (!allocations.length) {
+      return '<div class="empty-state" style="padding:0.75rem 0;">Se usa el monto disponible indicado al crear el presupuesto.</div>';
+    }
+    return allocations.map((allocation) => `
+      <div style="display:flex;align-items:center;gap:0.75rem;padding:0.55rem 0;border-bottom:1px solid var(--c-border);">
+        <span style="flex:1;color:var(--c-text);">${escapeHtml(financeLabel(allocation.source))}${allocation.note ? ` · ${escapeHtml(allocation.note)}` : ''}</span>
+        <strong>${fmtAmt(parseFloat(allocation.amount_usd))}</strong>
+        <button class="btn-ghost-purple funding-edit" data-id="${escapeHtml(allocation.allocation_id)}" data-amount="${escapeHtml(allocation.amount_usd)}" data-source="${escapeHtml(allocation.source)}" data-note="${escapeHtml(allocation.note || '')}">Editar</button>
+        <button class="btn-del funding-delete" data-id="${escapeHtml(allocation.allocation_id)}">Eliminar</button>
+      </div>`).join('');
+  }
+
+  function escapeHtml(value) {
+    return String(value).replace(/[&<>'"]/g, (char) => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;'
+    }[char]));
+  }
+
+  function attachFundingEvents() {
+    document.querySelectorAll('.funding-edit').forEach((button) => {
+      button.addEventListener('click', async () => {
+        const amount = parseFloat(prompt('Monto disponible en USD:', button.dataset.amount));
+        if (!Number.isFinite(amount) || amount <= 0) return;
+        const sourceName = prompt('Origen (ingreso, ahorros, reserva u otro):', financeLabel(button.dataset.source));
+        const source = { ingreso: 'income', ahorros: 'savings', ahorro: 'savings', reserva: 'reserve', otro: 'other' }[sourceName?.trim().toLowerCase()];
+        if (!['income', 'savings', 'reserve', 'other'].includes(source)) return;
+        const note = prompt('Nota (opcional):', button.dataset.note || '') || null;
+        await mutateFunding(button.dataset.id, 'PUT', { amount_usd: amount, source, note });
+      });
+    });
+    document.querySelectorAll('.funding-delete').forEach((button) => {
+      button.addEventListener('click', async () => {
+        if (!confirm('¿Eliminar esta asignación de fondos?')) return;
+        await mutateFunding(button.dataset.id, 'DELETE');
+      });
+    });
+  }
+
+  async function mutateFunding(allocationId, method, body) {
+    try {
+      const url = `/api/finance/budget/${planData.plan_id}/funding/${allocationId}`;
+      const res = await fetch(url, { method, headers: apiHeaders(), body: body ? JSON.stringify(body) : undefined });
+      if (!res.ok) throw new Error('No se pudo actualizar la asignación.');
+      showToast(method === 'DELETE' ? 'Asignación eliminada' : 'Asignación actualizada');
+      await refreshPlanSilent();
+    } catch (error) {
+      showToast(error.message || 'Error actualizando fondos', true);
+    }
   }
 
   /* ════════════════════════════════════════════
@@ -523,7 +583,9 @@
   ════════════════════════════════════════════ */
   async function refreshPlanSilent() {
     try {
-      const res = await fetch(`/api/finance/budget?year=${curYear}&month=${curMonth}`);
+      const params = new URLSearchParams({ year: curYear, month: curMonth, period_type: periodType });
+      if (biweeklyPeriod) params.set('biweekly_period', biweeklyPeriod);
+      const res = await fetch(`/api/finance/budget?${params}`);
       if (res.status === 401) { window.location.href = '/login/'; return; }
       if (!res.ok) { planData = null; renderEmptyState(); return; }
       planData = await res.json();
@@ -537,7 +599,6 @@
   async function handleCreatePlan() {
     const errEl   = document.getElementById('create-error');
     const budget  = parseFloat(document.getElementById('new-budget').value);
-    const income  = parseFloat(document.getElementById('new-income').value) || null;
     const btn     = document.getElementById('btn-create-plan');
 
     errEl.style.display = 'none';
@@ -551,9 +612,8 @@
     btn.textContent = 'Creando...';
 
     try {
-      const payload = { year: curYear, month: curMonth, budget_usd: budget };
-      if (income && income > 0) payload.income_usd = income;
-
+      const payload = { year: curYear, month: curMonth, budget_usd: budget, period_type: periodType };
+      if (biweeklyPeriod) payload.biweekly_period = biweeklyPeriod;
       const res = await fetch('/api/finance/budget', {
         method:  'POST',
         headers: apiHeaders(),
@@ -567,9 +627,8 @@
         btn.textContent     = 'Crear plan';
         return;
       }
-      planData = data;
       showToast('Plan creado correctamente');
-      renderPlan();
+      await refreshPlanSilent();
     } catch {
       errEl.textContent   = 'Error de conexion.';
       errEl.style.display = 'block';
@@ -725,6 +784,18 @@
     if (curMonth > 12) { curMonth = 1; curYear++; }
     editingCells = {};
     updateMonthLabel();
+    loadPlan();
+  });
+
+  document.getElementById('period-type').addEventListener('change', (event) => {
+    periodType = event.target.value;
+    const picker = document.getElementById('biweekly-period');
+    picker.style.display = periodType === 'biweekly' ? '' : 'none';
+    biweeklyPeriod = periodType === 'biweekly' ? Number(picker.value) : null;
+    loadPlan();
+  });
+  document.getElementById('biweekly-period').addEventListener('change', (event) => {
+    biweeklyPeriod = Number(event.target.value);
     loadPlan();
   });
 

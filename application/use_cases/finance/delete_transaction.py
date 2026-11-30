@@ -1,5 +1,6 @@
 from application.dtos.finance import DeleteTransactionCommand, TransactionDeletedResponse
 from domain.exceptions.finance import (
+    ExchangePairIntegrityError,
     InvalidEditionCredentialsError,
     TransactionNotFoundError,
     UnauthorizedEditError,
@@ -33,6 +34,13 @@ class DeleteTransactionUseCase:
 
         related_id = tx.related_transaction_id
         if related_id is not None:
+            related = self._transaction_repo.get_by_id(related_id)
+            if (
+                related is None
+                or related.related_transaction_id != tx.id
+                or related.user_id != tx.user_id
+            ):
+                raise ExchangePairIntegrityError()
             self._transaction_repo.delete_pair(command.transaction_id, related_id)
         else:
             self._transaction_repo.delete(command.transaction_id)

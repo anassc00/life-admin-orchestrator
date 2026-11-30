@@ -6,6 +6,49 @@ Interactive docs: `http://localhost:8000/api/docs` (Swagger UI)
 
 ---
 
+## Reference market rates (`/api/finance/market-rates/`)
+
+### GET /finance/market-rates/latest
+
+Returns the newest observed BCV and Binance reference observations for the dashboard. Successful observations remain available for conversion even when a later scheduled fetch fails; failed observations are returned with `status: "error"`, a nullable `rate`, and an error message for visibility.
+
+**Auth required:** Yes
+
+**Response `200 OK`:**
+
+```json
+[
+  {
+    "source": "bcv",
+    "currency_pair": "USD/VES",
+    "rate": "36.50",
+    "fetched_at": "2026-11-28T14:00:00Z",
+    "status": "success",
+    "error": null
+  },
+  {
+    "source": "binance",
+    "currency_pair": "USDT/VES/BUY",
+    "rate": null,
+    "fetched_at": "2026-11-28T14:00:00Z",
+    "status": "error",
+    "error": "upstream timeout"
+  }
+]
+```
+
+BCV uses DolarAPI `/v1/dolares/oficial` and `/v1/euros/oficial` (single quote objects).
+
+The scheduled task refreshes BCV USD/VES, BCV EUR/VES, and Binance USDT/VES buy/sell observations at 09:00, 14:00, and 21:00 in `America/Caracas`.
+
+**Error codes:**
+
+| Code | Reason |
+|------|--------|
+| `401 Unauthorized` | Not authenticated |
+
+---
+
 ## Auth (`/api/auth/`)
 
 ### POST /auth/register
@@ -247,9 +290,9 @@ List all accounts for the authenticated user.
     "account_id": "uuid",
     "name": "BBVA Checking",
     "type": "bank",
-    "supported_currencies": ["MXN", "USD"],
-    "default_currencies": ["MXN"],
-    "current_balance": { "MXN": "12500.00", "USD": "0.00" }
+    "supported_currencies": ["VES", "USD", "USDT"],
+    "default_currencies": ["VES"],
+    "current_balance": { "VES": "12500.00", "USD": "0.00", "USDT": "0.00" }
   }
 ]
 ```
@@ -268,8 +311,8 @@ Create a new account (wallet, cash, or bank).
 |-------|------|----------|-------------|
 | `name` | string | Yes | Unique per user |
 | `type` | AccountType | Yes | `"wallet"`, `"cash"`, `"bank"` |
-| `supported_currencies` | Currency[] | Yes | e.g. `["MXN", "USD"]` |
-| `default_currencies` | Currency[] | Yes | Subset of supported |
+| `supported_currencies` | Currency[] | Yes | Exactly one currency: `VES`, `USD`, or `USDT`. |
+| `default_currencies` | Currency[] | Yes | Must equal the single-element `supported_currencies` array; retained for wire compatibility. |
 
 **Response `201 Created`:**
 
@@ -306,8 +349,8 @@ Update an existing account's name, type, or currency settings.
   "account_id": "uuid",
   "name": "Updated Name",
   "type": "bank",
-  "supported_currencies": ["MXN"],
-  "default_currencies": ["MXN"]
+  "supported_currencies": ["VES", "USD"],
+  "default_currencies": ["VES"]
 }
 ```
 
@@ -426,8 +469,8 @@ List transactions for the authenticated user with optional filters and paginatio
     "transaction_id": "uuid",
     "type": "income",
     "amount": "5000.00",
-    "currency": "MXN",
-    "exchange_rate": "17.50",
+    "currency": "VES",
+    "exchange_rate": "360.00",
     "category": "salary",
     "category_id": null,
     "description": null,
@@ -470,7 +513,7 @@ Register an income transaction linked to an account.
 | `account_id` | UUID | Yes | |
 | `amount` | Decimal | Yes | |
 | `currency` | Currency | Yes | |
-| `exchange_rate` | Decimal | Yes | Rate to USD |
+| `exchange_rate` | Decimal | No | Legacy compatibility field; new income resolves the latest persisted BCV rate for VES and 1:1 for USD/USDT. |
 | `category` | IncomeCategory | Yes | e.g. `"salary"`, `"freelance"` |
 | `is_base_salary` | bool | No (false) | Only one per month allowed |
 | `date` | date | Yes | ISO 8601 (YYYY-MM-DD) |
@@ -483,7 +526,7 @@ Register an income transaction linked to an account.
   "transaction_id": "uuid",
   "type": "income",
   "amount": "5000.00",
-  "currency": "MXN",
+  "currency": "VES",
   "is_base_salary": true,
   "notes": null
 }
@@ -516,7 +559,7 @@ Register a currency exchange as a linked pair of transactions (one out, one in).
 | `currency_out` | Currency | Yes | |
 | `amount_in` | Decimal | Yes | Amount arriving at destination |
 | `currency_in` | Currency | Yes | |
-| `exchange_rate` | Decimal | Yes | |
+| `exchange_rate` | Decimal | No | Legacy compatibility field; the effective rate is calculated from `amount_out` and `amount_in`. |
 | `date` | date | Yes | |
 | `notes` | string | No | |
 
@@ -527,7 +570,7 @@ Register a currency exchange as a linked pair of transactions (one out, one in).
   "tx_out_id": "uuid",
   "tx_in_id": "uuid",
   "amount_out": "1000.00",
-  "currency_out": "MXN",
+  "currency_out": "VES",
   "amount_in": "57.14",
   "currency_in": "USD"
 }
@@ -572,7 +615,7 @@ Edit a transaction's fields. Requires password confirmation.
   "transaction_id": "uuid",
   "account_id": "uuid",
   "amount": "5000.00",
-  "currency": "MXN",
+  "currency": "VES",
   "date": "2026-05-01",
   "description": null,
   "exchange_rate": "17.50",
@@ -625,7 +668,7 @@ Delete a transaction. Exchange transaction pairs are deleted atomically. Require
 
 ### POST /finance/transactions/{transaction_id}/reverse
 
-Reverse an income or expense by creating a counter-transaction. Requires password.
+Reverse an income, expense, or complete exchange by creating compensating transaction(s). Requires password.
 
 **Auth required:** Yes
 
@@ -644,8 +687,9 @@ Reverse an income or expense by creating a counter-transaction. Requires passwor
   "original_transaction_id": "uuid",
   "reversal_transaction_id": "uuid",
   "amount": "5000.00",
-  "currency": "MXN",
-  "date": "2026-05-15"
+  "currency": "VES",
+  "date": "2026-05-15",
+  "related_reversal_transaction_id": null
 }
 ```
 
@@ -656,7 +700,7 @@ Reverse an income or expense by creating a counter-transaction. Requires passwor
 | `401 Unauthorized` | Not authenticated, or wrong password |
 | `403 Forbidden` | Transaction belongs to another user |
 | `404 Not Found` | Transaction not found |
-| `422 Unprocessable Entity` | Transaction type cannot be reversed (e.g. exchange legs) |
+| `422 Unprocessable Entity` | Transaction type cannot be reversed or the exchange pair is incomplete |
 
 ---
 
@@ -721,7 +765,7 @@ Categorize and record an expense entry (lightweight — no account debit).
 |-------|------|----------|-------------|
 | `description` | string | Yes | |
 | `amount` | Decimal | Yes | |
-| `currency` | string | No (`"MXN"`) | |
+| `currency` | string | No (`"VES"`) | Exactly one currency: `VES`, `USD`, or `USDT`. |
 | `date` | date | Yes | |
 | `category` | string | Yes | Category name |
 | `invoice_id` | UUID | No | Link to an invoice |
@@ -751,7 +795,7 @@ Register an expense transaction that debits an account balance.
 | `category_name` | string | Yes | Must exist |
 | `amount` | Decimal | Yes | |
 | `currency` | Currency | Yes | |
-| `exchange_rate` | Decimal | Yes | Rate to USD |
+| `exchange_rate` | Decimal | No | Legacy compatibility field; new expenses resolve BCV/fixed parity automatically. |
 | `date` | date | Yes | |
 | `description` | string | No | |
 
@@ -761,7 +805,7 @@ Register an expense transaction that debits an account balance.
 {
   "transaction_id": "uuid",
   "amount": "250.00",
-  "currency": "MXN",
+  "currency": "VES",
   "category_id": "uuid",
   "description": null
 }
@@ -791,7 +835,7 @@ Create a new unpaid invoice.
 |-------|------|----------|-------------|
 | `vendor` | string | Yes | |
 | `amount` | Decimal | Yes | |
-| `currency` | string | No (`"MXN"`) | |
+| `currency` | string | No (`"VES"`) | Exactly one currency: `VES`, `USD`, or `USDT`. |
 | `due_date` | date | Yes | |
 
 **Response `201 Created`:**
@@ -801,7 +845,7 @@ Create a new unpaid invoice.
   "invoice_id": "uuid",
   "vendor": "CFE",
   "amount": "350.00",
-  "currency": "MXN",
+  "currency": "VES",
   "status": "pending"
 }
 ```
@@ -846,6 +890,7 @@ Mark an invoice as paid. Optionally creates an expense transaction against an ac
 | `403 Forbidden` | Invoice or account belongs to another user |
 | `404 Not Found` | Invoice or account not found |
 | `409 Conflict` | Invoice already paid |
+| `422 Unprocessable Entity` | No persisted BCV rate is available to normalize a VES invoice payment |
 
 ---
 
@@ -864,7 +909,7 @@ Get upcoming unpaid invoices ordered by due date.
       "invoice_id": "uuid",
       "vendor": "CFE",
       "amount": "350.00",
-      "currency": "MXN",
+      "currency": "VES",
       "due_date": "2026-05-20",
       "days_until_due": 5,
       "is_overdue": false
@@ -885,7 +930,7 @@ Get upcoming unpaid invoices ordered by due date.
 
 ### POST /finance/budget
 
-Create a monthly budget plan for a given year/month.
+Create a monthly or biweekly budget plan for a given year/month.
 
 **Auth required:** Yes
 
@@ -895,8 +940,12 @@ Create a monthly budget plan for a given year/month.
 |-------|------|----------|-------------|
 | `year` | int | Yes | |
 | `month` | int | Yes | 1–12 |
-| `budget_usd` | Decimal | No (`500`) | Total spending budget |
-| `income_usd` | Decimal | No | Expected income |
+| `budget_usd` | Decimal | Yes | Total spending budget entered manually in USD |
+| `income_usd` | Decimal | No | Optional USD funds available for this plan (legacy field name) |
+| `period_type` | string | No (`monthly`) | `monthly` or `biweekly` |
+| `biweekly_period` | int | Only for biweekly | `1` = days 1–15, `2` = days 16–end of month |
+| `funding_reference_year` | int | No | Year of the payment/reserve used as the funding reference |
+| `funding_reference_month` | int | No | Month of the payment/reserve used as the funding reference |
 
 **Response `201 Created`:**
 
@@ -907,7 +956,11 @@ Create a monthly budget plan for a given year/month.
   "year": 2026,
   "month": 5,
   "budget_usd": "2000.00",
-  "income_usd": "4000.00"
+  "income_usd": "4000.00",
+  "period_type": "monthly",
+  "biweekly_period": null,
+  "funding_reference_year": 2026,
+  "funding_reference_month": 4
 }
 ```
 
@@ -932,6 +985,8 @@ Get the budget plan with planned vs actual breakdown (per category).
 |-------|------|---------|-------------|
 | `year` | int | current year | |
 | `month` | int | current month | |
+| `period_type` | string | `monthly` | `monthly` or `biweekly` |
+| `biweekly_period` | int | null | Required when `period_type=biweekly` |
 
 **Response `200 OK`:**
 
@@ -943,6 +998,10 @@ Get the budget plan with planned vs actual breakdown (per category).
   "month": 5,
   "budget_usd": "2000.00",
   "income_usd": "4000.00",
+  "period_type": "monthly",
+  "biweekly_period": null,
+  "funding_reference_year": 2026,
+  "funding_reference_month": 4,
   "total_planned_usd": "1800.00",
   "total_actual_usd": "1450.00",
   "items": [
@@ -956,8 +1015,7 @@ Get the budget plan with planned vs actual breakdown (per category).
       "deviation_pct": "-6.67",
       "over_budget": false
     }
-  ],
-  "rule_50_30_20": { "needs": "50", "wants": "30", "savings": "20" }
+  ]
 }
 ```
 
@@ -967,6 +1025,24 @@ Get the budget plan with planned vs actual breakdown (per category).
 |------|--------|
 | `401 Unauthorized` | Not authenticated |
 | `404 Not Found` | No budget plan for the given period |
+
+---
+
+### PUT /finance/budget/{plan_id}/funding/{allocation_id}
+
+Update a USD funding allocation while the budget period is still editable.
+
+**Auth required:** Yes
+
+The request body is the same as `POST /finance/budget/{plan_id}/funding`.
+
+### DELETE /finance/budget/{plan_id}/funding/{allocation_id}
+
+Remove a funding allocation while the budget period is still editable.
+
+**Auth required:** Yes
+
+**Response `204 No Content`** on success.
 
 ---
 
@@ -989,7 +1065,12 @@ Lightweight budget vs actual summary, useful for dashboard widgets.
   "total_planned_usd": "1800.00",
   "total_actual_usd": "1450.00",
   "pct_executed": "80.56",
-  "over_budget_categories": 1
+  "over_budget_categories": 1,
+  "available_funds_usd": "1600.00",
+  "planned_residual_usd": "350.00",
+  "funded_residual_usd": "150.00",
+  "budget_residual_usd": "550.00",
+  "unbudgeted_expenses_usd": "75.00"
 }
 ```
 
@@ -1412,7 +1493,7 @@ Get AI-style suggestions for distributing a monthly savings budget across active
 
 | Param | Type | Default | Description |
 |-------|------|---------|-------------|
-| `monthly_budget_usd` | string | `"500"` | Total budget to distribute (decimal string) |
+| `monthly_budget_usd` | string | Required | USD amount manually available for distribution (decimal string) |
 
 **Response `200 OK`:**
 
@@ -1430,11 +1511,14 @@ Get AI-style suggestions for distributing a monthly savings budget across active
 
 | Code | Reason |
 |------|--------|
+| `400 Bad Request` | `monthly_budget_usd` is missing or is not a decimal amount |
 | `401 Unauthorized` | Not authenticated |
 
 ---
 
 ## Dashboard & Reports
+
+---
 
 ### GET /finance/dashboard
 
@@ -1448,7 +1532,7 @@ Main dashboard snapshot — fetches all key widgets in a single call.
 {
   "net_worth_usd": "15000.00",
   "monthly_summary": { "year": 2026, "month": 5, "total_income_usd": "4000.00", "total_expenses_usd": "1450.00", "total_savings_usd": "800.00", "budget_usd": "2000.00", "balance_usd": "1750.00" },
-  "budget_status": { "plan_id": "uuid", "year": 2026, "month": 5, "budget_usd": "2000.00", "total_planned_usd": "1800.00", "total_actual_usd": "1450.00", "pct_executed": "80.56", "over_budget_categories": 0 },
+  "budget_status": { "plan_id": "uuid", "year": 2026, "month": 5, "budget_usd": "2000.00", "total_planned_usd": "1800.00", "total_actual_usd": "1450.00", "pct_executed": "80.56", "over_budget_categories": 0, "available_funds_usd": "1600.00", "planned_residual_usd": "350.00", "funded_residual_usd": "150.00", "budget_residual_usd": "550.00", "unbudgeted_expenses_usd": "75.00" },
   "savings_overview": { "...": "SavingsDashboardSchema" },
   "upcoming_invoices": []
 }
@@ -1550,7 +1634,7 @@ Total net worth broken down by account type.
       "account_id": "uuid",
       "name": "BBVA Checking",
       "type": "bank",
-      "balances": { "MXN": "210000.00" },
+      "balances": { "VES": "210000.00" },
       "usd_equivalent": "12000.00"
     }
   ]

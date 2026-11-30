@@ -2,6 +2,7 @@
 <!DOCTYPE html>
 <html lang="es" data-theme="dark-purple">
 <head>
+  <script src="/static/js/spanish-labels.js"></script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>{% block title %}Life Admin{% endblock %}</title>
@@ -16,7 +17,7 @@
       <div class="sidebar-logo">Life Admin</div>
       <div class="sidebar-nav">
         <a href="/dashboard/" class="nav-item" data-route="dashboard">
-          <span class="nav-icon">🏠</span> Dashboard
+          <span class="nav-icon">🏠</span> Inicio
         </a>
         <a href="/finance/accounts/" class="nav-item" data-route="accounts">
           <span class="nav-icon">💳</span> Mis cuentas
@@ -57,9 +58,9 @@
       </div>
       <div class="sidebar-footer">
         <div class="theme-toggle" role="group" aria-label="Tema">
-          <button class="theme-btn active" data-theme-value="dark-purple" title="Morado oscuro">Morado</button>
+          <button class="theme-btn active" data-theme-value="dark-purple" title="Cereza">Cereza</button>
           <button class="theme-btn" data-theme-value="light" title="Claro">Claro</button>
-          <button class="theme-btn" data-theme-value="midnight" title="Medianoche">Noche</button>
+          <button class="theme-btn" data-theme-value="midnight" title="Cereza nocturno">Cereza nocturno</button>
         </div>
         <button class="btn-logout" id="btn-logout">Cerrar sesión</button>
       </div>
@@ -74,6 +75,23 @@
   </div>
 
   <script>
+    // Finance dates use the application's Caracas calendar, regardless of the
+    // browser's local timezone.
+    window.caracasDate = function () {
+      const parts = new Intl.DateTimeFormat('en', {
+        timeZone: 'America/Caracas', year: 'numeric', month: '2-digit', day: '2-digit'
+      }).formatToParts(new Date());
+      const values = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
+      return `${values.year}-${values.month}-${values.day}`;
+    };
+    window.caracasYearMonth = function () {
+      const parts = new Intl.DateTimeFormat('en', {
+        timeZone: 'America/Caracas', year: 'numeric', month: '2-digit'
+      }).formatToParts(new Date());
+      const values = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
+      return { year: Number(values.year), month: Number(values.month) };
+    };
+
     // ── Set active nav item ──
     (function () {
       const path = window.location.pathname;

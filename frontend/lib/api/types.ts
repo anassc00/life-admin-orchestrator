@@ -67,6 +67,7 @@ export interface Transaction {
   description: string | null;
   notes?: string | null;
   category: string | null;
+  category_id?: string | null;
   date: string;
 }
 

@@ -9,7 +9,8 @@ from domain.entities.finance import Transaction, TransactionType
 from domain.exceptions.finance import (
     AccountAccessForbiddenError,
     AccountNotFoundError,
-    InvalidExchangeMathError,
+    InsufficientAccountFundsError,
+    InvalidCurrencyExchangeError,
 )
 from domain.repositories.finance import AccountRepository, TransactionRepository
 
@@ -44,28 +45,30 @@ class RegisterCurrencyExchangeUseCase:
         if dest.user_id != command.user_id:
             raise AccountAccessForbiddenError()
 
-        # Round all amounts to 4 decimal places before validation
+        if (
+            command.currency_out == command.currency_in
+            or command.amount_out <= 0
+            or command.amount_in <= 0
+            or (
+                isinstance(source.supported_currencies, list)
+                and command.currency_out not in source.supported_currencies
+            )
+            or (
+                isinstance(dest.supported_currencies, list)
+                and command.currency_in not in dest.supported_currencies
+            )
+        ):
+            raise InvalidCurrencyExchangeError()
+
+        if isinstance(source.current_balance, dict):
+            available = Decimal(source.current_balance.get(command.currency_out.value, "0"))
+            if available < command.amount_out:
+                raise InsufficientAccountFundsError(command.currency_out.value)
+
+        # Round all amounts to 4 decimal places before persistence.
         amount_out = self._round4(command.amount_out)
         amount_in = self._round4(command.amount_in)
-        exchange_rate = self._round4(command.exchange_rate)
-
-        # Math validation: check BOTH directions with 1% tolerance
-        # Condition A: amount_in ≈ amount_out * exchange_rate
-        # Condition B: amount_out ≈ amount_in * exchange_rate
-        expected_a = amount_out * exchange_rate
-        expected_b = amount_in * exchange_rate
-
-        # Use relative tolerance of 1% (0.01)
-        def is_close(a: Decimal, b: Decimal) -> bool:
-            if a == 0 and b == 0:
-                return True
-            if a == 0 or b == 0:
-                return False
-            rel_diff = abs(a - b) / max(abs(a), abs(b))
-            return rel_diff <= Decimal("0.01")
-
-        if not (is_close(amount_in, expected_a) or is_close(amount_out, expected_b)):
-            raise InvalidExchangeMathError()
+        exchange_rate = self._round4(amount_in / amount_out)
 
         out_id = uuid4()
         in_id = uuid4()
@@ -104,4 +107,5 @@ class RegisterCurrencyExchangeUseCase:
             currency_out=command.currency_out,
             amount_in=amount_in,
             currency_in=command.currency_in,
+            exchange_rate=exchange_rate,
         )

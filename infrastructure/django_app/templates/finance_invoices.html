@@ -36,7 +36,7 @@
     .modal-backdrop.open { opacity: 1; pointer-events: auto; }
     .modal { background: var(--c-modal-bg); border: 1px solid var(--c-border-mid); border-radius: 1rem; padding: 1.75rem; width: 100%; max-width: 420px; transform: translateY(12px); transition: transform 0.2s; }
     .modal-backdrop.open .modal { transform: translateY(0); }
-    .btn-modal-primary { background: var(--c-primary); border: none; color: var(--c-text-white); font-size: 0.85rem; font-weight: 700; padding: 0.5rem 1.1rem; border-radius: 0.55rem; cursor: pointer; transition: background 0.2s; }
+    .btn-modal-primary { background: var(--c-primary); border: none; color: var(--c-on-primary); font-size: 0.85rem; font-weight: 700; padding: 0.5rem 1.1rem; border-radius: 0.55rem; cursor: pointer; transition: background 0.2s; }
     .btn-modal-primary:hover { background: var(--c-primary-hover); }
     .btn-modal-primary:disabled { background: var(--c-savings-bg); cursor: not-allowed; }
 {% endblock %}
@@ -84,7 +84,6 @@
               <option value="USD">USD</option>
               <option value="USDT">USDT</option>
               <option value="VES">VES</option>
-              <option value="MXN">MXN</option>
             </select>
           </div>
         </div>
@@ -153,9 +152,13 @@
     }
 
     function daysDiff(dateStr) {
-      const today = new Date(); today.setHours(0,0,0,0);
-      const due   = new Date(dateStr); due.setHours(0,0,0,0);
-      return Math.round((due - today) / 86400000);
+      // Compare calendar dates in Caracas, independently of the browser's
+      // timezone and daylight-saving rules.
+      const toUtcDay = (value) => {
+        const [year, month, day] = value.split('-').map(Number);
+        return Date.UTC(year, month - 1, day);
+      };
+      return Math.round((toUtcDay(dateStr) - toUtcDay(window.caracasDate())) / 86400000);
     }
 
     function dueBadge(dateStr) {
@@ -228,7 +231,7 @@
     function populateAccountSelect() {
       const sel = document.getElementById('p-account');
       sel.innerHTML = '<option value="">Selecciona una cuenta...</option>' +
-        allAccounts.map(a => `<option value="${a.account_id}">${escHtml(a.name)} (${a.type})</option>`).join('');
+        allAccounts.map(a => `<option value="${a.account_id}">${escHtml(a.name)} (${financeLabel(a.type)})</option>`).join('');
     }
 
     // ── Create modal ─────────────────────────────────────────────────

@@ -1,4 +1,4 @@
-"""Unit tests for exchange math validation and InvalidEditionCredentialsError."""
+"""Unit tests for computed exchange rates and transaction editing credentials."""
 
 import datetime
 from decimal import Decimal
@@ -15,8 +15,8 @@ from application.use_cases.finance.edit_transaction import EditTransactionUseCas
 from application.use_cases.finance.register_currency_exchange import RegisterCurrencyExchangeUseCase
 from domain.entities.finance import Currency, IncomeCategory, Transaction, TransactionType
 from domain.exceptions.finance import (
+    InvalidCurrencyExchangeError,
     InvalidEditionCredentialsError,
-    InvalidExchangeMathError,
 )
 
 # ---------------------------------------------------------------------------
@@ -94,46 +94,27 @@ def _make_edit_uc():
 
 
 # ---------------------------------------------------------------------------
-# RegisterCurrencyExchangeUseCase — Math validation
+# RegisterCurrencyExchangeUseCase — computed rate
 # ---------------------------------------------------------------------------
 
 
-class TestRegisterCurrencyExchangeMathValidation:
-    def test_accepts_exact_math(self):
-        """100 USD × 36 = 3600 VES — passes."""
+class TestRegisterCurrencyExchangeComputedRate:
+    def test_computes_rate_from_both_amounts(self):
+        """100 USD to 3600 VES produces 36 VES per USD."""
         uc, tx_repo, user_id, out_id, in_id = _make_exchange_uc()
         cmd = _exchange_command(
             Decimal("100"), Decimal("3600"), Decimal("36"), user_id, out_id, in_id
         )
-        uc.execute(cmd)
+        result = uc.execute(cmd)
         tx_repo.save_exchange_pair.assert_called_once()
+        assert result.exchange_rate == Decimal("36.0000")
 
-    def test_accepts_math_within_1pct_tolerance(self):
-        """100 USD × 36 = 3600 but user typed 3596 (0.11% deviation) — passes."""
+    def test_rejects_zero_received_amount(self):
         uc, tx_repo, user_id, out_id, in_id = _make_exchange_uc()
         cmd = _exchange_command(
-            Decimal("100"), Decimal("3596"), Decimal("36"), user_id, out_id, in_id
+            Decimal("100"), Decimal("0"), Decimal("36"), user_id, out_id, in_id
         )
-        uc.execute(cmd)
-        tx_repo.save_exchange_pair.assert_called_once()
-
-    def test_raises_when_math_is_wrong(self):
-        """100 USD × 36 = 3600 but user typed 4000 (11% deviation) — fails."""
-        uc, tx_repo, user_id, out_id, in_id = _make_exchange_uc()
-        cmd = _exchange_command(
-            Decimal("100"), Decimal("4000"), Decimal("36"), user_id, out_id, in_id
-        )
-        with pytest.raises(InvalidExchangeMathError):
-            uc.execute(cmd)
-        tx_repo.save_exchange_pair.assert_not_called()
-
-    def test_raises_when_amount_in_is_zero_but_rate_is_positive(self):
-        """0 received for 100 sent — clearly wrong."""
-        uc, tx_repo, user_id, out_id, in_id = _make_exchange_uc()
-        cmd = _exchange_command(
-            Decimal("100"), Decimal("0.01"), Decimal("36"), user_id, out_id, in_id
-        )
-        with pytest.raises(InvalidExchangeMathError):
+        with pytest.raises(InvalidCurrencyExchangeError):
             uc.execute(cmd)
         tx_repo.save_exchange_pair.assert_not_called()
 

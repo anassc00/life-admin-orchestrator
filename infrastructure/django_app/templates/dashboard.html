@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% block title %}Dashboard — Life Admin{% endblock %}
+{% block title %}Inicio — Life Admin{% endblock %}
 
 {% block extra_style %}
   /* ── Greeting ── */
@@ -214,22 +214,6 @@
     margin-bottom: 1.25rem;
   }
 
-  /* ── 50/30/20 pills ── */
-  .budget-pills {
-    display: flex; gap: 0.6rem; flex-wrap: wrap; margin-top: 0.75rem;
-  }
-  .budget-pill {
-    display: flex; flex-direction: column; gap: 0.15rem;
-    background: var(--c-surface); border: 1px solid var(--c-border-soft);
-    border-radius: 0.6rem; padding: 0.45rem 0.75rem; flex: 1; min-width: 0;
-  }
-  .budget-pill-label { font-size: 0.65rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--c-text-dim); }
-  .budget-pill-vals { font-size: 0.72rem; color: var(--c-text-soft); }
-  .budget-pill.ok   { border-color: var(--c-income-border); }
-  .budget-pill.over { border-color: var(--c-expense-border); }
-  .budget-pill.ok   .budget-pill-label { color: var(--c-income); }
-  .budget-pill.over .budget-pill-label { color: var(--c-expense); }
-
   /* ── Budget status ── */
   .budget-bar-bg {
     height: 8px; background: var(--c-surface-strong); border-radius: 4px;
@@ -300,9 +284,9 @@
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.5rem;">
         <span class="section-label" style="margin-bottom:0;">Tendencia (6 meses)</span>
         <div class="trend-legend">
-          <span><i class="legend-dot" style="background:#34d399;"></i> Ingresos</span>
+          <span><i class="legend-dot" style="background:var(--c-income);"></i> Ingresos</span>
           <span><i class="legend-dot" style="background:#f87171;"></i> Egresos</span>
-          <span><i class="legend-dot" style="background:#a78bfa;"></i> Ahorro</span>
+          <span><i class="legend-dot" style="background:var(--c-savings);"></i> Ahorro</span>
         </div>
       </div>
       <canvas id="trend-canvas"></canvas>
@@ -353,9 +337,8 @@
       <span id="budget-actual"></span>
       <span id="budget-planned"></span>
     </div>
+    <div style="margin-top:0.45rem; font-size:0.76rem; color:var(--c-text-muted);" id="budget-residuals"></div>
     <div style="margin-top:0.5rem; font-size:0.78rem; color:var(--c-text-dim);" id="budget-overrun"></div>
-    <!-- D3: 50/30/20 pills -->
-    <div class="budget-pills" id="budget-pills" style="display:none;"></div>
   </div>
 
   <!-- ── D2: Savings Rate Chart ── -->
@@ -384,7 +367,7 @@
         <span class="skeleton skeleton-wide"></span>
       </div>
       <div style="display:flex; justify-content:space-between; align-items:center; margin-top:1rem;">
-        <a href="/finance/savings/" style="font-size:0.78rem; color:#7c6ff7; text-decoration:none;">Gestionar aportes →</a>
+        <a href="/finance/savings/" style="font-size:0.78rem; color:var(--c-primary); text-decoration:none;">Gestionar aportes →</a>
         <a href="/finance/savings/" style="font-size:0.78rem; color:#6060a0; text-decoration:none;">Ver todas →</a>
       </div>
     </div>
@@ -403,7 +386,7 @@
   <div class="card" style="margin-bottom:1.25rem;">
     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;">
       <span class="section-label" style="margin-bottom:0;">Movimientos recientes</span>
-      <a href="/finance/transactions/" style="font-size:0.78rem; color:#7c6ff7; text-decoration:none;">Ver todos →</a>
+      <a href="/finance/transactions/" style="font-size:0.78rem; color:var(--c-primary); text-decoration:none;">Ver todos →</a>
     </div>
     <div class="tx-list" id="tx-list">
       <span class="skeleton skeleton-wide"></span>
@@ -417,15 +400,16 @@
 <script>
   const MONTHS_ES = ['enero','febrero','marzo','abril','mayo','junio',
     'julio','agosto','septiembre','octubre','noviembre','diciembre'];
-  let currentYear  = new Date().getFullYear();
-  let currentMonth = new Date().getMonth() + 1;
+  const currentPeriod = caracasYearMonth();
+  let currentYear  = currentPeriod.year;
+  let currentMonth = currentPeriod.month;
 
   /* ── Formatters ── */
   const fmtUSD = v =>
-    new Intl.NumberFormat('en-US', {style:'currency', currency:'USD', maximumFractionDigits:2}).format(v);
+    new Intl.NumberFormat('es-VE', {style:'currency', currency:'USD', maximumFractionDigits:2}).format(v);
 
   const fmtRaw = (v, curr) =>
-    new Intl.NumberFormat('en-US', {minimumFractionDigits:2, maximumFractionDigits:2}).format(v) + ' ' + curr;
+    new Intl.NumberFormat('es-VE', {minimumFractionDigits:2, maximumFractionDigits:2}).format(v) + ' ' + curr;
 
   function updateMonthLabel() {
     document.getElementById('month-label').textContent =
@@ -455,7 +439,7 @@
         return `<div class="account-item">
           <div>
             <div class="account-name">${acc.name}
-              <span class="account-currency">(${acc.type})</span>
+              <span class="account-currency">(${financeLabel(acc.type)})</span>
             </div>
             ${balanceItems || '<span class="account-balance">0.00 USD</span>'}
           </div>
@@ -503,7 +487,7 @@
         // D5: empty state for net worth
         document.getElementById('nw-total').innerHTML =
           '<span style="font-size:1rem;font-weight:500;color:#6060a0;">' +
-          '<a href="/finance/accounts/" style="color:#7c6ff7;text-decoration:none;">Agrega cuentas para ver tu patrimonio neto →</a></span>';
+          '<a href="/finance/accounts/" style="color:var(--c-primary);text-decoration:none;">Agrega cuentas para ver tu patrimonio neto →</a></span>';
         document.getElementById('networth-line').textContent = '';
         return;
       }
@@ -552,7 +536,7 @@
     const barW      = Math.max(barGroupW * 0.22, 4);
     const gap       = barW * 0.4;
 
-    const colors = ['#34d399', '#f87171', '#a78bfa'];
+    const colors = [getComputedStyle(document.documentElement).getPropertyValue('--c-income').trim(), '#f87171', getComputedStyle(document.documentElement).getPropertyValue('--c-savings').trim()];
     const keys   = ['income_usd', 'expenses_usd', 'savings_usd'];
 
     months.forEach((m, gi) => {
@@ -622,15 +606,13 @@
   ══════════════════════════════════════════════ */
   async function loadBudgetStatus() {
     const card  = document.getElementById('budget-card');
-    const pills = document.getElementById('budget-pills');
     try {
       const res  = await fetch(`/api/finance/budget/summary?year=${currentYear}&month=${currentMonth}`);
       if (!res.ok) {
         // D5: empty state shown in the metric card sub-label; hide the progress card
         card.style.display = 'none';
-        pills.style.display = 'none';
         document.getElementById('val-budget-sub').innerHTML =
-          '<a href="/finance/planning/" style="color:#7c6ff7;text-decoration:none;">Define tu presupuesto mensual →</a>';
+          '<a href="/finance/planning/" style="color:var(--c-primary);text-decoration:none;">Define tu presupuesto mensual →</a>';
         return;
       }
       const data = await res.json();
@@ -643,39 +625,14 @@
 
       document.getElementById('budget-actual').textContent  = `Real: ${fmtUSD(data.total_actual_usd)}`;
       document.getElementById('budget-planned').textContent = `Plan: ${fmtUSD(data.total_planned_usd)}`;
+      document.getElementById('budget-residuals').textContent =
+        `Fondos: ${fmtUSD(data.available_funds_usd)} · Residual plan: ${fmtUSD(data.planned_residual_usd)} · Residual fondos: ${fmtUSD(data.funded_residual_usd)} · Sin presupuesto: ${fmtUSD(data.unbudgeted_expenses_usd)}`;
 
       const over = data.over_budget_categories;
       document.getElementById('budget-overrun').textContent =
         over > 0 ? `⚠ ${over} categoría${over !== 1 ? 's' : ''} superó el presupuesto` : '';
 
-      // D3: 50/30/20 pills — requires income_usd from budget summary
-      const income = parseFloat(data.income_usd || 0);
-      if (income > 0) {
-        const actual = parseFloat(data.total_actual_usd || 0);
-        const pillDefs = [
-          { label: 'Necesidades', pct: 0.50 },
-          { label: 'Deseos',      pct: 0.30 },
-          { label: 'Ahorro',      pct: 0.20 },
-        ];
-        // Use actual proportionally: split actual across the three categories evenly for display
-        // (we only have total actual, not per-category splits from this endpoint)
-        const recommended = pillDefs.map(p => income * p.pct);
-        // Distribute actual proportionally to recommended weights
-        const actualSplit = pillDefs.map((p, i) => actual * p.pct);
-        pills.style.display = 'flex';
-        pills.innerHTML = pillDefs.map((p, i) => {
-          const rec = recommended[i];
-          const act = actualSplit[i];
-          const isOver = act > rec;
-          return `<div class="budget-pill ${isOver ? 'over' : 'ok'}">
-            <span class="budget-pill-label">${p.label} (${Math.round(p.pct * 100)}%)</span>
-            <span class="budget-pill-vals">${fmtUSD(act)} <span style="color:#6060a0;">/ ${fmtUSD(rec)} rec.</span></span>
-          </div>`;
-        }).join('');
-      } else {
-        pills.style.display = 'none';
-      }
-    } catch { card.style.display = 'none'; pills.style.display = 'none'; }
+    } catch { card.style.display = 'none'; }
   }
 
   /* ══════════════════════════════════════════════
@@ -845,13 +802,14 @@
         income: {badge:'badge-income', label:'Ingreso', cls:'income'},
         expense: {badge:'badge-expense', label:'Egreso', cls:'expense'},
         savings: {badge:'badge-savings', label:'Ahorro', cls:'savings'},
+        savings_withdrawal: {badge:'badge-expense', label:'Retiro de ahorro', cls:'expense'},
         exchange_out: {badge:'badge-exchange', label:'Cambio −', cls:'exchange'},
         exchange_in:  {badge:'badge-exchange', label:'Cambio +', cls:'exchange'},
       };
       el.innerHTML = data.map(tx => {
         const t   = typeMap[tx.type] || {badge:'badge-exchange', label:tx.type, cls:'exchange'};
         const desc = tx.description || tx.notes || '—';
-        const sign = ['expense','exchange_out','savings'].includes(tx.type) ? '−' : '+';
+        const sign = ['expense','exchange_out','savings_withdrawal'].includes(tx.type) ? '−' : '+';
         return `<div class="tx-row">
           <div class="tx-left">
             <span class="tx-type-badge ${t.badge}">${t.label}</span>
@@ -910,7 +868,7 @@
 
     // Draw the line
     ctx.beginPath();
-    ctx.strokeStyle = '#a78bfa';
+    ctx.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue('--c-savings').trim();
     ctx.lineWidth   = 2;
     ctx.lineJoin    = 'round';
     months.forEach((m, i) => {
@@ -947,11 +905,11 @@
       // Dot
       ctx.beginPath();
       ctx.arc(x, y, 3, 0, Math.PI * 2);
-      ctx.fillStyle = '#a78bfa';
+      ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--c-savings').trim();
       ctx.fill();
 
       // Rate label above dot (only if room)
-      ctx.fillStyle = '#a78bfa';
+      ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--c-savings').trim();
       ctx.fillText(rate.toFixed(0) + '%', x, Math.max(y - 5, padT + 8));
 
       // Month label at bottom

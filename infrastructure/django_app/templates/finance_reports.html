@@ -9,6 +9,8 @@
     .year-bar { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
     .year-bar select { background: var(--c-surface); border: 1px solid var(--c-border); color: var(--c-text); border-radius: 0.55rem; padding: 0.5rem 0.85rem; font-size: 0.92rem; outline: none; cursor: pointer; font-family: inherit; }
     .year-bar select option { background: var(--c-bg-2); }
+    .range-bar { display:flex; gap:.75rem; align-items:center; flex-wrap:wrap; }
+    .range-bar input, .range-bar select { background:var(--c-surface); border:1px solid var(--c-border); color:var(--c-text); border-radius:.55rem; padding:.5rem .7rem; font:inherit; }
 
     /* Summary cards */
     .summary-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; }
@@ -63,6 +65,15 @@
       <select id="year-select"></select>
       <button class="btn-primary" id="btn-load-report">Ver reporte</button>
     </div>
+    <div class="range-bar">
+      <label>Desde <input type="date" id="range-start"></label>
+      <label>Hasta <input type="date" id="range-end"></label>
+      <select id="range-currency"><option>USD</option><option>VES</option><option>USDT</option></select>
+      <button class="btn-primary" id="btn-load-range">Informe del periodo</button>
+      <a class="btn-secondary" id="btn-download-range" target="_blank" rel="noopener">Descargar PDF</a>
+    </div>
+    <div id="range-summary" class="empty-state" style="display:none"></div>
+    <div id="range-detail" class="table-card" style="display:none"></div>
 
     <!-- Summary cards -->
     <div id="report-body" style="display:none; display:flex; flex-direction:column; gap:1.75rem;">
@@ -122,7 +133,7 @@
 {% endblock %}
 {% block extra_script %}
 <script>
-    const currentYear = new Date().getFullYear();
+    const currentYear = caracasYearMonth().year;
     let reportData = null;
 
     // ── Populate year select ─────────────────────────────────────────
@@ -138,9 +149,57 @@
     })();
 
     document.getElementById('btn-load-report').addEventListener('click', loadReport);
+    document.getElementById('btn-load-range').addEventListener('click', loadRangeReport);
 
     // Auto-load on page open
     loadReport();
+    (function initRange() {
+      document.getElementById('range-start').value = `${currentYear}-01-01`;
+      document.getElementById('range-end').value = caracasDate();
+      updatePdfLink();
+    })();
+    ['range-start','range-end','range-currency'].forEach(id => document.getElementById(id).addEventListener('change', updatePdfLink));
+
+    function rangeParams() {
+      return new URLSearchParams({
+        start_date: document.getElementById('range-start').value,
+        end_date: document.getElementById('range-end').value,
+        currency: document.getElementById('range-currency').value,
+      });
+    }
+    function updatePdfLink() { document.getElementById('btn-download-range').href = `/api/finance/reports/range.pdf?${rangeParams()}`; }
+    async function loadRangeReport() {
+      const summary = document.getElementById('range-summary');
+      summary.style.display = 'block'; summary.textContent = 'Cargando informe del periodo...';
+      try {
+        const res = await fetch(`/api/finance/reports/range?${rangeParams()}`);
+        if (res.status === 401) { window.location.href = '/login/'; return; }
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'No se pudo cargar el periodo');
+        summary.textContent = `Periodo ${data.start_date} a ${data.end_date} (${data.currency}): ingresos ${fmt(data.total_income)}, gastos ${fmt(data.total_expenses)}, ahorros ${fmt(data.total_savings)}, neto ${fmt(data.net)}`;
+        renderRangeDetail(data);
+      } catch (err) { summary.textContent = err.message || 'Error al cargar el informe.'; }
+    }
+
+    function renderRangeDetail(data) {
+      const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+      const table = (title, headers, rows) => rows.length ? `<h3 style="padding:1rem 1rem .5rem;color:var(--c-primary);font-size:.8rem;text-transform:uppercase">${title}</h3><div class="table-wrap"><table><thead><tr>${headers.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(row => `<tr>${row.map(cell => `<td>${esc(cell)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : '';
+      const original = Object.entries(data.original_currency_totals || {}).map(([currency, values]) => [currency, fmt(values.income), fmt(values.expenses), fmt(values.savings)]);
+      const exchanges = Object.entries(data.exchange_totals || {}).map(([currency, values]) => [currency, values.outgoing, values.incoming]);
+      const budgets = (data.budget_totals || []).map(item => [item.period.replace(" to ", " al "), fmt(item.planned_usd), fmt(item.actual_usd), fmt(item.residual_usd)]);
+      const goals = (data.savings_goals || []).map(item => [item.motive, fmt(item.target_usd), fmt(item.contributed_usd), fmt(item.remaining_usd)]);
+      const accounts = (data.account_balances || []).map(item => [item.name, item.currency, item.amount, item.equivalent]);
+      const rates = (data.reference_rates || []).map(item => [financeLabel(item.source), financeLabel(item.pair), item.rate, item.observed_at]);
+      document.getElementById('range-detail').innerHTML = [
+        table('Monedas originales', ['Moneda','Ingresos','Gastos','Ahorros'], original),
+        table('Presupuesto vs real', ['Periodo','Planeado','Real','Residual'], budgets),
+        table('Metas de ahorro', ['Meta','Objetivo','Aportado','Restante'], goals),
+        table('Intercambios', ['Moneda','Saliente','Entrante'], exchanges),
+        table('Saldos de cuentas', ['Cuenta','Moneda','Monto','Equivalente'], accounts),
+        table('Tasas de referencia', ['Fuente','Par','Tasa','Observada'], rates),
+      ].join('');
+      document.getElementById('range-detail').style.display = 'block';
+    }
 
     async function loadReport() {
       const year = document.getElementById('year-select').value;
@@ -172,7 +231,7 @@
     }
 
     function fmt(val) {
-      return '$' + parseFloat(val || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      return '$' + parseFloat(val || 0).toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     }
 
     function renderReport(data) {

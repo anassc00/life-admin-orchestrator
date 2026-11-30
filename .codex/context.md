@@ -71,3 +71,15 @@ The project documentation treats LangGraph agent orchestration as an allowed exc
 inside `application/agents/`, while the strictest generic dependency checks may flag
 all external imports in `application/`. When reviewing an agent, apply the explicit
 project convention and call out this discrepancy instead of silently ignoring it.
+
+## UI stabilization decisions (2026-11-28)
+
+- All user-visible copy is Spanish; preserve the app name Life Admin and stable API
+  enum values. Presentation labels translate enums separately.
+- Registration must not seed financial data. Accounts are user-created with one
+  currency each (USD, VES, USDT); the legacy currency arrays carry the same singleton.
+- Budget creation asks for available money once; absent detailed funding allocations,
+  the manually entered budget is the available funds amount.
+- Track device acceptance in `docs/ui-stabilization.md`. Work through its blocks with
+  the owner before committing/integrating into main. Do not reset the current local
+  user or financial data again as part of routine validation.

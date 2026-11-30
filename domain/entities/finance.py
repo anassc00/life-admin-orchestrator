@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import calendar
 from datetime import date, datetime
 from decimal import Decimal
 from enum import StrEnum
@@ -29,7 +30,6 @@ class Currency(StrEnum):
     VES = "VES"
     USD = "USD"
     USDT = "USDT"
-    MXN = "MXN"
 
 
 class TransactionType(StrEnum):
@@ -38,12 +38,32 @@ class TransactionType(StrEnum):
     EXCHANGE_OUT = "exchange_out"
     EXCHANGE_IN = "exchange_in"
     SAVINGS = "savings"
+    SAVINGS_WITHDRAWAL = "savings_withdrawal"
+
+
+class BudgetPeriodType(StrEnum):
+    MONTHLY = "monthly"
+    BIWEEKLY = "biweekly"
+
+
+class BudgetFundingSource(StrEnum):
+    INCOME = "income"
+    SAVINGS = "savings"
+    RESERVE = "reserve"
+    OTHER = "other"
 
 
 class IncomeCategory(StrEnum):
     SALARY = "salary"
     PROFESSIONAL_FEES = "professional_fees"
     OTHER_PAYMENTS = "other_payments"
+
+
+class ConversionSource(StrEnum):
+    FIXED_PARITY = "fixed_parity"
+    BCV = "bcv"
+    BINANCE = "binance"
+    LEGACY_EXCHANGE_RATE = "legacy_exchange_rate"
 
 
 # --- Finance Entities ---
@@ -81,6 +101,26 @@ class Transaction(BaseModel):
     date: date
     notes: str | None = None
     related_transaction_id: UUID | None = None
+    budget_plan_id: UUID | None = None
+    savings_entry_id: UUID | None = None
+    # Immutable conversion snapshot for reporting and audit. Nullable while
+    # legacy transactions are being migrated.
+    amount_usd: Decimal | None = None
+    conversion_source: ConversionSource | None = None
+    conversion_observed_at: datetime | None = None
+
+
+class MoneyConversion(BaseModel):
+    """Immutable audit record for normalising an amount to USD."""
+
+    model_config = ConfigDict(frozen=True)
+
+    original_amount: Decimal
+    original_currency: Currency
+    amount_usd: Decimal
+    rate_to_usd: Decimal
+    source: ConversionSource
+    observed_at: datetime | None = None
 
 
 class ExpenseCategory(BaseModel):
@@ -89,6 +129,7 @@ class ExpenseCategory(BaseModel):
     id: UUID = Field(default_factory=uuid4)
     user_id: UUID
     name: str
+    parent_category_id: UUID | None = None
     is_fixed_expense: bool = False
     default_amount_usd: Decimal = Decimal("0")
 
@@ -100,7 +141,7 @@ class Invoice(BaseModel):
     user_id: UUID
     vendor: str
     amount: Decimal
-    currency: str = "MXN"
+    currency: Currency = Currency.VES
     due_date: date
     is_paid: bool = False
 
@@ -122,6 +163,11 @@ class SavingsGoal(BaseModel):
     category: SavingsGoalCategory = SavingsGoalCategory.OTHER  # SA8
 
 
+class SavingsEntryType(StrEnum):
+    CONTRIBUTION = "contribution"
+    WITHDRAWAL = "withdrawal"
+
+
 class SavingsDeposit(BaseModel):
     model_config = ConfigDict(frozen=True)
 
@@ -133,6 +179,11 @@ class SavingsDeposit(BaseModel):
     currency: Currency
     date: date
     notes: str | None = None
+    entry_type: SavingsEntryType = SavingsEntryType.CONTRIBUTION
+    amount_usd: Decimal | None = None
+    conversion_source: ConversionSource | None = None
+    conversion_observed_at: datetime | None = None
+
 
 
 class BudgetPlan(BaseModel):
@@ -142,8 +193,40 @@ class BudgetPlan(BaseModel):
     user_id: UUID
     year: int
     month: int
-    budget_usd: Decimal = Decimal("500")
-    income_usd: Decimal | None = None  # B8 — expected income for 50/30/20 rule
+    budget_usd: Decimal
+    # Legacy field name retained for migrations/API compatibility; semantically
+    # this is optional USD money available for the plan.
+    income_usd: Decimal | None = None
+    period_type: BudgetPeriodType = BudgetPeriodType.MONTHLY
+    biweekly_period: int | None = None  # 1 = days 1-15, 2 = days 16-end
+    funding_reference_year: int | None = None
+    funding_reference_month: int | None = None
+
+    def period_bounds(self) -> tuple[date, date]:
+        """Return the spending dates covered by this budget."""
+        first = date(self.year, self.month, 1)
+        last_day = calendar.monthrange(self.year, self.month)[1]
+        if self.period_type is BudgetPeriodType.MONTHLY:
+            return first, date(self.year, self.month, last_day)
+        if self.biweekly_period == 1:
+            return first, date(self.year, self.month, 15)
+        if self.biweekly_period == 2:
+            return date(self.year, self.month, 16), date(self.year, self.month, last_day)
+        raise ValueError("Selecciona primera o segunda quincena para el presupuesto.")
+
+    def includes_date(self, value: date) -> bool:
+        start, end = self.period_bounds()
+        return start <= value <= end
+
+
+class BudgetFundingAllocation(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    id: UUID = Field(default_factory=uuid4)
+    plan_id: UUID
+    amount_usd: Decimal
+    source: BudgetFundingSource
+    note: str | None = None
 
 
 class PlannedItem(BaseModel):
@@ -162,7 +245,7 @@ class Expense(BaseModel):
     user_id: UUID
     description: str
     amount: Decimal
-    currency: str = "MXN"
+    currency: Currency = Currency.VES
     category: str
     date: date
     invoice_id: UUID | None = None
@@ -203,7 +286,6 @@ class UserExchangeRate(BaseModel):
     year: int
     month: int
     usd_ves: Decimal  # VES per 1 USD
-    usd_mxn: Decimal | None = None  # MXN per 1 USD
 
 
 # F10 — Recurring / scheduled transactions
@@ -308,5 +390,7 @@ class MarketRate(BaseModel):
     id: UUID = Field(default_factory=uuid4)
     source: RateSource
     currency_pair: str  # e.g. "USD/VES", "EUR/VES"
-    rate: Decimal
+    rate: Decimal | None = None
     fetched_at: datetime
+    status: str = "success"
+    error: str | None = None

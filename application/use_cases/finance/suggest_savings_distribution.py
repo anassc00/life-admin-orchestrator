@@ -1,6 +1,6 @@
-from datetime import date
 from decimal import Decimal
 
+from application.clock import local_date
 from application.dtos.finance import GetSavingsGoalsQuery, SuggestSavingsDistributionResponse
 from domain.repositories.finance import SavingsDepositRepository, SavingsGoalRepository
 
@@ -29,7 +29,7 @@ class SuggestSavingsDistributionUseCase:
                 monthly_budget_usd=monthly_budget_usd, suggestions=[]
             )
 
-        today = date.today()
+        today = local_date()
         suggestions = []
         weights = []
 

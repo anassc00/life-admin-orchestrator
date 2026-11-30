@@ -6,7 +6,7 @@ const labels: Record<string, string> = {
   exchange_out: "Salida por intercambio", exchange_in: "Entrada por intercambio",
   income: "Ingreso", expense: "Gasto", exchange: "Intercambio",
   savings: "Ahorros", savings_withdrawal: "Retiro de ahorros",
-  salary: "Sueldo", professional_fees: "Honorarios profesionales", other_payments: "Otros pagos",
+  salary: "Sueldo", professional_fees: "Honorarios profesionales", other_payments: "Otros",
   monthly: "Mensual", biweekly: "Quincenal", reserve: "Reserva", other: "Otro",
   bcv: "BCV", bcv_usd: "BCV dólar", bcv_eur: "BCV euro",
   binance_buy: "Binance · compra", binance_sell: "Binance · venta",

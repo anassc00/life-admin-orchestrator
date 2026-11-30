@@ -73,6 +73,7 @@ from application.use_cases.finance.get_user_exchange_rate import GetUserExchange
 from application.use_cases.finance.list_recurring_transactions import (
     ListRecurringTransactionsUseCase,
 )
+from application.use_cases.finance.move_planned_item import MovePlannedItemUseCase
 from application.use_cases.finance.normalize_money_to_usd import NormalizeMoneyToUsdUseCase
 from application.use_cases.finance.process_invoice import ProcessInvoiceUseCase
 from application.use_cases.finance.register_account import RegisterAccountUseCase
@@ -83,7 +84,6 @@ from application.use_cases.finance.register_expense import RegisterExpenseUseCas
 from application.use_cases.finance.register_income import RegisterIncomeUseCase
 from application.use_cases.finance.reverse_transaction import ReverseTransactionUseCase
 from application.use_cases.finance.set_planned_item import SetPlannedItemUseCase
-from application.use_cases.finance.move_planned_item import MovePlannedItemUseCase
 from application.use_cases.finance.set_user_exchange_rate import SetUserExchangeRateUseCase
 from application.use_cases.finance.suggest_savings_distribution import (
     SuggestSavingsDistributionUseCase,
@@ -489,6 +489,7 @@ def get_net_worth_use_case() -> GetNetWorthUseCase:
     return GetNetWorthUseCase(
         account_repo=DjangoAccountRepository(),
         debt_repo=DjangoDebtRepository(),
+        market_rate_repo=DjangoMarketRateRepository(),
     )
 
 
@@ -521,6 +522,7 @@ def get_finance_dashboard_use_case() -> GetFinanceDashboardUseCase:
         budget_plan_repo=DjangoBudgetPlanRepository(),
         category_repo=DjangoExpenseCategoryRepository(),
         debt_repo=DjangoDebtRepository(),
+        market_rate_repo=DjangoMarketRateRepository(),
     )
 
 

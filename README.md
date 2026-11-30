@@ -1,6 +1,6 @@
 # Life Admin Orchestrator ![v2.0.0](https://img.shields.io/badge/version-2.0.0-7c3aed)
 
-ERP personal de finanzas construido con Clean Architecture en Django. Controla ingresos, gastos, ahorros, presupuestos y facturas en un solo lugar, con soporte multi-moneda (USD / USDT / VES / MXN). Incluye app móvil crossplatform con Expo / React Native.
+ERP personal de finanzas construido con Clean Architecture en Django. Controla ingresos, gastos, ahorros, presupuestos y facturas en un solo lugar, con soporte multi-moneda (USD / USDT / VES). Incluye app móvil crossplatform con Expo / React Native.
 
 ---
 

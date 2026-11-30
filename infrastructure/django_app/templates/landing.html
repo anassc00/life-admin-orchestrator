@@ -1,16 +1,19 @@
+{% load static %}
 <!DOCTYPE html>
 <html lang="es">
 <head>
+  <script src="/static/js/spanish-labels.js"></script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Life Admin — Orchestrator</title>
+  <link rel="stylesheet" href="{% static 'css/tokens.css' %}" />
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
     body {
       min-height: 100vh;
       font-family: 'Segoe UI', system-ui, sans-serif;
-      background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
+      background: linear-gradient(135deg, var(--c-bg-1), var(--c-brand), var(--c-bg-3));
       display: flex;
       align-items: center;
       justify-content: center;
@@ -25,9 +28,9 @@
 
     .badge {
       display: inline-block;
-      background: rgba(124, 111, 247, 0.2);
-      border: 1px solid rgba(124, 111, 247, 0.4);
-      color: #a89cf7;
+      background: var(--c-primary-dim);
+      border: 1px solid var(--c-primary-border);
+      color: var(--c-primary-light);
       font-size: 0.78rem;
       font-weight: 600;
       letter-spacing: 0.1em;
@@ -46,10 +49,10 @@
       margin-bottom: 1rem;
     }
 
-    h1 span { color: #7c6ff7; }
+    h1 span { color: var(--c-primary); }
 
     p {
-      color: #9090b0;
+      color: var(--c-text-muted);
       font-size: 1.05rem;
       line-height: 1.6;
       margin-bottom: 2.5rem;
@@ -78,14 +81,14 @@
     .btn:hover  { opacity: 0.9; }
 
     .btn-primary {
-      background: linear-gradient(135deg, #7c6ff7, #5b58e0);
-      color: #fff;
+      background: linear-gradient(135deg, var(--c-primary), var(--c-primary-hover));
+      color: var(--c-on-primary);
     }
 
     .btn-secondary {
       background: rgba(255, 255, 255, 0.07);
       border: 1px solid rgba(255, 255, 255, 0.18);
-      color: #e0e0f0;
+      color: var(--c-text);
     }
   </style>
 </head>

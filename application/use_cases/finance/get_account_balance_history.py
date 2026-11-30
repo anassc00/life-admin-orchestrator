@@ -1,6 +1,6 @@
-from datetime import date
 from decimal import Decimal
 
+from application.clock import local_date
 from application.dtos.finance import (
     AccountBalanceHistoryItem,
     AccountBalanceHistoryResponse,
@@ -28,7 +28,7 @@ class GetAccountBalanceHistoryUseCase:
         if account.user_id != query.user_id:
             raise AccountAccessForbiddenError()
 
-        today = date.today()
+        today = local_date()
         items: list[AccountBalanceHistoryItem] = []
 
         for i in range(query.months - 1, -1, -1):

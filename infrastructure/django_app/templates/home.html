@@ -1,16 +1,19 @@
+{% load static %}
 <!DOCTYPE html>
 <html lang="es">
 <head>
+  <script src="/static/js/spanish-labels.js"></script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Life Admin — Orchestrator</title>
+  <link rel="stylesheet" href="{% static 'css/tokens.css' %}" />
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
     body {
       min-height: 100vh;
       font-family: 'Segoe UI', system-ui, sans-serif;
-      background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
+      background: linear-gradient(135deg, var(--c-bg-1), var(--c-brand), var(--c-bg-3));
       display: flex;
       align-items: center;
       justify-content: center;
@@ -77,7 +80,7 @@
       font-weight: 600;
       text-transform: uppercase;
       letter-spacing: 0.06em;
-      color: #9090b0;
+      color: var(--c-text-muted);
       margin-bottom: 0.4rem;
     }
 
@@ -94,7 +97,7 @@
     }
 
     input::placeholder { color: #606080; }
-    input:focus { border-color: #7c6ff7; }
+    input:focus { border-color: var(--c-primary); }
 
     .btn {
       width: 100%;
@@ -110,14 +113,15 @@
 
     .btn:active { transform: scale(0.98); }
 
+    .btn { color: var(--c-on-primary); }
     .btn-register {
-      background: linear-gradient(135deg, #7c6ff7, #5b58e0);
-      color: #fff;
+      background: linear-gradient(135deg, var(--c-primary), var(--c-primary-hover));
+      color: var(--c-on-primary);
     }
 
     .btn-login {
-      background: linear-gradient(135deg, #1db97b, #14a36a);
-      color: #fff;
+      background: linear-gradient(135deg, var(--c-primary), var(--c-primary-hover));
+      color: var(--c-on-primary);
     }
 
     .btn:hover { opacity: 0.9; }
@@ -130,7 +134,7 @@
       display: none;
     }
 
-    .message.success { background: rgba(29, 185, 123, 0.15); color: #1db97b; border: 1px solid #1db97b55; }
+    .message.success { background: rgba(29, 185, 123, 0.15); color: var(--c-primary); border: 1px solid var(--c-income-border); }
     .message.error   { background: rgba(239, 68, 68, 0.15);  color: #f87171; border: 1px solid #f8717155; }
     .message.show    { display: block; }
   </style>
@@ -147,14 +151,10 @@
       <!-- REGISTER -->
       <div class="card">
         <h2>Crear mi administrador</h2>
-        <form id="register-form" novalidate>
+        <form id="register-form">
           <div class="form-group">
-            <label for="reg-first-name">Nombre</label>
-            <input id="reg-first-name" type="text" placeholder="Ana" required />
-          </div>
-          <div class="form-group">
-            <label for="reg-last-name">Apellido</label>
-            <input id="reg-last-name" type="text" placeholder="Santos" required />
+            <label for="reg-alias">Alias de usuario</label>
+            <input id="reg-alias" type="text" placeholder="anita" autocomplete="username" maxlength="150" required />
           </div>
           <div class="form-group">
             <label for="reg-email">Correo electrónico</label>
@@ -201,8 +201,7 @@
     document.getElementById('register-form').addEventListener('submit', async (e) => {
       e.preventDefault();
       const body = {
-        first_name: document.getElementById('reg-first-name').value.trim(),
-        last_name:  document.getElementById('reg-last-name').value.trim(),
+        alias:      document.getElementById('reg-alias').value.trim(),
         email:      document.getElementById('reg-email').value.trim(),
         password:   document.getElementById('reg-password').value,
       };
@@ -217,9 +216,9 @@
 
         if (res.status === 201) {
           showMessage('register-msg', `Bienvenido, ${data.full_name}. Cuenta creada.`, 'success');
-          e.target.reset();
+          window.location.replace('/dashboard/');
         } else {
-          showMessage('register-msg', data.detail || 'Error al registrar.', 'error');
+          showMessage('register-msg', typeof data.detail === 'string' ? data.detail : 'Revisa los datos del registro.', 'error');
         }
       } catch {
         showMessage('register-msg', 'Error de red. Intenta de nuevo.', 'error');
@@ -252,5 +251,6 @@
       }
     });
   </script>
+<script src="/static/js/password-toggle.js" defer></script>
 </body>
 </html>

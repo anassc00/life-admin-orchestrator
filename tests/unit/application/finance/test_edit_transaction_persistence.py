@@ -1,5 +1,6 @@
 from datetime import date
 from decimal import Decimal
+from types import SimpleNamespace
 from unittest.mock import MagicMock
 from uuid import uuid4
 
@@ -7,9 +8,10 @@ import pytest
 
 from application.dtos.finance import EditTransactionCommand, TransactionEditedResponse
 from application.use_cases.finance.edit_transaction import EditTransactionUseCase
-from domain.entities.finance import Transaction, TransactionType
+from domain.entities.finance import ConversionSource, Transaction, TransactionType
 from domain.entities.user import User
 from domain.exceptions.finance import (
+    ExchangePairIntegrityError,
     InvalidEditionCredentialsError,
     TransactionNotFoundError,
     UnauthorizedEditError,
@@ -70,6 +72,66 @@ class TestEditTransactionPersistence:
         assert result.notes == "Updated notes"
         self.transaction_repo.save.assert_called_once()
 
+    def test_exchange_edit_updates_both_legs_atomically_and_propagates_date(self):
+        related_id = uuid4()
+        out = Transaction(
+            id=self.transaction_id,
+            user_id=self.user_id,
+            account_id=self.account_id,
+            type=TransactionType.EXCHANGE_OUT,
+            amount=Decimal("100"),
+            currency="USD",
+            exchange_rate=Decimal("36"),
+            date=date(2025, 1, 15),
+            related_transaction_id=related_id,
+        )
+        incoming = Transaction(
+            id=related_id,
+            user_id=self.user_id,
+            account_id=uuid4(),
+            type=TransactionType.EXCHANGE_IN,
+            amount=Decimal("3600"),
+            currency="VES",
+            exchange_rate=Decimal("0.0277777778"),
+            date=date(2025, 1, 15),
+            related_transaction_id=self.transaction_id,
+        )
+        self.transaction_repo.get_by_id.side_effect = [out, incoming]
+        result = self.sut.execute(
+            EditTransactionCommand(
+                transaction_id=self.transaction_id,
+                user_id=self.user_id,
+                password="correct_password",
+                amount=Decimal("120"),
+                date="2025-02-20",
+            )
+        )
+
+        assert result.amount == Decimal("120")
+        self.transaction_repo.save_exchange_pair.assert_called_once()
+        saved_out, saved_in = self.transaction_repo.save_exchange_pair.call_args.args
+        assert saved_out.amount == Decimal("120")
+        assert saved_in.amount == Decimal("4320")
+        assert saved_out.date == saved_in.date == date(2025, 2, 20)
+
+    def test_exchange_edit_rejects_a_missing_pair(self):
+        out = self.tx.model_copy(
+            update={
+                "type": TransactionType.EXCHANGE_OUT,
+                "related_transaction_id": uuid4(),
+            }
+        )
+        self.transaction_repo.get_by_id.side_effect = [out, None]
+        with pytest.raises(ExchangePairIntegrityError):
+            self.sut.execute(
+                EditTransactionCommand(
+                    transaction_id=self.transaction_id,
+                    user_id=self.user_id,
+                    password="correct_password",
+                    amount=Decimal("120"),
+                )
+            )
+
     def test_should_update_amount_when_provided(self):
         command = EditTransactionCommand(
             transaction_id=self.transaction_id,
@@ -83,6 +145,35 @@ class TestEditTransactionPersistence:
         assert result.amount == Decimal("250.00")
         saved_tx = self.transaction_repo.save.call_args[0][0]
         assert saved_tx.amount == Decimal("250.00")
+
+    def test_recomputes_usd_snapshot_when_production_normalizer_is_configured(self):
+        normalizer = MagicMock()
+        normalizer.execute.return_value = SimpleNamespace(
+            amount_usd=Decimal("250.00"),
+            rate_to_usd=Decimal("1"),
+            source=ConversionSource.FIXED_PARITY,
+            observed_at=None,
+        )
+        sut = EditTransactionUseCase(
+            transaction_repo=self.transaction_repo,
+            user_repo=self.user_repo,
+            password_hasher=self.password_hasher,
+            money_normalizer=normalizer,
+        )
+
+        sut.execute(
+            EditTransactionCommand(
+                transaction_id=self.transaction_id,
+                user_id=self.user_id,
+                password="correct_password",
+                amount=Decimal("250.00"),
+            )
+        )
+
+        saved_tx = self.transaction_repo.save.call_args[0][0]
+        assert saved_tx.amount_usd == Decimal("250.00")
+        assert saved_tx.conversion_source is ConversionSource.FIXED_PARITY
+        normalizer.execute.assert_called_once()
 
     def test_should_update_date_when_provided(self):
         new_date = date(2025, 2, 20)

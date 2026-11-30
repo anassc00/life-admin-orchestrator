@@ -18,3 +18,14 @@ class NotificationSchema(Schema):
 class NotificationListSchema(Schema):
     notifications: list[NotificationSchema]
     unread_count: int
+
+
+class RegisterPushTokenRequest(Schema):
+    token: str
+    platform: str = "unknown"
+
+
+class PushTokenResponse(Schema):
+    token: str
+    platform: str
+    is_active: bool

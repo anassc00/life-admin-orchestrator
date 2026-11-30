@@ -1,6 +1,6 @@
-from datetime import date
 from uuid import UUID
 
+from application.clock import local_date
 from application.dtos.finance import UpcomingInvoiceItem, UpcomingInvoicesResponse
 from domain.repositories.finance import InvoiceRepository
 
@@ -12,7 +12,7 @@ class GetUpcomingInvoicesUseCase:
         self._repo = invoice_repo
 
     def execute(self, user_id: UUID) -> UpcomingInvoicesResponse:
-        today = date.today()
+        today = local_date()
         invoices = self._repo.list_unpaid_by_user(user_id)
         items = []
         for inv in invoices:

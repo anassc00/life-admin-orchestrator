@@ -83,10 +83,11 @@ class TestSafeExchangeRateGuard(TestCase):
         assert expenses == Decimal("500")  # 1000 / 2
 
     def test_monthly_totals_usd_income_zero_rate_included(self):
-        """income (base salary) with exchange_rate=0 must be included, not excluded."""
+        """Any income, including salary or extra, is included in USD totals."""
         self._tx("800", "income", "0", is_base_salary=True)
+        self._tx("200", "income", "1", is_base_salary=False)
         income, _ = self.repo.get_monthly_totals_usd(self.user_id, YEAR, MONTH)
-        assert income == Decimal("800")  # 800 / 1
+        assert income == Decimal("1000")  # 800 / 1 + 200 / 1
 
     # ── get_expenses_by_category_usd ──────────────────────────────────────
 

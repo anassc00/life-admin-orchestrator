@@ -2,6 +2,7 @@ import math
 from datetime import date
 from decimal import Decimal
 
+from application.clock import local_date
 from application.dtos.finance import GetSavingsGoalsQuery, SavingsProjectionResponse
 from domain.repositories.finance import SavingsDepositRepository, SavingsGoalRepository
 
@@ -19,7 +20,7 @@ class GetSavingsProjectionUseCase:
 
     def execute(self, query: GetSavingsGoalsQuery) -> list[SavingsProjectionResponse]:
         goals = self._goal_repo.list_by_user(query.user_id)
-        today = date.today()
+        today = local_date()
         result = []
 
         for goal in goals:

@@ -1,0 +1,1 @@
+"""Infrastructure notification delivery adapters."""

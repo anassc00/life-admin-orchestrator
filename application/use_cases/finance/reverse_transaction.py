@@ -1,8 +1,8 @@
-from datetime import date
-
+from application.clock import local_date
 from application.dtos.finance import ReverseTransactionCommand, TransactionReversedResponse
 from domain.entities.finance import Transaction, TransactionType
 from domain.exceptions.finance import (
+    ExchangePairIntegrityError,
     InvalidEditionCredentialsError,
     TransactionNotFoundError,
     TransactionReversalNotSupportedError,
@@ -11,7 +11,12 @@ from domain.exceptions.finance import (
 from domain.repositories.finance import TransactionRepository
 from domain.repositories.user import PasswordHasher, UserRepository
 
-_REVERSIBLE_TYPES = {TransactionType.INCOME, TransactionType.EXPENSE}
+_REVERSIBLE_TYPES = {
+    TransactionType.INCOME,
+    TransactionType.EXPENSE,
+    TransactionType.EXCHANGE_IN,
+    TransactionType.EXCHANGE_OUT,
+}
 _REVERSAL_MAP = {
     TransactionType.INCOME: TransactionType.EXPENSE,
     TransactionType.EXPENSE: TransactionType.INCOME,
@@ -44,6 +49,74 @@ class ReverseTransactionUseCase:
         if tx.type not in _REVERSIBLE_TYPES:
             raise TransactionReversalNotSupportedError()
 
+        if tx.type in {TransactionType.EXCHANGE_IN, TransactionType.EXCHANGE_OUT}:
+            if tx.related_transaction_id is None:
+                raise ExchangePairIntegrityError()
+            related = self._transaction_repo.get_by_id(tx.related_transaction_id)
+            if (
+                related is None
+                or related.related_transaction_id != tx.id
+                or related.user_id != tx.user_id
+                or related.type == tx.type
+            ):
+                raise ExchangePairIntegrityError()
+
+            from uuid import uuid4
+
+            selected_id = uuid4()
+            related_id = uuid4()
+            selected_type = (
+                TransactionType.EXCHANGE_IN
+                if tx.type is TransactionType.EXCHANGE_OUT
+                else TransactionType.EXCHANGE_OUT
+            )
+            related_type = (
+                TransactionType.EXCHANGE_IN
+                if related.type is TransactionType.EXCHANGE_OUT
+                else TransactionType.EXCHANGE_OUT
+            )
+            reversal_date = local_date()
+            selected_reversal = Transaction(
+                id=selected_id,
+                user_id=tx.user_id,
+                account_id=tx.account_id,
+                type=selected_type,
+                amount=tx.amount,
+                currency=tx.currency,
+                exchange_rate=related.exchange_rate,
+                date=reversal_date,
+                notes=f"Reversal of exchange {tx.id}",
+                related_transaction_id=related_id,
+            )
+            related_reversal = Transaction(
+                id=related_id,
+                user_id=related.user_id,
+                account_id=related.account_id,
+                type=related_type,
+                amount=related.amount,
+                currency=related.currency,
+                exchange_rate=tx.exchange_rate,
+                date=reversal_date,
+                notes=f"Reversal of exchange {related.id}",
+                related_transaction_id=selected_id,
+            )
+            self._transaction_repo.save_exchange_pair(
+                selected_reversal
+                if selected_type is TransactionType.EXCHANGE_OUT
+                else related_reversal,
+                related_reversal
+                if selected_type is TransactionType.EXCHANGE_OUT
+                else selected_reversal,
+            )
+            return TransactionReversedResponse(
+                original_transaction_id=tx.id,
+                reversal_transaction_id=selected_reversal.id,
+                related_reversal_transaction_id=related_reversal.id,
+                amount=selected_reversal.amount,
+                currency=selected_reversal.currency,
+                date=reversal_date,
+            )
+
         reversal = Transaction(
             user_id=tx.user_id,
             account_id=tx.account_id,
@@ -54,7 +127,7 @@ class ReverseTransactionUseCase:
             category=tx.category,
             category_id=tx.category_id,
             description=f"Reversal of {tx.id}",
-            date=date.today(),
+            date=local_date(),
             notes=f"Reversal of transaction {tx.id}",
         )
         self._transaction_repo.save(reversal)
