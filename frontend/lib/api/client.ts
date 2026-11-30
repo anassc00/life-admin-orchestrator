@@ -391,3 +391,10 @@ export async function setBudgetItem(planId: string, categoryId: string, amount: 
     method: "POST", body: JSON.stringify({ category_id: categoryId, planned_amount_usd: amount }),
   });
 }
+
+export async function moveBudgetItem(planId: string, itemId: string, destinationPlanId: string): Promise<void> {
+  await request(`/finance/budget/${planId}/items/${itemId}/move`, {
+    method: "POST",
+    body: JSON.stringify({ destination_plan_id: destinationPlanId }),
+  });
+}

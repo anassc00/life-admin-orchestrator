@@ -3,7 +3,7 @@ import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, Text
 import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect, useRouter } from "expo-router";
 
-import { createBudgetPlan, getBudgetPlan, getBudgetPlans, getMarketRates, registerExpense, setBudgetItem } from "@/lib/api/client";
+import { createBudgetPlan, getBudgetPlan, getBudgetPlans, getMarketRates, moveBudgetItem, registerExpense, setBudgetItem } from "@/lib/api/client";
 import { useAccounts, useCategories } from "@/features/finance/useFinance";
 import { caracasDate, MONTH_NAMES } from "@/lib/date";
 import { colors as c } from "@/lib/theme/tokens";
@@ -55,6 +55,8 @@ export default function PlanningScreen() {
   const [plannedAmount, setPlannedAmount] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingAmount, setEditingAmount] = useState("");
+  const [movingItem, setMovingItem] = useState<BudgetPlanDetail["items"][number] | null>(null);
+  const [destinationPlanId, setDestinationPlanId] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -111,6 +113,20 @@ export default function PlanningScreen() {
     finally { setSaving(false); }
   }
 
+  async function moveItem() {
+    if (!detail || !movingItem) return;
+    if (!destinationPlanId) {
+      setError("Selecciona un presupuesto destino.");
+      return;
+    }
+    setSaving(true); setError(null);
+    try {
+      await moveBudgetItem(detail.plan_id, movingItem.item_id, destinationPlanId);
+      setMovingItem(null); setDestinationPlanId(""); await openDetail(detail);
+    } catch (err) { setError(err instanceof Error ? err.message : "No se pudo mover la partida."); }
+    finally { setSaving(false); }
+  }
+
   function openCategoryCreator(parentId?: string) {
     router.push({ pathname: "/(app)/new-category", params: parentId ? { parentId } : {} });
   }
@@ -155,6 +171,7 @@ export default function PlanningScreen() {
         <View style={styles.itemHeader}><Text style={styles.text}>{categoryName(item.category_id, categories)}</Text><View style={styles.itemActions}>
           {item.category_id && <Pressable disabled={Number(item.actual_usd) > 0} onPress={() => { setEditingId(item.item_id); setEditingAmount(String(item.planned_usd)); }} accessibilityLabel="Editar monto"><Ionicons name="pencil" size={19} color={Number(item.actual_usd) > 0 ? c.textMuted : c.primaryLight} /></Pressable>}
           {item.category_id && <Pressable disabled={Number(item.actual_usd) > 0} onPress={() => openPayModal(item)} accessibilityLabel="Marcar como pagado"><Ionicons name="checkmark-circle-outline" size={22} color={Number(item.actual_usd) > 0 ? c.textMuted : c.income} /></Pressable>}
+          {item.category_id && <Pressable disabled={Number(item.actual_usd) > 0} onPress={() => { setMovingItem(item); setDestinationPlanId(""); setError(null); }} accessibilityLabel="Mover a otro presupuesto"><Ionicons name="swap-horizontal-outline" size={21} color={Number(item.actual_usd) > 0 ? c.textMuted : c.exchange} /></Pressable>}
         </View></View>
         {editingId === item.item_id && <View style={styles.editRow}><TextInput style={styles.smallInput} keyboardType="decimal-pad" value={editingAmount} onChangeText={setEditingAmount} /><Pressable style={styles.smallButton} onPress={() => void saveItem(item)}><Text style={styles.buttonText}>Guardar</Text></Pressable></View>}
         <Text style={styles.helper}>Previsto: {money(Number(item.planned_usd))} · Gastado: {money(Number(item.actual_usd))}</Text>
@@ -184,6 +201,7 @@ export default function PlanningScreen() {
     <Modal visible={createOpen} transparent animationType="slide" onRequestClose={() => setCreateOpen(false)}><View style={styles.modalBackdrop}><View style={styles.modal}><Text style={styles.heading}>Crear presupuesto</Text><Text style={styles.label}>Año</Text><TextInput style={styles.input} value={createYear} onChangeText={setCreateYear} keyboardType="number-pad" /><Text style={styles.label}>Mes</Text><ScrollView horizontal>{MONTH_NAMES.map((name, index) => <Pressable key={name} style={[styles.chip, createMonth === index + 1 && styles.selected]} onPress={() => setCreateMonth(index + 1)}><Text style={styles.text}>{name}</Text></Pressable>)}</ScrollView><Text style={styles.label}>Período</Text><View style={styles.wrap}>{PERIODS.map((name, index) => <Pressable key={name} style={[styles.chip, createPeriod === index && styles.selected]} onPress={() => setCreatePeriod(index)}><Text style={styles.text}>{name}</Text></Pressable>)}</View><Text style={styles.label}>Monto disponible en USD</Text><TextInput style={styles.input} value={createAmount} onChangeText={setCreateAmount} keyboardType="decimal-pad" placeholder="0.00" placeholderTextColor={c.textMuted} /><Pressable style={styles.button} onPress={() => void create()} disabled={saving}><Text style={styles.buttonText}>{saving ? "Creando…" : "Crear"}</Text></Pressable><Pressable style={styles.cancel} onPress={() => setCreateOpen(false)}><Text style={styles.link}>Cancelar</Text></Pressable></View></View></Modal>
 
     <Modal visible={Boolean(payItem)} transparent animationType="slide" onRequestClose={() => setPayItem(null)}><View style={styles.modalBackdrop}><View style={styles.modal}><Text style={styles.heading}>Confirmar pago</Text><Text style={styles.helper}>{payItem ? categoryName(payItem.category_id, categories) : ""}</Text><Text style={styles.label}>Monto presupuestado en USD</Text><TextInput style={styles.input} value={payUsd} onChangeText={setPayUsd} keyboardType="decimal-pad" /><Text style={styles.label}>Cuenta de pago</Text><ScrollView horizontal>{accounts.filter((account) => accountBalance(account) > 0).map((account) => <Pressable key={account.account_id} style={[styles.chip, payAccountId === account.account_id && styles.selected]} onPress={() => setPayAccountId(account.account_id)}><Text style={styles.text}>{account.name} ({accountCurrency(account)})</Text></Pressable>)}</ScrollView><Text style={styles.label}>Monto que se pagará en {selectedCurrency ?? "la cuenta"}</Text><TextInput style={styles.input} value={payAmount} onChangeText={setPayAmount} keyboardType="decimal-pad" placeholder="0.00" placeholderTextColor={c.textMuted} />{selectedCurrency === "VES" && bcvRate?.rate ? <Text style={styles.helper}>Tasa BCV usada: {bcvRate.rate}</Text> : null}<Pressable style={styles.button} onPress={() => void confirmPayment()} disabled={saving}><Text style={styles.buttonText}>{saving ? "Guardando…" : "Confirmar pago"}</Text></Pressable><Pressable style={styles.cancel} onPress={() => setPayItem(null)}><Text style={styles.link}>Cancelar</Text></Pressable></View></View></Modal>
+    <Modal visible={Boolean(movingItem)} transparent animationType="slide" onRequestClose={() => setMovingItem(null)}><View style={styles.modalBackdrop}><View style={styles.modal}><Text style={styles.heading}>Mover gasto planificado</Text>{error ? <Text style={styles.error}>{error}</Text> : null}<Text style={styles.helper}>{movingItem ? categoryName(movingItem.category_id, categories) : ""} · {movingItem ? money(Number(movingItem.planned_usd)) : ""}</Text><Text style={styles.label}>Presupuesto destino</Text><ScrollView>{plans.filter((plan) => plan.plan_id !== detail?.plan_id).map((plan) => <Pressable key={plan.plan_id} style={[styles.chip, destinationPlanId === plan.plan_id && styles.selected]} onPress={() => { setDestinationPlanId(plan.plan_id); setError(null); }}><Text style={styles.text}>{periodLabel(plan)}</Text></Pressable>)}{plans.filter((plan) => plan.plan_id !== detail?.plan_id).length === 0 && <Text style={styles.helper}>No hay otro presupuesto disponible.</Text>}</ScrollView><Pressable style={styles.button} onPress={() => void moveItem()} disabled={saving}><Text style={styles.buttonText}>{saving ? "Moviendo…" : "Confirmar movimiento"}</Text></Pressable><Pressable style={styles.cancel} onPress={() => setMovingItem(null)}><Text style={styles.link}>Cancelar</Text></Pressable></View></View></Modal>
     {detail ? null : <Pressable style={styles.fab} onPress={() => setCreateOpen(true)} accessibilityLabel="Crear presupuesto"><Text style={styles.fabText}>+</Text></Pressable>}
   </View>;
 }

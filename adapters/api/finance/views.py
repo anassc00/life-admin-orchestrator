@@ -52,6 +52,7 @@ from adapters.api.finance.schemas import (
     InvoiceCreatedResponseSchema,
     InvoiceProcessedResponseSchema,
     MarketRateSchema,
+    MovePlannedItemRequest,
     MonthlyFinancialSummarySchema,
     MonthlyReportResponseSchema,
     MonthlySnapshotSchema,
@@ -114,6 +115,7 @@ from application.dtos.finance import (
     GetSavingsGoalsQuery,
     GetSavingsRateQuery,
     GetTransactionsByUserQuery,
+    MovePlannedItemCommand,
     ProcessInvoiceCommand,
     RegisterAccountCommand,
     RegisterCurrencyExchangeCommand,
@@ -159,6 +161,7 @@ from domain.exceptions.finance import (
     InvoiceNotFoundError,
     MissingMarketRateError,
     NoPreviousBudgetPlanError,
+    PlannedItemAlreadyExistsError,
     PlannedItemNotFoundError,
     RecurringTransactionAccessForbiddenError,
     RecurringTransactionNotFoundError,
@@ -228,6 +231,7 @@ from infrastructure.di import (
     get_savings_projection_use_case,
     get_savings_rate_use_case,
     get_set_planned_item_use_case,
+    get_move_planned_item_use_case,
     get_set_user_exchange_rate_use_case,
     get_suggest_savings_distribution_use_case,
     get_transactions_by_user_use_case,
@@ -1424,6 +1428,39 @@ def set_planned_item(request, plan_id: UUID, payload: SetPlannedItemRequest):
         return HTTPStatus.NOT_FOUND, ErrorResponse(detail=str(exc))
     except BudgetPlanAccessForbiddenError as exc:
         return HTTPStatus.FORBIDDEN, ErrorResponse(detail=str(exc))
+
+
+@router.post(
+    "/budget/{plan_id}/items/{item_id}/move",
+    response={
+        HTTPStatus.OK: PlannedItemSchema,
+        HTTPStatus.NOT_FOUND: ErrorResponse,
+        HTTPStatus.FORBIDDEN: ErrorResponse,
+        HTTPStatus.UNPROCESSABLE_ENTITY: ErrorResponse,
+        HTTPStatus.UNAUTHORIZED: ErrorResponse,
+    },
+    summary="Move a planned item to another budget plan",
+)
+def move_planned_item(request, plan_id: UUID, item_id: UUID, payload: MovePlannedItemRequest):
+    user_id_str = request.session.get("user_id")
+    if not user_id_str:
+        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Inicia sesión para continuar.")
+    try:
+        result = get_move_planned_item_use_case().execute(
+            MovePlannedItemCommand(
+                user_id=UUID(user_id_str),
+                source_plan_id=plan_id,
+                item_id=item_id,
+                destination_plan_id=payload.destination_plan_id,
+            )
+        )
+        return HTTPStatus.OK, result.model_dump()
+    except (BudgetPlanNotFoundError, PlannedItemNotFoundError) as exc:
+        return HTTPStatus.NOT_FOUND, ErrorResponse(detail=str(exc))
+    except BudgetPlanAccessForbiddenError as exc:
+        return HTTPStatus.FORBIDDEN, ErrorResponse(detail=str(exc))
+    except PlannedItemAlreadyExistsError as exc:
+        return HTTPStatus.UNPROCESSABLE_ENTITY, ErrorResponse(detail=str(exc))
 
 
 @router.delete(

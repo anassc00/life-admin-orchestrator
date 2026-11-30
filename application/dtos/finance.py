@@ -6,10 +6,15 @@ from pydantic import BaseModel
 
 from domain.entities.finance import (
     AccountType,
+    BudgetFundingSource,
+    BudgetPeriodType,
+    ConversionSource,
     Currency,
     DebtStatus,
     DebtType,
     IncomeCategory,
+    MoneyConversion,
+    SavingsEntryType,
     TransactionType,
 )
 
@@ -68,8 +73,10 @@ class RegisterIncomeCommand(BaseModel):
     account_id: UUID
     amount: Decimal
     currency: Currency
-    exchange_rate: Decimal
     category: IncomeCategory
+    # Deprecated input kept for old clients; production DI ignores it and
+    # derives the rate from the persisted market snapshot.
+    exchange_rate: Decimal = Decimal("1")
     is_base_salary: bool = False
     date: date
     notes: str | None = None
@@ -84,6 +91,24 @@ class IncomeRegisteredResponse(BaseModel):
     notes: str | None = None
 
 
+class NormalizeMoneyToUsdCommand(BaseModel):
+    amount: Decimal
+    currency: Currency
+
+
+class NormalizedMoneyResponse(BaseModel):
+    original_amount: Decimal
+    original_currency: Currency
+    amount_usd: Decimal
+    rate_to_usd: Decimal
+    source: ConversionSource
+    observed_at: datetime | None = None
+
+    @classmethod
+    def from_conversion(cls, conversion: MoneyConversion) -> "NormalizedMoneyResponse":
+        return cls(**conversion.model_dump())
+
+
 # --- Currency Exchange ---
 
 
@@ -95,9 +120,10 @@ class RegisterCurrencyExchangeCommand(BaseModel):
     currency_out: Currency
     amount_in: Decimal
     currency_in: Currency
-    exchange_rate: Decimal
     date: date
     notes: str | None = None
+    # Deprecated input; the use case calculates the effective rate from both amounts.
+    exchange_rate: Decimal = Decimal("1")
 
 
 class CurrencyExchangeRegisteredResponse(BaseModel):
@@ -107,6 +133,7 @@ class CurrencyExchangeRegisteredResponse(BaseModel):
     currency_out: Currency
     amount_in: Decimal
     currency_in: Currency
+    exchange_rate: Decimal
 
 
 # --- Edit Transaction ---
@@ -169,6 +196,8 @@ class TransactionListItemResponse(BaseModel):
     amount: Decimal
     currency: Currency
     exchange_rate: Decimal
+    amount_usd: Decimal | None = None
+    conversion_source: str | None = None
     category: IncomeCategory | None = None
     category_id: UUID | None = None
     description: str | None = None
@@ -185,7 +214,7 @@ class CreateInvoiceCommand(BaseModel):
     user_id: UUID
     vendor: str
     amount: Decimal
-    currency: str = "MXN"
+    currency: str = "VES"
     due_date: date
 
 
@@ -218,7 +247,7 @@ class CategorizeExpenseCommand(BaseModel):
     user_id: UUID
     description: str
     amount: Decimal
-    currency: str = "MXN"
+    currency: str = "VES"
     date: date
     category: str
     invoice_id: UUID | None = None
@@ -244,7 +273,7 @@ class MonthlyFinancialSummaryResponse(BaseModel):
     total_income_usd: Decimal
     total_expenses_usd: Decimal
     total_savings_usd: Decimal
-    budget_usd: Decimal = Decimal("500")
+    budget_usd: Decimal = Decimal("0")
     balance_usd: Decimal
 
 
@@ -290,6 +319,8 @@ class SavingsDepositContributionResponse(BaseModel):
     currency: Currency
     date: date
     notes: str | None = None
+    entry_type: SavingsEntryType = SavingsEntryType.CONTRIBUTION
+    amount_usd: Decimal | None = None
 
 
 class GetSavingsGoalsQuery(BaseModel):
@@ -309,11 +340,22 @@ class DepositToSavingsCommand(BaseModel):
     notes: str | None = None
 
 
+class WithdrawFromSavingsCommand(BaseModel):
+    user_id: UUID
+    goal_id: UUID
+    account_id: UUID
+    amount: Decimal
+    currency: Currency
+    date: date
+    notes: str | None = None
+
+
 class SavingsDepositCreatedResponse(BaseModel):
     deposit_id: UUID
     goal_id: UUID
     amount: Decimal
     currency: Currency
+    entry_type: SavingsEntryType = SavingsEntryType.CONTRIBUTION
 
 
 # --- Budget Plan ---
@@ -325,6 +367,7 @@ class SavingsDepositCreatedResponse(BaseModel):
 class CreateExpenseCategoryCommand(BaseModel):
     user_id: UUID
     name: str
+    parent_category_id: UUID | None = None
     is_fixed_expense: bool = False
     default_amount_usd: Decimal = Decimal("0")
 
@@ -332,6 +375,7 @@ class CreateExpenseCategoryCommand(BaseModel):
 class ExpenseCategoryCreatedResponse(BaseModel):
     category_id: UUID
     name: str
+    parent_category_id: UUID | None = None
     is_fixed_expense: bool
     default_amount_usd: Decimal
 
@@ -343,6 +387,7 @@ class GetExpenseCategoriesQuery(BaseModel):
 class ExpenseCategoryResponse(BaseModel):
     category_id: UUID
     name: str
+    parent_category_id: UUID | None = None
     is_fixed_expense: bool
     default_amount_usd: Decimal
 
@@ -354,11 +399,27 @@ class RegisterExpenseCommand(BaseModel):
     user_id: UUID
     account_id: UUID
     category_name: str
+    category_id: UUID | None = None
     amount: Decimal
     currency: Currency
-    exchange_rate: Decimal
+    date: date
+    # Deprecated input kept for old clients; production DI ignores it.
+    exchange_rate: Decimal = Decimal("1")
+    description: str | None = None
+    budget_plan_id: UUID | None = None
+    savings_entry_id: UUID | None = None
+
+
+class UseSavingsForExpenseCommand(BaseModel):
+    user_id: UUID
+    goal_id: UUID
+    account_id: UUID
+    category_name: str
+    amount: Decimal
+    currency: Currency
     date: date
     description: str | None = None
+    notes: str | None = None
 
 
 class ExpenseRegisteredResponse(BaseModel):
@@ -435,6 +496,7 @@ class TransactionReversedResponse(BaseModel):
     amount: Decimal
     currency: Currency
     date: date
+    related_reversal_transaction_id: UUID | None = None
 
 
 # ─────────────────────────────────────────────
@@ -446,8 +508,12 @@ class CreateBudgetPlanCommand(BaseModel):
     user_id: UUID
     year: int
     month: int
-    budget_usd: Decimal = Decimal("500")
+    budget_usd: Decimal
     income_usd: Decimal | None = None  # B8
+    period_type: BudgetPeriodType = BudgetPeriodType.MONTHLY
+    biweekly_period: int | None = None
+    funding_reference_year: int | None = None
+    funding_reference_month: int | None = None
 
 
 class BudgetPlanCreatedResponse(BaseModel):
@@ -457,6 +523,36 @@ class BudgetPlanCreatedResponse(BaseModel):
     month: int
     budget_usd: Decimal
     income_usd: Decimal | None = None
+    period_type: BudgetPeriodType = BudgetPeriodType.MONTHLY
+    biweekly_period: int | None = None
+    funding_reference_year: int | None = None
+    funding_reference_month: int | None = None
+
+
+class AddBudgetFundingCommand(BaseModel):
+    user_id: UUID
+    plan_id: UUID
+    amount_usd: Decimal
+    source: BudgetFundingSource
+    note: str | None = None
+
+
+class UpdateBudgetFundingCommand(AddBudgetFundingCommand):
+    allocation_id: UUID
+
+
+class DeleteBudgetFundingCommand(BaseModel):
+    user_id: UUID
+    plan_id: UUID
+    allocation_id: UUID
+
+
+class BudgetFundingResponse(BaseModel):
+    allocation_id: UUID
+    plan_id: UUID
+    amount_usd: Decimal
+    source: BudgetFundingSource
+    note: str | None = None
 
 
 class SetPlannedItemCommand(BaseModel):
@@ -464,6 +560,13 @@ class SetPlannedItemCommand(BaseModel):
     plan_id: UUID
     category_id: UUID | None = None  # None = savings bucket
     planned_amount_usd: Decimal
+
+
+class MovePlannedItemCommand(BaseModel):
+    user_id: UUID
+    source_plan_id: UUID
+    item_id: UUID
+    destination_plan_id: UUID
 
 
 class PlannedItemResponse(BaseModel):
@@ -477,6 +580,8 @@ class GetBudgetPlanQuery(BaseModel):
     user_id: UUID
     year: int
     month: int
+    period_type: BudgetPeriodType = BudgetPeriodType.MONTHLY
+    biweekly_period: int | None = None
 
 
 class BudgetPlanItemDetailResponse(BaseModel):
@@ -497,10 +602,18 @@ class BudgetPlanDetailResponse(BaseModel):
     month: int
     budget_usd: Decimal
     income_usd: Decimal | None
+    period_type: BudgetPeriodType = BudgetPeriodType.MONTHLY
+    biweekly_period: int | None = None
+    funding_reference_year: int | None = None
+    funding_reference_month: int | None = None
+    available_funds_usd: Decimal = Decimal("0")
+    funding_allocations: list[BudgetFundingResponse] = []
     total_planned_usd: Decimal
     total_actual_usd: Decimal
+    planned_residual_usd: Decimal = Decimal("0")
+    funded_residual_usd: Decimal = Decimal("0")
+    budget_residual_usd: Decimal = Decimal("0")
     items: list[BudgetPlanItemDetailResponse]
-    rule_50_30_20: dict | None = None  # B8
 
 
 class BudgetVsActualSummaryResponse(BaseModel):
@@ -512,6 +625,11 @@ class BudgetVsActualSummaryResponse(BaseModel):
     total_actual_usd: Decimal
     pct_executed: Decimal
     over_budget_categories: int
+    available_funds_usd: Decimal = Decimal("0")
+    planned_residual_usd: Decimal = Decimal("0")
+    funded_residual_usd: Decimal = Decimal("0")
+    budget_residual_usd: Decimal = Decimal("0")
+    unbudgeted_expenses_usd: Decimal = Decimal("0")
 
 
 class DeletePlannedItemCommand(BaseModel):
@@ -675,6 +793,7 @@ class UpcomingInvoicesResponse(BaseModel):
 
 class FinanceDashboardResponse(BaseModel):
     net_worth_usd: Decimal
+    accounts: list[NetWorthBreakdownItem] = []
     monthly_summary: "MonthlyFinancialSummaryResponse"
     budget_status: "BudgetVsActualSummaryResponse | None"
     savings_overview: "SavingsDashboardResponse"
@@ -703,6 +822,41 @@ class AnnualReportResponse(BaseModel):
     peak_expense_month: int | None
     peak_savings_month: int | None
     dominant_category_by_quarter: dict[str, str | None]
+
+
+class DateRangeReportQuery(BaseModel):
+    user_id: UUID
+    start_date: date
+    end_date: date
+    currency: Currency = Currency.USD
+
+
+class DateRangeReportMonth(BaseModel):
+    year: int
+    month: int
+    income: Decimal
+    expenses: Decimal
+    savings: Decimal
+    net: Decimal
+
+
+class DateRangeReportResponse(BaseModel):
+    start_date: date
+    end_date: date
+    currency: Currency
+    total_income: Decimal
+    total_expenses: Decimal
+    total_savings: Decimal
+    net: Decimal
+    months: list[DateRangeReportMonth]
+    expenses_by_category: dict[str, Decimal] = {}
+    original_currency_totals: dict[str, dict[str, Decimal]] = {}
+    exchange_totals: dict[str, dict[str, Decimal]] = {}
+    conversion_reference: dict[str, str] = {}
+    reference_rates: list[dict[str, object]] = []
+    budget_totals: list[dict[str, str]] = []
+    savings_goals: list[dict[str, str]] = []
+    account_balances: list[dict[str, str]] = []
 
 
 class CashflowDayItem(BaseModel):

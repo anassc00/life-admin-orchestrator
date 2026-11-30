@@ -400,6 +400,10 @@ class SetPlannedItemRequest(Schema):
     planned_amount_usd: Decimal
 
 
+class MovePlannedItemRequest(Schema):
+    destination_plan_id: UUID
+
+
 class PlannedItemSchema(Schema):
     item_id: UUID
     plan_id: UUID

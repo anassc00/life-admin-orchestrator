@@ -83,6 +83,7 @@ from application.use_cases.finance.register_expense import RegisterExpenseUseCas
 from application.use_cases.finance.register_income import RegisterIncomeUseCase
 from application.use_cases.finance.reverse_transaction import ReverseTransactionUseCase
 from application.use_cases.finance.set_planned_item import SetPlannedItemUseCase
+from application.use_cases.finance.move_planned_item import MovePlannedItemUseCase
 from application.use_cases.finance.set_user_exchange_rate import SetUserExchangeRateUseCase
 from application.use_cases.finance.suggest_savings_distribution import (
     SuggestSavingsDistributionUseCase,
@@ -417,6 +418,10 @@ def get_get_budget_plan_use_case() -> GetBudgetPlanUseCase:
 
 def get_set_planned_item_use_case() -> SetPlannedItemUseCase:
     return SetPlannedItemUseCase(budget_plan_repo=DjangoBudgetPlanRepository())
+
+
+def get_move_planned_item_use_case() -> MovePlannedItemUseCase:
+    return MovePlannedItemUseCase(budget_plan_repo=DjangoBudgetPlanRepository())
 
 
 def get_budget_vs_actual_summary_use_case() -> GetBudgetVsActualSummaryUseCase:
