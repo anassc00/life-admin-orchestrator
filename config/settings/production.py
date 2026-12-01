@@ -1,9 +1,11 @@
 from .base import *  # noqa: F401, F403
+from .base import ALLOWED_HOSTS as BASE_ALLOWED_HOSTS
 
 DEBUG = False
 
-# Railway hosts, including the healthcheck host, are provided through
-# ALLOWED_HOSTS in the deployment environment.
+# Railway's internal healthcheck can use a Railway-provided host instead of
+# the public service domain configured in ALLOWED_HOSTS.
+ALLOWED_HOSTS = [*BASE_ALLOWED_HOSTS, ".railway.app"]
 
 SECURE_HSTS_SECONDS = 31536000
 SECURE_HSTS_INCLUDE_SUBDOMAINS = True
