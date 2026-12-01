@@ -2,8 +2,8 @@ from .base import *  # noqa: F401, F403
 
 DEBUG = False
 
-# Railway healthchecks send Host: healthcheck.railway.app over plain HTTP.
-ALLOWED_HOSTS = [*ALLOWED_HOSTS, "healthcheck.railway.app"]  # noqa: F405
+# Railway hosts, including the healthcheck host, are provided through
+# ALLOWED_HOSTS in the deployment environment.
 
 SECURE_HSTS_SECONDS = 31536000
 SECURE_HSTS_INCLUDE_SUBDOMAINS = True
