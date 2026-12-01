@@ -10,7 +10,6 @@ from domain.entities.finance import BudgetPeriodType, Transaction, TransactionTy
 from domain.exceptions.finance import (
     AccountAccessForbiddenError,
     AccountNotFoundError,
-    BudgetPlanDateMismatchError,
     BudgetPlanNotFoundError,
     ExpenseCategoryNotFoundError,
 )
@@ -73,8 +72,6 @@ class RegisterExpenseUseCase:
                 raise BudgetPlanNotFoundError()
             if plan.user_id != command.user_id:
                 raise AccountAccessForbiddenError()
-            if not plan.includes_date(command.date):
-                raise BudgetPlanDateMismatchError()
 
         conversion = (
             self._money_normalizer.execute(

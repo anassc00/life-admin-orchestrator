@@ -138,7 +138,6 @@ from domain.exceptions.finance import (
     BudgetFundingNotFoundError,
     BudgetPlanAccessForbiddenError,
     BudgetPlanAlreadyExistsError,
-    BudgetPlanDateMismatchError,
     BudgetPlanNotFoundError,
     DebtAlreadyPaidError,
     DebtNotFoundError,
@@ -927,7 +926,7 @@ def register_expense(request, expense_data: RegisterExpenseRequest = Body(...)):
         return HTTPStatus.NOT_FOUND, ErrorResponse(detail=str(exc))
     except MissingMarketRateError as exc:
         return HTTPStatus.UNPROCESSABLE_ENTITY, ErrorResponse(detail=str(exc))
-    except (BudgetPlanNotFoundError, BudgetPlanDateMismatchError) as exc:
+    except BudgetPlanNotFoundError as exc:
         return HTTPStatus.UNPROCESSABLE_ENTITY, ErrorResponse(detail=str(exc))
 
 
