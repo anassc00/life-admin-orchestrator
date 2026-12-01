@@ -12,6 +12,15 @@ function fmtAccountAmount(amount: string | number | undefined, currency: string)
   return `${Number(amount ?? 0).toLocaleString("es-VE", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currency}`;
 }
 
+function periodLabel(start?: string | null, end?: string | null) {
+  if (!start || !end) return "Resumen del período";
+  const format = (value: string) => new Date(`${value}T12:00:00`).toLocaleDateString("es-VE", {
+    day: "2-digit",
+    month: "long",
+  });
+  return `Período activo: ${format(start)} al ${format(end)}`;
+}
+
 function StatCard({
   label,
   value,
@@ -58,7 +67,9 @@ export default function DashboardScreen() {
         <Text style={styles.netWorthValue}>{fmt(dashboard.net_worth_usd)}</Text>
       </View>
 
-      {/* Monthly stats */}
+      <Text style={styles.sectionTitle}>{periodLabel(dashboard.monthly_summary.period_start_date, dashboard.monthly_summary.period_end_date)}</Text>
+
+      {/* Active financial period stats */}
       <View style={styles.statsRow}>
         <StatCard label="Ingresos" value={fmt(dashboard.monthly_summary.total_income_usd)} accent={c.income} />
         <StatCard label="Gastos" value={fmt(dashboard.monthly_summary.total_expenses_usd)} accent={c.expense} />

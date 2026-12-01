@@ -130,6 +130,8 @@ export interface FinanceDashboard {
     total_savings_usd: number;
     budget_usd: number;
     balance_usd: number;
+    period_start_date?: string | null;
+    period_end_date?: string | null;
   };
   budget_status: {
     plan_id: string;

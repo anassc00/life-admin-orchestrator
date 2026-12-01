@@ -60,6 +60,19 @@ class InMemorySavingsDepositRepository(SavingsDepositRepository):
             Decimal("0"),
         )
 
+    def get_savings_usd_between_dates(self, user_id: UUID, start: date, end: date) -> "Decimal":
+        from decimal import Decimal
+
+        return sum(
+            (
+                (d.amount_usd if d.amount_usd is not None else d.amount)
+                * (-1 if d.entry_type is SavingsEntryType.WITHDRAWAL else 1)
+                for d in self._store.values()
+                if d.user_id == user_id and start <= d.date <= end
+            ),
+            Decimal("0"),
+        )
+
     def get_total_deposited_usd(self, goal_id: UUID) -> "Decimal":
         from decimal import Decimal
 

@@ -265,6 +265,9 @@ class GetMonthlyFinancialSummaryQuery(BaseModel):
     user_id: UUID
     year: int
     month: int
+    income_start_date: date | None = None
+    period_start_date: date | None = None
+    period_end_date: date | None = None
 
 
 class MonthlyFinancialSummaryResponse(BaseModel):
@@ -275,6 +278,8 @@ class MonthlyFinancialSummaryResponse(BaseModel):
     total_savings_usd: Decimal
     budget_usd: Decimal = Decimal("0")
     balance_usd: Decimal
+    period_start_date: date | None = None
+    period_end_date: date | None = None
 
 
 # --- Savings Goals ---

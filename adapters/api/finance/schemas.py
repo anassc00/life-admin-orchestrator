@@ -180,6 +180,8 @@ class MonthlyFinancialSummarySchema(Schema):
     total_savings_usd: Decimal
     budget_usd: Decimal
     balance_usd: Decimal
+    period_start_date: datetime.date | None = None
+    period_end_date: datetime.date | None = None
 
 
 class CreateSavingsGoalRequest(Schema):

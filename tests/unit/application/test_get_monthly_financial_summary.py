@@ -1,3 +1,4 @@
+from datetime import date
 from decimal import Decimal
 from types import SimpleNamespace
 from unittest.mock import MagicMock
@@ -85,3 +86,30 @@ class TestGetMonthlyFinancialSummaryUseCase:
 
         assert result.budget_usd == Decimal("750")
         budget_repo.get_by_user_and_period.assert_called_once()
+
+    def test_uses_income_cycle_and_active_period_dates_when_provided(self) -> None:
+        uc, tx_repo, savings_repo = _make_uc()
+        tx_repo.get_totals_usd_between_dates.side_effect = [
+            (Decimal("500"), Decimal("999")),
+            (Decimal("999"), Decimal("120")),
+        ]
+        savings_repo.get_savings_usd_between_dates.return_value = Decimal("30")
+        user_id = uuid4()
+
+        result = uc.execute(
+            GetMonthlyFinancialSummaryQuery(
+                user_id=user_id,
+                year=2026,
+                month=12,
+                income_start_date=date(2026, 11, 16),
+                period_start_date=date(2026, 12, 1),
+                period_end_date=date(2026, 12, 15),
+            )
+        )
+
+        assert result.total_income_usd == Decimal("500")
+        assert result.total_expenses_usd == Decimal("120")
+        assert result.total_savings_usd == Decimal("30")
+        assert result.balance_usd == Decimal("350")
+        assert result.period_start_date == date(2026, 12, 1)
+        assert result.period_end_date == date(2026, 12, 15)

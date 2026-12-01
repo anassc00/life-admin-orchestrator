@@ -107,6 +107,13 @@ class TransactionRepository(ABC):
         ...
 
     @abstractmethod
+    def get_totals_usd_between_dates(
+        self, user_id: UUID, start: date, end: date
+    ) -> tuple[Decimal, Decimal]:
+        """Return (total_income_usd, expenses_usd) for an inclusive date range."""
+        ...
+
+    @abstractmethod
     def get_expenses_by_category_usd(
         self, user_id: UUID, year: int, month: int
     ) -> dict[UUID | None, Decimal]:
@@ -187,6 +194,13 @@ class SavingsDepositRepository(ABC):
     @abstractmethod
     def get_monthly_savings_usd(self, user_id: UUID, year: int, month: int) -> Decimal:
         """Return total savings deposits in USD for the given user/month."""
+        ...
+
+    @abstractmethod
+    def get_savings_usd_between_dates(
+        self, user_id: UUID, start: date, end: date
+    ) -> Decimal:
+        """Return signed savings deposits in USD for an inclusive date range."""
         ...
 
     @abstractmethod

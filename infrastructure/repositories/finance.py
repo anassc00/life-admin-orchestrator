@@ -349,6 +349,32 @@ class DjangoTransactionRepository(TransactionRepository):
             result["expenses_usd"] or Decimal("0"),
         )
 
+    def get_totals_usd_between_dates(
+        self, user_id: UUID, start: date, end: date
+    ) -> tuple[Decimal, Decimal]:
+        safe_exchange_rate = Case(
+            When(
+                Q(exchange_rate__isnull=True) | Q(exchange_rate=0),
+                then=Value(Decimal("1")),
+            ),
+            default=F("exchange_rate"),
+        )
+        usd_expr = Coalesce(
+            F("amount_usd"),
+            ExpressionWrapper(
+                F("amount") / safe_exchange_rate,
+                output_field=DjDecimalField(max_digits=18, decimal_places=6),
+            ),
+            output_field=DjDecimalField(max_digits=18, decimal_places=6),
+        )
+        result = TransactionModel.objects.filter(
+            user_id=user_id, date__range=(start, end)
+        ).aggregate(
+            income_usd=Sum(usd_expr, filter=Q(type=TransactionType.INCOME.value)),
+            expenses_usd=Sum(usd_expr, filter=Q(type=TransactionType.EXPENSE.value)),
+        )
+        return result["income_usd"] or Decimal("0"), result["expenses_usd"] or Decimal("0")
+
     def get_expenses_by_category_usd(
         self, user_id: UUID, year: int, month: int
     ) -> dict[UUID | None, Decimal]:
@@ -744,6 +770,25 @@ class DjangoSavingsDepositRepository(SavingsDepositRepository):
             user_id=user_id,
             date__year=year,
             date__month=month,
+        ).aggregate(total=Sum(signed_amount))
+        return result["total"] or Decimal("0")
+
+    def get_savings_usd_between_dates(
+        self, user_id: UUID, start: date, end: date
+    ) -> Decimal:
+        signed_amount = Case(
+            When(
+                entry_type=SavingsEntryType.WITHDRAWAL.value,
+                then=ExpressionWrapper(
+                    Coalesce(F("amount_usd"), F("amount")) * Value(Decimal("-1")),
+                    output_field=DjDecimalField(max_digits=18, decimal_places=6),
+                ),
+            ),
+            default=Coalesce(F("amount_usd"), F("amount")),
+            output_field=DjDecimalField(max_digits=18, decimal_places=6),
+        )
+        result = SavingsDepositModel.objects.filter(
+            user_id=user_id, date__range=(start, end)
         ).aggregate(total=Sum(signed_amount))
         return result["total"] or Decimal("0")
 

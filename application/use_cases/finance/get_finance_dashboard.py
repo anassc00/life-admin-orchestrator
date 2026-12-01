@@ -1,3 +1,5 @@
+import calendar
+from datetime import date
 from uuid import UUID
 
 from application.clock import local_date
@@ -63,9 +65,28 @@ class GetFinanceDashboardUseCase:
         today = local_date()
         year, month = today.year, today.month
 
+        if today.day <= 15:
+            period_start = date(year, month, 1)
+            period_end = date(year, month, 15)
+            previous_year, previous_month = (year - 1, 12) if month == 1 else (year, month - 1)
+            income_start = date(
+                previous_year, previous_month, 16
+            )
+        else:
+            period_start = date(year, month, 16)
+            period_end = date(year, month, calendar.monthrange(year, month)[1])
+            income_start = date(year, month, 1)
+
         net_worth = self._net_worth_uc.execute(user_id)
         monthly_summary = self._summary_uc.execute(
-            GetMonthlyFinancialSummaryQuery(user_id=user_id, year=year, month=month)
+            GetMonthlyFinancialSummaryQuery(
+                user_id=user_id,
+                year=year,
+                month=month,
+                income_start_date=income_start,
+                period_start_date=period_start,
+                period_end_date=period_end,
+            )
         )
         savings_overview = self._savings_dashboard_uc.execute(GetSavingsGoalsQuery(user_id=user_id))
         upcoming_invoices = self._invoices_uc.execute(user_id)
