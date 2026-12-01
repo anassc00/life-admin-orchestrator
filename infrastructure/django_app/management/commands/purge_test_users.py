@@ -209,7 +209,7 @@ class Command(BaseCommand):
         if not confirmed:
             self.stdout.write(
                 self.style.WARNING(
-                    "\nDRY RUN — nothing was deleted. " "Re-run with --confirm to execute."
+                    "\nDRY RUN — nothing was deleted. Re-run with --confirm to execute."
                 )
             )
             return

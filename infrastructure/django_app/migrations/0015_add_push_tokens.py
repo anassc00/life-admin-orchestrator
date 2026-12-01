@@ -10,7 +10,12 @@ class Migration(migrations.Migration):
         migrations.CreateModel(
             name="PushTokenModel",
             fields=[
-                ("id", models.UUIDField(default=uuid.uuid4, editable=False, primary_key=True, serialize=False)),
+                (
+                    "id",
+                    models.UUIDField(
+                        default=uuid.uuid4, editable=False, primary_key=True, serialize=False
+                    ),
+                ),
                 ("user_id", models.UUIDField(db_index=True)),
                 ("token", models.CharField(max_length=512, unique=True)),
                 ("platform", models.CharField(default="unknown", max_length=20)),
@@ -20,7 +25,11 @@ class Migration(migrations.Migration):
             ],
             options={
                 "db_table": "push_tokens",
-                "indexes": [models.Index(fields=["user_id", "is_active"], name="push_tokens_user_active_idx")],
+                "indexes": [
+                    models.Index(
+                        fields=["user_id", "is_active"], name="push_tokens_user_active_idx"
+                    )
+                ],
             },
         ),
     ]

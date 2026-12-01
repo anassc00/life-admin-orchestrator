@@ -79,18 +79,28 @@ def test_date_range_report_keeps_exchange_movements_separate() -> None:
     tx_repo = MagicMock()
     tx_repo.list_by_user.return_value = [
         Transaction(
-            user_id=user_id, account_id=uuid4(), type=TransactionType.EXCHANGE_OUT,
-            amount=Decimal("100"), currency=Currency.USD, exchange_rate=Decimal("1"),
+            user_id=user_id,
+            account_id=uuid4(),
+            type=TransactionType.EXCHANGE_OUT,
+            amount=Decimal("100"),
+            currency=Currency.USD,
+            exchange_rate=Decimal("1"),
             date=date(2026, 11, 5),
         ),
         Transaction(
-            user_id=user_id, account_id=uuid4(), type=TransactionType.EXCHANGE_IN,
-            amount=Decimal("36000"), currency=Currency.VES, exchange_rate=Decimal("360"),
+            user_id=user_id,
+            account_id=uuid4(),
+            type=TransactionType.EXCHANGE_IN,
+            amount=Decimal("36000"),
+            currency=Currency.VES,
+            exchange_rate=Decimal("360"),
             date=date(2026, 11, 5),
         ),
     ]
     result = GenerateDateRangeReportUseCase(tx_repo, MagicMock()).execute(
-        DateRangeReportQuery(user_id=user_id, start_date=date(2026, 11, 1), end_date=date(2026, 11, 30))
+        DateRangeReportQuery(
+            user_id=user_id, start_date=date(2026, 11, 1), end_date=date(2026, 11, 30)
+        )
     )
     assert result.total_income == Decimal("0")
     assert result.exchange_totals["USD"]["outgoing"] == Decimal("100")
@@ -129,12 +139,22 @@ def test_date_range_report_goal_balance_includes_history_before_range() -> None:
     user_id = uuid4()
     goal = SavingsGoal(user_id=user_id, motive="Desk", target_amount_usd=Decimal("500"))
     prior = SavingsDeposit(
-        user_id=user_id, goal_id=goal.id, account_id=uuid4(), amount=Decimal("200"),
-        currency=Currency.USD, date=date(2026, 1, 15), amount_usd=Decimal("200"),
+        user_id=user_id,
+        goal_id=goal.id,
+        account_id=uuid4(),
+        amount=Decimal("200"),
+        currency=Currency.USD,
+        date=date(2026, 1, 15),
+        amount_usd=Decimal("200"),
     )
     current = SavingsDeposit(
-        user_id=user_id, goal_id=goal.id, account_id=uuid4(), amount=Decimal("50"),
-        currency=Currency.USD, date=date(2026, 11, 10), amount_usd=Decimal("50"),
+        user_id=user_id,
+        goal_id=goal.id,
+        account_id=uuid4(),
+        amount=Decimal("50"),
+        currency=Currency.USD,
+        date=date(2026, 11, 10),
+        amount_usd=Decimal("50"),
         entry_type=SavingsEntryType.WITHDRAWAL,
     )
     goal_repo = MagicMock()
@@ -144,7 +164,9 @@ def test_date_range_report_goal_balance_includes_history_before_range() -> None:
     result = GenerateDateRangeReportUseCase(
         MagicMock(), MagicMock(), goal_repo=goal_repo, deposit_repo=deposit_repo
     ).execute(
-        DateRangeReportQuery(user_id=user_id, start_date=date(2026, 11, 1), end_date=date(2026, 11, 30))
+        DateRangeReportQuery(
+            user_id=user_id, start_date=date(2026, 11, 1), end_date=date(2026, 11, 30)
+        )
     )
     assert result.savings_goals[0]["contributed_usd"] == "150"
     assert result.savings_goals[0]["remaining_usd"] == "350"
@@ -177,9 +199,7 @@ def test_date_range_report_budget_totals_include_unlinked_period_expenses() -> N
         PlannedItem(plan_id=plan.id, category_id=None, planned_amount_usd=Decimal("500"))
     ]
 
-    result = GenerateDateRangeReportUseCase(
-        tx_repo, MagicMock(), budget_repo=budget_repo
-    ).execute(
+    result = GenerateDateRangeReportUseCase(tx_repo, MagicMock(), budget_repo=budget_repo).execute(
         DateRangeReportQuery(
             user_id=user_id,
             start_date=date(2026, 11, 1),

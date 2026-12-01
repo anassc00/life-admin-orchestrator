@@ -10,9 +10,7 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name="transactionmodel",
             name="amount_usd",
-            field=models.DecimalField(
-                blank=True, decimal_places=6, max_digits=18, null=True
-            ),
+            field=models.DecimalField(blank=True, decimal_places=6, max_digits=18, null=True),
         ),
         migrations.AddField(
             model_name="transactionmodel",

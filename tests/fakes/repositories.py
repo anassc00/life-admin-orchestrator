@@ -83,7 +83,9 @@ class InMemorySavingsDepositRepository(SavingsDepositRepository):
         for d in self._store.values():
             if d.user_id == user_id and d.date.year == year and d.date.month == month:
                 amount = d.amount_usd if d.amount_usd is not None else d.amount
-                totals[d.goal_id] += amount * (-1 if d.entry_type is SavingsEntryType.WITHDRAWAL else 1)
+                totals[d.goal_id] += amount * (
+                    -1 if d.entry_type is SavingsEntryType.WITHDRAWAL else 1
+                )
         return list(totals.items())
 
 

@@ -186,7 +186,12 @@ def render_date_range_report_pdf(report: DateRangeReportResponse) -> bytes:
         rate_rows = [["Fuente", "Par", "Tasa", "Fecha de consulta"]]
         rate_rows.extend(
             [
-                [_label(item["source"]), _label(item["pair"]), _rate(item["rate"]), item["observed_at"]]
+                [
+                    _label(item["source"]),
+                    _label(item["pair"]),
+                    _rate(item["rate"]),
+                    item["observed_at"],
+                ]
                 for item in report.reference_rates
             ]
         )

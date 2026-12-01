@@ -64,9 +64,5 @@ def get_budget_cash_used_usd(
         amount_usd = tx.amount_usd
         if amount_usd is None:
             amount_usd = tx.amount / (tx.exchange_rate or Decimal("1"))
-        total += (
-            -amount_usd
-            if tx.type is TransactionType.SAVINGS_WITHDRAWAL
-            else amount_usd
-        )
+        total += -amount_usd if tx.type is TransactionType.SAVINGS_WITHDRAWAL else amount_usd
     return total

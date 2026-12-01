@@ -195,9 +195,7 @@ def get_register_income_use_case() -> RegisterIncomeUseCase:
     return RegisterIncomeUseCase(
         account_repo=DjangoAccountRepository(),
         transaction_repo=DjangoTransactionRepository(),
-        money_normalizer=NormalizeMoneyToUsdUseCase(
-            market_rate_repo=DjangoMarketRateRepository()
-        ),
+        money_normalizer=NormalizeMoneyToUsdUseCase(market_rate_repo=DjangoMarketRateRepository()),
     )
 
 
@@ -214,9 +212,7 @@ def get_edit_transaction_use_case() -> EditTransactionUseCase:
         user_repo=DjangoUserRepository(),
         password_hasher=DjangoPasswordHasher(),
         account_repo=DjangoAccountRepository(),
-        money_normalizer=NormalizeMoneyToUsdUseCase(
-            market_rate_repo=DjangoMarketRateRepository()
-        ),
+        money_normalizer=NormalizeMoneyToUsdUseCase(market_rate_repo=DjangoMarketRateRepository()),
     )
 
 
@@ -231,9 +227,7 @@ def get_process_invoice_use_case() -> ProcessInvoiceUseCase:
         invoice_repo=DjangoInvoiceRepository(),
         transaction_repo=DjangoTransactionRepository(),
         account_repo=DjangoAccountRepository(),
-        money_normalizer=NormalizeMoneyToUsdUseCase(
-            market_rate_repo=DjangoMarketRateRepository()
-        ),
+        money_normalizer=NormalizeMoneyToUsdUseCase(market_rate_repo=DjangoMarketRateRepository()),
         atomic_context=transaction.atomic,
     )
 
@@ -258,9 +252,7 @@ def get_register_expense_use_case() -> RegisterExpenseUseCase:
         account_repo=DjangoAccountRepository(),
         category_repo=DjangoExpenseCategoryRepository(),
         transaction_repo=DjangoTransactionRepository(),
-        money_normalizer=NormalizeMoneyToUsdUseCase(
-            market_rate_repo=DjangoMarketRateRepository()
-        ),
+        money_normalizer=NormalizeMoneyToUsdUseCase(market_rate_repo=DjangoMarketRateRepository()),
         budget_plan_repo=DjangoBudgetPlanRepository(),
     )
 
@@ -293,9 +285,7 @@ def get_deposit_to_savings_use_case() -> DepositToSavingsUseCase:
         transaction_repo=DjangoTransactionRepository(),
         account_repo=DjangoAccountRepository(),
         atomic_context=transaction.atomic,
-        money_normalizer=NormalizeMoneyToUsdUseCase(
-            market_rate_repo=DjangoMarketRateRepository()
-        ),
+        money_normalizer=NormalizeMoneyToUsdUseCase(market_rate_repo=DjangoMarketRateRepository()),
     )
 
 
@@ -308,9 +298,7 @@ def get_withdraw_from_savings_use_case() -> WithdrawFromSavingsUseCase:
         transaction_repo=DjangoTransactionRepository(),
         account_repo=DjangoAccountRepository(),
         atomic_context=transaction.atomic,
-        money_normalizer=NormalizeMoneyToUsdUseCase(
-            market_rate_repo=DjangoMarketRateRepository()
-        ),
+        money_normalizer=NormalizeMoneyToUsdUseCase(market_rate_repo=DjangoMarketRateRepository()),
     )
 
 
@@ -592,9 +580,7 @@ def get_execute_recurring_transactions_use_case() -> ExecuteRecurringTransaction
         rt_repo=DjangoRecurringTransactionRepository(),
         transaction_repo=DjangoTransactionRepository(),
         account_repo=DjangoAccountRepository(),
-        money_normalizer=NormalizeMoneyToUsdUseCase(
-            market_rate_repo=DjangoMarketRateRepository()
-        ),
+        money_normalizer=NormalizeMoneyToUsdUseCase(market_rate_repo=DjangoMarketRateRepository()),
     )
 
 

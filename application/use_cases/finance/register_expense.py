@@ -64,9 +64,7 @@ class RegisterExpenseUseCase:
             ]
             # A biweekly plan is more specific than a monthly plan when both
             # cover the date; this keeps the UI flow automatic and predictable.
-            matching_plans.sort(
-                key=lambda plan: plan.period_type is BudgetPeriodType.MONTHLY
-            )
+            matching_plans.sort(key=lambda plan: plan.period_type is BudgetPeriodType.MONTHLY)
             selected_plan_id = matching_plans[0].id if matching_plans else None
 
         if selected_plan_id is not None and self._budget_plan_repo is not None:

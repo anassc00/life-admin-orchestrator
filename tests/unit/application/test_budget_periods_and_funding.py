@@ -106,8 +106,6 @@ def test_update_and_delete_budget_funding_are_user_scoped() -> None:
     repo.save_funding_allocation.assert_called_once()
 
     DeleteBudgetFundingUseCase(repo).execute(
-        DeleteBudgetFundingCommand(
-            user_id=user_id, plan_id=plan.id, allocation_id=allocation.id
-        )
+        DeleteBudgetFundingCommand(user_id=user_id, plan_id=plan.id, allocation_id=allocation.id)
     )
     repo.delete_funding_allocation.assert_called_once_with(allocation.id)

@@ -31,6 +31,7 @@ def process_finance_document_task(self, raw_document: str) -> dict:
 def generate_recurring_transactions_task() -> dict:
     """F10 — Daily task: generate transactions for all due recurring definitions."""
     from application.clock import local_date
+
     uc = get_execute_recurring_transactions_use_case()
     created, skipped = uc.execute(local_date())
     return {"created": created, "skipped": skipped}

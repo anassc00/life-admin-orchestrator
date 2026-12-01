@@ -58,7 +58,11 @@ class ProcessInvoiceUseCase:
         paid_invoice = invoice.mark_as_paid()
         invoice_currency = Currency(invoice.currency)
         conversion = None
-        if self._money_normalizer and invoice_currency in (Currency.VES, Currency.USD, Currency.USDT):
+        if self._money_normalizer and invoice_currency in (
+            Currency.VES,
+            Currency.USD,
+            Currency.USDT,
+        ):
             conversion = self._money_normalizer.execute(
                 NormalizeMoneyToUsdCommand(
                     amount=invoice.amount,

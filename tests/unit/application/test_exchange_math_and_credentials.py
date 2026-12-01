@@ -111,9 +111,7 @@ class TestRegisterCurrencyExchangeComputedRate:
 
     def test_rejects_zero_received_amount(self):
         uc, tx_repo, user_id, out_id, in_id = _make_exchange_uc()
-        cmd = _exchange_command(
-            Decimal("100"), Decimal("0"), Decimal("36"), user_id, out_id, in_id
-        )
+        cmd = _exchange_command(Decimal("100"), Decimal("0"), Decimal("36"), user_id, out_id, in_id)
         with pytest.raises(InvalidCurrencyExchangeError):
             uc.execute(cmd)
         tx_repo.save_exchange_pair.assert_not_called()

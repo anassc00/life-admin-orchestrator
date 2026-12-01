@@ -69,7 +69,10 @@ class DepositToSavingsUseCase:
             raise AccountAccessForbiddenError()
         if command.currency not in account.supported_currencies:
             raise SavingsDepositCurrencyError()
-        if isinstance(account.current_balance, dict) and command.currency.value in account.current_balance:
+        if (
+            isinstance(account.current_balance, dict)
+            and command.currency.value in account.current_balance
+        ):
             available = Decimal(account.current_balance.get(command.currency.value, "0"))
             if available < command.amount:
                 raise InvalidMoneyAmountError()
@@ -123,7 +126,13 @@ class DepositToSavingsUseCase:
                 all_deposits = self._deposit_repo.list_by_goal(goal.id)
                 total_usd = sum(
                     (
-                        (d.amount_usd if d.amount_usd is not None else d.amount if d.currency in (Currency.USD, Currency.USDT) else Decimal("0"))
+                        (
+                            d.amount_usd
+                            if d.amount_usd is not None
+                            else d.amount
+                            if d.currency in (Currency.USD, Currency.USDT)
+                            else Decimal("0")
+                        )
                         * (-1 if d.entry_type is SavingsEntryType.WITHDRAWAL else 1)
                         for d in all_deposits
                     ),

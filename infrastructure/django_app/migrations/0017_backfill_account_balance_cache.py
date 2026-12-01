@@ -33,14 +33,10 @@ def backfill_account_balance_cache(apps, schema_editor):
             # transactions are linked through savings_entry_id and are
             # already included above, so they are skipped here.
             linked_savings_ids = {
-                row["savings_entry_id"]
-                for row in rows
-                if row["savings_entry_id"] is not None
+                row["savings_entry_id"] for row in rows if row["savings_entry_id"] is not None
             }
             unmatched_legacy_transactions = [
-                row
-                for row in rows
-                if row["type"] == "savings" and row["savings_entry_id"] is None
+                row for row in rows if row["type"] == "savings" and row["savings_entry_id"] is None
             ]
             legacy_savings = savings_deposit_model.objects.filter(
                 account_id=account.id,
@@ -57,8 +53,7 @@ def backfill_account_balance_cache(apps, schema_editor):
                     (
                         index
                         for index, row in enumerate(unmatched_legacy_transactions)
-                        if row["amount"] == deposit.amount
-                        and row["date"] == deposit.date
+                        if row["amount"] == deposit.amount and row["date"] == deposit.date
                     ),
                     None,
                 )

@@ -185,7 +185,6 @@ class SavingsDeposit(BaseModel):
     conversion_observed_at: datetime | None = None
 
 
-
 class BudgetPlan(BaseModel):
     model_config = ConfigDict(frozen=True)
 

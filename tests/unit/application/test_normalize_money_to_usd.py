@@ -18,9 +18,7 @@ class FakeMarketRateRepository(MarketRateRepository):
         self.rates.append(rate)
 
     def get_latest(self, source: RateSource, currency_pair: str) -> MarketRate | None:
-        matches = [
-            r for r in self.rates if r.source == source and r.currency_pair == currency_pair
-        ]
+        matches = [r for r in self.rates if r.source == source and r.currency_pair == currency_pair]
         return max(matches, key=lambda r: r.fetched_at) if matches else None
 
     def list_latest_all(self) -> list[MarketRate]:

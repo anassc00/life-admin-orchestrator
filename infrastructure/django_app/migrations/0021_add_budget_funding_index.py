@@ -4,14 +4,15 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('life_admin', '0020_enforce_supported_currencies'),
+        ("life_admin", "0020_enforce_supported_currencies"),
     ]
 
     operations = [
         migrations.AddIndex(
-            model_name='budgetfundingallocationmodel',
-            index=models.Index(fields=['plan', 'created_at'], name='budget_fund_plan_id_f885aa_idx'),
+            model_name="budgetfundingallocationmodel",
+            index=models.Index(
+                fields=["plan", "created_at"], name="budget_fund_plan_id_f885aa_idx"
+            ),
         ),
     ]

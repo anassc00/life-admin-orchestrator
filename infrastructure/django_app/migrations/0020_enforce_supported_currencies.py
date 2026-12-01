@@ -29,18 +29,18 @@ def reject_unsupported_currencies(apps, schema_editor):
             invalid[model._meta.db_table] = unsupported
 
     exchange_rate_model = apps.get_model("life_admin", "UserExchangeRateModel")
-    old_manual_rates = exchange_rate_model.objects.using(database).filter(
-        usd_mxn__isnull=False
-    ).count()
+    old_manual_rates = (
+        exchange_rate_model.objects.using(database).filter(usd_mxn__isnull=False).count()
+    )
     if old_manual_rates:
         invalid["user_exchange_rates.manual_currency_rates"] = [
             f"{old_manual_rates} non-empty records"
         ]
 
     account_model = apps.get_model("life_admin", "AccountModel")
-    for account_id, supported, defaults, balances in account_model.objects.using(database).values_list(
-        "id", "supported_currencies", "default_currencies", "balance_cache"
-    ):
+    for account_id, supported, defaults, balances in account_model.objects.using(
+        database
+    ).values_list("id", "supported_currencies", "default_currencies", "balance_cache"):
         invalid_values = set(supported or ()) | set(defaults or ()) | set((balances or {}).keys())
         invalid_values -= set(SUPPORTED_CURRENCIES)
         if invalid_values:

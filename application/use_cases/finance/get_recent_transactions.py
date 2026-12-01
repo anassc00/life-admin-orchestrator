@@ -20,9 +20,7 @@ class GetRecentTransactionsUseCase:
                 currency=tx.currency,
                 exchange_rate=tx.exchange_rate,
                 amount_usd=tx.amount_usd,
-                conversion_source=(
-                    tx.conversion_source.value if tx.conversion_source else None
-                ),
+                conversion_source=(tx.conversion_source.value if tx.conversion_source else None),
                 category=tx.category,
                 category_id=tx.category_id,
                 description=tx.description,

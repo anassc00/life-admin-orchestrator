@@ -1233,7 +1233,10 @@ class DjangoMarketRateRepository(MarketRateRepository):
         try:
             record = (
                 MarketRateModel.objects.filter(
-                    source=source.value, currency_pair=currency_pair, status="success", rate__isnull=False
+                    source=source.value,
+                    currency_pair=currency_pair,
+                    status="success",
+                    rate__isnull=False,
                 )
                 .order_by("-fetched_at")
                 .first()

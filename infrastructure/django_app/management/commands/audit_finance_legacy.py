@@ -51,9 +51,9 @@ class Command(BaseCommand):
 
         transactions = TransactionModel.objects.all()
         savings = SavingsDepositModel.objects.all()
-        linked_savings_ids = transactions.filter(
-            savings_entry_id__isnull=False
-        ).values_list("savings_entry_id", flat=True)
+        linked_savings_ids = transactions.filter(savings_entry_id__isnull=False).values_list(
+            "savings_entry_id", flat=True
+        )
         report = {
             "migrations": {
                 "restructuring": {
@@ -65,9 +65,9 @@ class Command(BaseCommand):
             "transactions": {
                 "total": transactions.count(),
                 "missing_amount_usd": transactions.filter(amount_usd__isnull=True).count(),
-                "ves_missing_rate": transactions.filter(currency="VES", amount_usd__isnull=True).filter(
-                    Q(exchange_rate__isnull=True) | Q(exchange_rate__lte=0)
-                ).count(),
+                "ves_missing_rate": transactions.filter(currency="VES", amount_usd__isnull=True)
+                .filter(Q(exchange_rate__isnull=True) | Q(exchange_rate__lte=0))
+                .count(),
                 "unsupported_currency": transactions.exclude(
                     currency__in=["VES", "USD", "USDT"]
                 ).count(),
@@ -129,7 +129,9 @@ class Command(BaseCommand):
             },
             "categories": {
                 "total": ExpenseCategoryModel.objects.count(),
-                "top_level": ExpenseCategoryModel.objects.filter(parent_category_id__isnull=True).count(),
+                "top_level": ExpenseCategoryModel.objects.filter(
+                    parent_category_id__isnull=True
+                ).count(),
             },
         }
         if options["as_json"]:

@@ -73,9 +73,7 @@ class TestGetMonthlyFinancialSummaryUseCase:
         budget_repo = MagicMock()
         tx_repo.get_monthly_totals_usd.return_value = (Decimal("1000"), Decimal("200"))
         savings_repo.get_monthly_savings_usd.return_value = Decimal("100")
-        budget_repo.get_by_user_and_period.return_value = SimpleNamespace(
-            budget_usd=Decimal("750")
-        )
+        budget_repo.get_by_user_and_period.return_value = SimpleNamespace(budget_usd=Decimal("750"))
 
         uc = GetMonthlyFinancialSummaryUseCase(
             transaction_repo=tx_repo,

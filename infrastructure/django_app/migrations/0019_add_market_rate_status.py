@@ -8,9 +8,7 @@ class Migration(migrations.Migration):
         migrations.AlterField(
             model_name="marketratemodel",
             name="rate",
-            field=models.DecimalField(
-                blank=True, decimal_places=6, max_digits=20, null=True
-            ),
+            field=models.DecimalField(blank=True, decimal_places=6, max_digits=20, null=True),
         ),
         migrations.AddField(
             model_name="marketratemodel",

@@ -15,6 +15,7 @@ from uuid import uuid4
 
 from django.test import TestCase
 
+from application.clock import local_date
 from infrastructure.django_app.models.finance import AccountModel, TransactionModel
 from infrastructure.repositories.finance import DjangoTransactionRepository
 
@@ -114,7 +115,7 @@ class TestSafeExchangeRateGuard(TestCase):
 
     def test_monthly_series_zero_rate_does_not_raise(self):
         """exchange_rate=0 in the current month must not raise DB division-by-zero."""
-        today = date.today()
+        today = local_date()
         self._tx("150", "expense", "0", tx_date=today)
         result = self.repo.get_monthly_series(self.user_id, months=1)
         assert len(result) == 1
@@ -122,7 +123,7 @@ class TestSafeExchangeRateGuard(TestCase):
 
     def test_monthly_series_zero_rate_row_is_included(self):
         """Row with exchange_rate=0 must not be silently excluded from the series."""
-        today = date.today()
+        today = local_date()
         self._tx("100", "expense", "1", tx_date=today)
         self._tx("50", "expense", "0", tx_date=today)
         result = self.repo.get_monthly_series(self.user_id, months=1)
@@ -130,7 +131,7 @@ class TestSafeExchangeRateGuard(TestCase):
 
     def test_monthly_series_normal_rate_still_applied(self):
         """Normal exchange_rate must still be divided correctly in the series."""
-        today = date.today()
+        today = local_date()
         self._tx("600", "income", "3", tx_date=today)
         result = self.repo.get_monthly_series(self.user_id, months=1)
         assert result[0]["income_usd"] == Decimal("200")  # 600 / 3

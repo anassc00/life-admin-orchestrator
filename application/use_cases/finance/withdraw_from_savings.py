@@ -77,7 +77,13 @@ class WithdrawFromSavingsUseCase:
         amount_usd = conversion.amount_usd if conversion else command.amount
         current_usd = sum(
             (
-                (entry.amount_usd if entry.amount_usd is not None else entry.amount if entry.currency in ("USD", "USDT") else Decimal("0"))
+                (
+                    entry.amount_usd
+                    if entry.amount_usd is not None
+                    else entry.amount
+                    if entry.currency in ("USD", "USDT")
+                    else Decimal("0")
+                )
                 * (-1 if entry.entry_type is SavingsEntryType.WITHDRAWAL else 1)
                 for entry in self._deposit_repo.list_by_goal(goal.id)
             ),

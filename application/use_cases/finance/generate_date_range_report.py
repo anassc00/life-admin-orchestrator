@@ -22,7 +22,15 @@ from domain.repositories.finance import (
 class GenerateDateRangeReportUseCase:
     MAX_DAYS = 366
 
-    def __init__(self, transaction_repo: TransactionRepository, market_rate_repo: MarketRateRepository, budget_repo: BudgetPlanRepository | None = None, goal_repo: SavingsGoalRepository | None = None, deposit_repo: SavingsDepositRepository | None = None, account_repo: AccountRepository | None = None) -> None:
+    def __init__(
+        self,
+        transaction_repo: TransactionRepository,
+        market_rate_repo: MarketRateRepository,
+        budget_repo: BudgetPlanRepository | None = None,
+        goal_repo: SavingsGoalRepository | None = None,
+        deposit_repo: SavingsDepositRepository | None = None,
+        account_repo: AccountRepository | None = None,
+    ) -> None:
         self._tx_repo = transaction_repo
         self._rate_repo = market_rate_repo
         self._budget_repo = budget_repo
@@ -72,8 +80,12 @@ class GenerateDateRangeReportUseCase:
                 {"income": Decimal("0"), "expenses": Decimal("0"), "savings": Decimal("0")},
             )
             key = (tx.date.year, tx.date.month)
-            bucket = months.setdefault(key, {"income": Decimal("0"), "expenses": Decimal("0"), "savings": Decimal("0")})
-            day_bucket = days.setdefault(tx.date, {"income": Decimal("0"), "expenses": Decimal("0"), "savings": Decimal("0")})
+            bucket = months.setdefault(
+                key, {"income": Decimal("0"), "expenses": Decimal("0"), "savings": Decimal("0")}
+            )
+            day_bucket = days.setdefault(
+                tx.date, {"income": Decimal("0"), "expenses": Decimal("0"), "savings": Decimal("0")}
+            )
             if tx.type is TransactionType.INCOME:
                 bucket["income"] += amount
                 day_bucket["income"] += amount
@@ -82,7 +94,9 @@ class GenerateDateRangeReportUseCase:
                 bucket["expenses"] += amount
                 day_bucket["expenses"] += amount
                 original["expenses"] += tx.amount
-                categories[str(tx.category_id or "uncategorised")] = categories.get(str(tx.category_id or "uncategorised"), Decimal("0")) + amount
+                categories[str(tx.category_id or "uncategorised")] = (
+                    categories.get(str(tx.category_id or "uncategorised"), Decimal("0")) + amount
+                )
             elif tx.type is TransactionType.SAVINGS:
                 bucket["savings"] += amount
                 day_bucket["savings"] += amount
@@ -96,7 +110,9 @@ class GenerateDateRangeReportUseCase:
                     currency_name,
                     {"outgoing": Decimal("0"), "incoming": Decimal("0")},
                 )
-                exchange["outgoing" if tx.type is TransactionType.EXCHANGE_OUT else "incoming"] += tx.amount
+                exchange["outgoing" if tx.type is TransactionType.EXCHANGE_OUT else "incoming"] += (
+                    tx.amount
+                )
 
         month_items = [
             DateRangeReportMonth(
@@ -164,7 +180,15 @@ class GenerateDateRangeReportUseCase:
                     equivalent = (amount / usd_to_ves) * target_rate if usd_to_ves else Decimal("0")
                 else:
                     equivalent = Decimal("0")
-                result.append({"account_id": str(account.id), "name": account.name, "currency": currency, "amount": str(amount), "equivalent": str(equivalent)})
+                result.append(
+                    {
+                        "account_id": str(account.id),
+                        "name": account.name,
+                        "currency": currency,
+                        "amount": str(amount),
+                        "equivalent": str(equivalent),
+                    }
+                )
         return result
 
     def _savings_goals(self, query) -> list[dict[str, str]]:
@@ -193,7 +217,15 @@ class GenerateDateRangeReportUseCase:
                 ),
                 Decimal("0"),
             )
-            result.append({"goal_id": str(goal.id), "motive": goal.motive, "target_usd": str(goal.target_amount_usd), "contributed_usd": str(contributed), "remaining_usd": str(max(goal.target_amount_usd - contributed, Decimal("0")))})
+            result.append(
+                {
+                    "goal_id": str(goal.id),
+                    "motive": goal.motive,
+                    "target_usd": str(goal.target_amount_usd),
+                    "contributed_usd": str(contributed),
+                    "remaining_usd": str(max(goal.target_amount_usd - contributed, Decimal("0"))),
+                }
+            )
         return result
 
     def _budget_totals(self, query, transactions, target_rate: Decimal) -> list[dict[str, str]]:
@@ -204,7 +236,10 @@ class GenerateDateRangeReportUseCase:
             start, end = plan.period_bounds()
             if end < query.start_date or start > query.end_date:
                 continue
-            planned = sum((item.planned_amount_usd for item in self._budget_repo.list_planned_items(plan.id)), Decimal("0"))
+            planned = sum(
+                (item.planned_amount_usd for item in self._budget_repo.list_planned_items(plan.id)),
+                Decimal("0"),
+            )
             actual = sum(
                 (
                     self._to_currency(tx.amount_usd, tx.amount, tx.exchange_rate, target_rate)
@@ -221,7 +256,15 @@ class GenerateDateRangeReportUseCase:
                 Decimal("0"),
             )
             period = f"{start.isoformat()} to {end.isoformat()}"
-            result.append({"plan_id": str(plan.id), "period": period, "planned_usd": str(planned), "actual_usd": str(actual), "residual_usd": str(planned - actual)})
+            result.append(
+                {
+                    "plan_id": str(plan.id),
+                    "period": period,
+                    "planned_usd": str(planned),
+                    "actual_usd": str(actual),
+                    "residual_usd": str(planned - actual),
+                }
+            )
         return result
 
     def _target_rate(self, currency: Currency) -> tuple[Decimal, dict[str, str]]:
@@ -229,7 +272,9 @@ class GenerateDateRangeReportUseCase:
             return Decimal("1"), {"source": "fixed_parity", "pair": "USD/USDT", "rate": "1"}
         rate = self._rate_repo.get_latest(RateSource.BCV, "USD/VES")
         if rate is None or rate.rate is None or rate.rate <= 0:
-            raise InvalidDateRangeError("No hay una tasa BCV registrada para convertir el informe a VES.")
+            raise InvalidDateRangeError(
+                "No hay una tasa BCV registrada para convertir el informe a VES."
+            )
         return rate.rate, {"source": "BCV", "pair": "USD/VES", "rate": str(rate.rate)}
 
     @staticmethod

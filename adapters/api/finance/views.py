@@ -1683,9 +1683,7 @@ def suggest_savings_distribution(request, monthly_budget_usd: str):
             detail="El presupuesto mensual debe ser un monto decimal."
         )
 
-    result = uc.execute(
-        GetSavingsGoalsQuery(user_id=UUID(user_id_str)), monthly_budget_usd=amount
-    )
+    result = uc.execute(GetSavingsGoalsQuery(user_id=UUID(user_id_str)), monthly_budget_usd=amount)
     return HTTPStatus.OK, result.model_dump()
 
 

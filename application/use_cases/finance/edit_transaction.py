@@ -99,9 +99,7 @@ class EditTransactionUseCase:
         if (
             self._money_normalizer is not None
             and tx.type not in _EXCHANGE_TYPES
-            and (
-                command.amount is not None or command.currency is not None
-            )
+            and (command.amount is not None or command.currency is not None)
         ):
             conversion = self._money_normalizer.execute(
                 NormalizeMoneyToUsdCommand(
