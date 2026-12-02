@@ -147,6 +147,7 @@ from domain.exceptions.finance import (
     DuplicateBaseSalaryError,
     ExchangePairIntegrityError,
     ExpenseCategoryAlreadyExistsError,
+    ExpenseCategoryInUseError,
     ExpenseCategoryNotFoundError,
     InsufficientAccountFundsError,
     InvalidBudgetFundingReferenceError,
@@ -194,6 +195,7 @@ from infrastructure.di import (
     get_delete_budget_funding_use_case,
     get_delete_debt_payment_use_case,
     get_delete_debt_use_case,
+    get_delete_expense_category_use_case,
     get_delete_planned_item_use_case,
     get_delete_recurring_transaction_use_case,
     get_delete_savings_deposit_use_case,
@@ -880,6 +882,32 @@ def list_expense_categories(request):
     uc = get_expense_categories_use_case()
     results = uc.execute(GetExpenseCategoriesQuery(user_id=user_id))
     return [r.model_dump() for r in results]
+
+
+@router.delete(
+    "/categories/{category_id}",
+    response={
+        HTTPStatus.NO_CONTENT: None,
+        HTTPStatus.NOT_FOUND: ErrorResponse,
+        HTTPStatus.FORBIDDEN: ErrorResponse,
+        HTTPStatus.CONFLICT: ErrorResponse,
+        HTTPStatus.UNAUTHORIZED: ErrorResponse,
+    },
+    summary="Delete an unused expense category",
+)
+def delete_expense_category(request, category_id: UUID):
+    user_id_str = request.session.get("user_id")
+    if not user_id_str:
+        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Inicia sesión para continuar.")
+    try:
+        get_delete_expense_category_use_case().execute(UUID(user_id_str), category_id)
+        return HTTPStatus.NO_CONTENT, None
+    except ExpenseCategoryNotFoundError as exc:
+        return HTTPStatus.NOT_FOUND, ErrorResponse(detail=str(exc))
+    except AccountAccessForbiddenError as exc:
+        return HTTPStatus.FORBIDDEN, ErrorResponse(detail=str(exc))
+    except ExpenseCategoryInUseError as exc:
+        return HTTPStatus.CONFLICT, ErrorResponse(detail=str(exc))
 
 
 # --- Expenses ---

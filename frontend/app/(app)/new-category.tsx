@@ -8,7 +8,7 @@ import { colors as c } from "@/lib/theme/tokens";
 
 export default function NewCategoryScreen() {
   const router = useRouter();
-  const params = useLocalSearchParams<{ parentId?: string }>();
+  const params = useLocalSearchParams<{ parentId?: string; returnTo?: string }>();
   const { categories } = useCategories();
   const [name, setName] = useState("");
   const [parentId, setParentId] = useState(params.parentId ?? "");
@@ -26,7 +26,11 @@ export default function NewCategoryScreen() {
         parent_category_id: parentId || undefined,
         is_fixed_expense: fixed,
       });
-      router.back();
+      if (params.returnTo === "categories") {
+        router.replace("/(app)/categories");
+      } else {
+        router.back();
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "No se pudo crear la categoría.");
     } finally {

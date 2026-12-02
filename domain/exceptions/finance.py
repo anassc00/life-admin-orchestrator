@@ -71,6 +71,13 @@ class ExpenseCategoryAlreadyExistsError(Exception):
         self.name = name
 
 
+class ExpenseCategoryInUseError(Exception):
+    def __init__(self) -> None:
+        super().__init__(
+            "No se puede eliminar la categoría porque tiene subcategorías o movimientos asociados."
+        )
+
+
 class InvalidExchangeMathError(Exception):
     def __init__(self) -> None:
         super().__init__(

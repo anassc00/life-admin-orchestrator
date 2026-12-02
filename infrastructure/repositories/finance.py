@@ -652,6 +652,19 @@ class DjangoExpenseCategoryRepository(ExpenseCategoryRepository):
             },
         )
 
+    def delete(self, category_id: UUID) -> None:
+        from domain.exceptions.finance import ExpenseCategoryInUseError
+
+        if ExpenseCategoryModel.objects.filter(parent_category_id=category_id).exists():
+            raise ExpenseCategoryInUseError()
+        if (
+            TransactionModel.objects.filter(category_id=category_id).exists()
+            or PlannedItemModel.objects.filter(category_id=category_id).exists()
+            or ExpenseModel.objects.filter(expense_category_id=category_id).exists()
+        ):
+            raise ExpenseCategoryInUseError()
+        ExpenseCategoryModel.objects.filter(pk=category_id).delete()
+
     def list_by_user(self, user_id: UUID) -> list[ExpenseCategory]:
         return [
             self._to_entity(r)

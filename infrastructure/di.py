@@ -23,6 +23,7 @@ from application.use_cases.finance.delete_account import DeleteAccountUseCase
 from application.use_cases.finance.delete_budget_funding import DeleteBudgetFundingUseCase
 from application.use_cases.finance.delete_debt import DeleteDebtUseCase
 from application.use_cases.finance.delete_debt_payment import DeleteDebtPaymentUseCase
+from application.use_cases.finance.delete_expense_category import DeleteExpenseCategoryUseCase
 from application.use_cases.finance.delete_planned_item import DeletePlannedItemUseCase
 from application.use_cases.finance.delete_recurring_transaction import (
     DeleteRecurringTransactionUseCase,
@@ -245,6 +246,10 @@ def get_create_expense_category_use_case() -> CreateExpenseCategoryUseCase:
 
 def get_expense_categories_use_case() -> GetExpenseCategoriesUseCase:
     return GetExpenseCategoriesUseCase(category_repo=DjangoExpenseCategoryRepository())
+
+
+def get_delete_expense_category_use_case() -> DeleteExpenseCategoryUseCase:
+    return DeleteExpenseCategoryUseCase(category_repo=DjangoExpenseCategoryRepository())
 
 
 def get_register_expense_use_case() -> RegisterExpenseUseCase:

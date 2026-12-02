@@ -295,6 +295,9 @@ class ExpenseCategoryRepository(ABC):
     def save(self, category: ExpenseCategory) -> None: ...
 
     @abstractmethod
+    def delete(self, category_id: UUID) -> None: ...
+
+    @abstractmethod
     def list_by_user(self, user_id: UUID) -> list[ExpenseCategory]: ...
 
 

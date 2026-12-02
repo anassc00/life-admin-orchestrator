@@ -230,6 +230,10 @@ export async function createExpenseCategory(input: {
   return data;
 }
 
+export async function deleteExpenseCategory(categoryId: string): Promise<void> {
+  await request<void>(`/finance/categories/${categoryId}`, { method: "DELETE" });
+}
+
 // ---------- Finance: Dashboard ----------
 
 export async function getDashboard(): Promise<FinanceDashboard> {
