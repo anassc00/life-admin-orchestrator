@@ -11,10 +11,11 @@ export default function NewCategoryScreen() {
   const params = useLocalSearchParams<{ parentId?: string; returnTo?: string }>();
   const { categories } = useCategories();
   const [name, setName] = useState("");
-  const [parentId, setParentId] = useState(params.parentId ?? "");
   const [fixed, setFixed] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const parentId = params.parentId ?? "";
+  const parentCategory = categories.find((category) => category.category_id === parentId);
 
   async function handleCreate() {
     if (!name.trim()) { setError("Escribe el nombre de la categoría."); return; }
@@ -46,13 +47,7 @@ export default function NewCategoryScreen() {
         <Text style={styles.label}>Nombre</Text>
         <TextInput style={styles.input} value={name} onChangeText={setName} placeholder="Ej. Farmacia" placeholderTextColor={c.textMuted} />
         <Text style={styles.label}>Tipo de categoría</Text>
-        <Text style={styles.helper}>Elige si será una categoría principal o una subcategoría dentro de otra.</Text>
-        <View style={styles.chips}>
-          <Pressable style={[styles.chip, !parentId && styles.active]} onPress={() => setParentId("")}><Text style={styles.chipText}>Principal (sin superior)</Text></Pressable>
-          {categories.filter((category) => !category.parent_category_id).map((category) => (
-            <Pressable key={category.category_id} style={[styles.chip, parentId === category.category_id && styles.active]} onPress={() => setParentId(category.category_id)}><Text style={styles.chipText}>Subcategoría de {category.name}</Text></Pressable>
-          ))}
-        </View>
+        <Text style={styles.helper}>{parentCategory ? `Subcategoría de ${parentCategory.name}` : "Categoría principal"}</Text>
         <Pressable style={styles.checkbox} onPress={() => setFixed((value) => !value)}><Text style={styles.checkboxText}>{fixed ? "☑" : "☐"} Gasto fijo</Text></Pressable>
         <Pressable style={styles.submit} onPress={handleCreate} disabled={loading}>{loading ? <ActivityIndicator color={c.onPrimary} /> : <Text style={styles.submitText}>Crear categoría</Text>}</Pressable>
         <Pressable style={styles.cancel} onPress={() => router.back()}><Text style={styles.cancelText}>Cancelar</Text></Pressable>

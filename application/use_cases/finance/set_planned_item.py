@@ -1,6 +1,11 @@
+from application.clock import local_date
 from application.dtos.finance import PlannedItemResponse, SetPlannedItemCommand
 from domain.entities.finance import PlannedItem
-from domain.exceptions.finance import BudgetPlanAccessForbiddenError, BudgetPlanNotFoundError
+from domain.exceptions.finance import (
+    BudgetPlanAccessForbiddenError,
+    BudgetPlanClosedError,
+    BudgetPlanNotFoundError,
+)
 from domain.repositories.finance import BudgetPlanRepository
 
 
@@ -16,10 +21,14 @@ class SetPlannedItemUseCase:
             raise BudgetPlanNotFoundError()
         if plan.user_id != cmd.user_id:
             raise BudgetPlanAccessForbiddenError()
+        if local_date() > plan.period_bounds()[1]:
+            raise BudgetPlanClosedError()
 
         existing = self._repo.get_planned_item_by_category(cmd.plan_id, cmd.category_id)
         if existing:
-            updated = existing.model_copy(update={"planned_amount_usd": cmd.planned_amount_usd})
+            updated = existing.model_copy(
+                update={"planned_amount_usd": cmd.planned_amount_usd, "notes": cmd.notes}
+            )
             self._repo.save_planned_items([updated])
             item = updated
         else:
@@ -27,6 +36,7 @@ class SetPlannedItemUseCase:
                 plan_id=cmd.plan_id,
                 category_id=cmd.category_id,
                 planned_amount_usd=cmd.planned_amount_usd,
+                notes=cmd.notes,
             )
             self._repo.save_planned_items([item])
 
@@ -35,4 +45,5 @@ class SetPlannedItemUseCase:
             plan_id=item.plan_id,
             category_id=item.category_id,
             planned_amount_usd=item.planned_amount_usd,
+            notes=item.notes,
         )

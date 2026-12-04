@@ -36,6 +36,7 @@ class MovePlannedItemUseCase:
             plan_id=destination.id,
             category_id=item.category_id,
             planned_amount_usd=item.planned_amount_usd,
+            notes=item.notes,
         )
         self._repo.save_planned_items([moved])
         self._repo.delete_planned_item(item.id)
@@ -44,4 +45,5 @@ class MovePlannedItemUseCase:
             plan_id=moved.plan_id,
             category_id=moved.category_id,
             planned_amount_usd=moved.planned_amount_usd,
+            notes=moved.notes,
         )

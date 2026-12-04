@@ -565,6 +565,7 @@ class SetPlannedItemCommand(BaseModel):
     plan_id: UUID
     category_id: UUID | None = None  # None = savings bucket
     planned_amount_usd: Decimal
+    notes: str | None = None
 
 
 class MovePlannedItemCommand(BaseModel):
@@ -579,6 +580,7 @@ class PlannedItemResponse(BaseModel):
     plan_id: UUID
     category_id: UUID | None
     planned_amount_usd: Decimal
+    notes: str | None = None
 
 
 class GetBudgetPlanQuery(BaseModel):
@@ -598,6 +600,7 @@ class BudgetPlanItemDetailResponse(BaseModel):
     deviation_usd: Decimal
     deviation_pct: Decimal
     over_budget: bool  # B9
+    notes: str | None = None
 
 
 class BudgetPlanDetailResponse(BaseModel):

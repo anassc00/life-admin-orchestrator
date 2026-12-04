@@ -14,11 +14,11 @@ import {
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 
-import { getBudgetPlan, registerIncome, registerExpense, registerExchange } from "@/lib/api/client";
+import { getBudgetPlans, registerIncome, registerExpense, registerExchange } from "@/lib/api/client";
 import { useAccounts, useCategories } from "@/features/finance/useFinance";
 import { colors as c } from "@/lib/theme/tokens";
 import { caracasDate } from "@/lib/date";
-import type { BudgetPlanDetail, Currency, IncomeCategory } from "@/lib/api/types";
+import type { BudgetPlanSummary, Currency, IncomeCategory } from "@/lib/api/types";
 
 type TxType = "income" | "expense" | "exchange";
 
@@ -85,7 +85,7 @@ export default function NewTransactionScreen() {
   const [description, setDescription] = useState("");
   const [incomeNotes, setIncomeNotes] = useState("");
   const [date, setDate] = useState(today());
-  const [budgetOptions, setBudgetOptions] = useState<BudgetPlanDetail[]>([]);
+  const [budgetOptions, setBudgetOptions] = useState<BudgetPlanSummary[]>([]);
   const [budgetPlanId, setBudgetPlanId] = useState<string>("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -111,23 +111,17 @@ export default function NewTransactionScreen() {
   }
 
   useEffect(() => {
-    if (txType !== "expense" || !date) return;
-    const parsed = new Date(`${date}T12:00:00`);
-    if (Number.isNaN(parsed.getTime())) return;
-    const year = parsed.getFullYear();
-    const month = parsed.getMonth() + 1;
+    if (txType !== "expense") return;
     let cancelled = false;
-    Promise.allSettled([
-      getBudgetPlan(year, month, "monthly"),
-      getBudgetPlan(year, month, "biweekly", parsed.getDate() <= 15 ? 1 : 2),
-    ]).then((results) => {
+    getBudgetPlans().then((plans) => {
       if (cancelled) return;
-      const plans = results.flatMap((result) => result.status === "fulfilled" ? [result.value] : []);
       setBudgetOptions(plans);
       setBudgetPlanId((current) => current && plans.some((p) => p.plan_id === current) ? current : "");
+    }).catch(() => {
+      if (!cancelled) setBudgetOptions([]);
     });
     return () => { cancelled = true; };
-  }, [txType, date]);
+  }, [txType]);
 
   useEffect(() => {
     const valid = txType === "exchange"
@@ -291,10 +285,16 @@ export default function NewTransactionScreen() {
               value={description} onChangeText={setDescription} />
             {budgetOptions.length > 0 && (
               <Picker
-                label="Presupuesto (opcional; automático si queda vacío)"
+                label="Presupuesto (opcional)"
                 options={["", ...budgetOptions.map((plan) => plan.plan_id)]}
                 value={budgetPlanId}
-                labelFor={(id) => id === "" ? "Sugerencia automática" : `${label(budgetOptions.find((plan) => plan.plan_id === id)?.period_type ?? "Presupuesto")} · $${Number(budgetOptions.find((plan) => plan.plan_id === id)?.budget_usd ?? 0).toFixed(2)}`}
+                labelFor={(id) => {
+                  if (id === "") return "Sin presupuesto";
+                  const plan = budgetOptions.find((item) => item.plan_id === id);
+                  if (!plan) return id;
+                  const period = plan.period_type === "monthly" ? "Mes completo" : plan.biweekly_period === 1 ? "Primera quincena" : "Segunda quincena";
+                  return `${period} · ${plan.month}/${plan.year}`;
+                }}
                 onSelect={setBudgetPlanId}
               />
             )}

@@ -219,6 +219,11 @@ class BudgetPlanDateMismatchError(Exception):
         super().__init__("El presupuesto seleccionado no incluye la fecha del gasto.")
 
 
+class BudgetPlanClosedError(Exception):
+    def __init__(self) -> None:
+        super().__init__("No se puede modificar un presupuesto cuyo período ya terminó.")
+
+
 class BudgetPlanAccessForbiddenError(Exception):
     def __init__(self) -> None:
         super().__init__("Este presupuesto no te pertenece.")

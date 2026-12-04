@@ -205,6 +205,7 @@ class PlannedItemModel(models.Model):
     )
     category_id = models.UUIDField(null=True, blank=True)
     planned_amount_usd = models.DecimalField(max_digits=14, decimal_places=2)
+    notes = models.TextField(null=True, blank=True)
 
     class Meta:
         db_table = "planned_items"

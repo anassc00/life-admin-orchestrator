@@ -928,6 +928,7 @@ class DjangoBudgetPlanRepository(BudgetPlanRepository):
                     "plan_id": item.plan_id,
                     "category_id": item.category_id,
                     "planned_amount_usd": item.planned_amount_usd,
+                    "notes": item.notes,
                 },
             )
 
@@ -938,6 +939,7 @@ class DjangoBudgetPlanRepository(BudgetPlanRepository):
                 plan_id=r.plan_id,
                 category_id=r.category_id,
                 planned_amount_usd=r.planned_amount_usd,
+                notes=r.notes,
             )
             for r in PlannedItemModel.objects.filter(plan_id=plan_id)
         ]

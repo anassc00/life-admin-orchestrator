@@ -52,6 +52,7 @@ class CopyBudgetPlanUseCase:
                         plan_id=target_plan.id,
                         category_id=prev_item.category_id,
                         planned_amount_usd=prev_item.planned_amount_usd,
+                        notes=prev_item.notes,
                     )
                 )
         if new_items:

@@ -84,6 +84,7 @@ class GetBudgetPlanUseCase:
                     deviation_usd=deviation_usd,
                     deviation_pct=deviation_pct.quantize(Decimal("0.01")),
                     over_budget=over_budget,
+                    notes=item.notes,
                 )
             )
             total_planned += item.planned_amount_usd

@@ -138,6 +138,7 @@ from domain.exceptions.finance import (
     BudgetFundingNotFoundError,
     BudgetPlanAccessForbiddenError,
     BudgetPlanAlreadyExistsError,
+    BudgetPlanClosedError,
     BudgetPlanNotFoundError,
     DebtAlreadyPaidError,
     DebtNotFoundError,
@@ -558,6 +559,7 @@ def delete_account(request, account_id: UUID):
         HTTPStatus.OK: AccountBalanceHistoryResponseSchema,
         HTTPStatus.NOT_FOUND: ErrorResponse,
         HTTPStatus.FORBIDDEN: ErrorResponse,
+        HTTPStatus.UNPROCESSABLE_ENTITY: ErrorResponse,
         HTTPStatus.UNAUTHORIZED: ErrorResponse,
         HTTPStatus.UNPROCESSABLE_ENTITY: ErrorResponse,
     },
@@ -1431,6 +1433,7 @@ def list_budget_plans(request):
         HTTPStatus.OK: PlannedItemSchema,
         HTTPStatus.NOT_FOUND: ErrorResponse,
         HTTPStatus.FORBIDDEN: ErrorResponse,
+        HTTPStatus.UNPROCESSABLE_ENTITY: ErrorResponse,
         HTTPStatus.UNAUTHORIZED: ErrorResponse,
     },
     summary="Add or update a planned item in a budget plan (B4)",
@@ -1448,6 +1451,7 @@ def set_planned_item(request, plan_id: UUID, payload: SetPlannedItemRequest):
                 plan_id=plan_id,
                 category_id=payload.category_id,
                 planned_amount_usd=payload.planned_amount_usd,
+                notes=payload.notes,
             )
         )
         return HTTPStatus.OK, result.model_dump()
@@ -1455,6 +1459,8 @@ def set_planned_item(request, plan_id: UUID, payload: SetPlannedItemRequest):
         return HTTPStatus.NOT_FOUND, ErrorResponse(detail=str(exc))
     except BudgetPlanAccessForbiddenError as exc:
         return HTTPStatus.FORBIDDEN, ErrorResponse(detail=str(exc))
+    except BudgetPlanClosedError as exc:
+        return HTTPStatus.UNPROCESSABLE_ENTITY, ErrorResponse(detail=str(exc))
 
 
 @router.post(

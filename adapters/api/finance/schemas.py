@@ -400,6 +400,7 @@ class BudgetFundingResponseSchema(Schema):
 class SetPlannedItemRequest(Schema):
     category_id: UUID | None = None
     planned_amount_usd: Decimal
+    notes: str | None = None
 
 
 class MovePlannedItemRequest(Schema):
@@ -411,6 +412,7 @@ class PlannedItemSchema(Schema):
     plan_id: UUID
     category_id: UUID | None
     planned_amount_usd: Decimal
+    notes: str | None = None
 
 
 class BudgetPlanItemDetailSchema(Schema):
@@ -422,6 +424,7 @@ class BudgetPlanItemDetailSchema(Schema):
     deviation_usd: Decimal
     deviation_pct: Decimal
     over_budget: bool
+    notes: str | None = None
 
 
 class BudgetPlanDetailSchema(Schema):

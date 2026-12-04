@@ -13,8 +13,8 @@ def get_budget_actuals_by_category(
     """Return only expenses explicitly assigned to this budget plan."""
     start, end = plan.period_bounds()
     totals: dict[UUID | None, Decimal] = {}
-    for tx in transaction_repo.list_by_user(user_id, year=plan.year, month=plan.month):
-        if tx.type is not TransactionType.EXPENSE or not (start <= tx.date <= end):
+    for tx in transaction_repo.list_by_user(user_id, limit=10000):
+        if tx.type is not TransactionType.EXPENSE:
             continue
         if tx.budget_plan_id != plan.id:
             continue
@@ -33,7 +33,7 @@ def get_unbudgeted_expenses_usd(
     """Return expenses in the plan period that have no budget assignment."""
     start, end = plan.period_bounds()
     total = Decimal("0")
-    for tx in transaction_repo.list_by_user(user_id, year=plan.year, month=plan.month):
+    for tx in transaction_repo.list_by_user(user_id, limit=10000):
         if (
             tx.type is TransactionType.EXPENSE
             and tx.budget_plan_id is None
@@ -54,12 +54,15 @@ def get_budget_cash_used_usd(
     """Return expenses plus net savings contributions in the plan period."""
     start, end = plan.period_bounds()
     total = Decimal("0")
-    for tx in transaction_repo.list_by_user(user_id, year=plan.year, month=plan.month):
+    for tx in transaction_repo.list_by_user(user_id, limit=10000):
         if tx.type not in {
             TransactionType.EXPENSE,
             TransactionType.SAVINGS,
             TransactionType.SAVINGS_WITHDRAWAL,
-        } or not (start <= tx.date <= end):
+        } or (
+            getattr(tx, "budget_plan_id", None) != plan.id
+            and not (start <= tx.date <= end)
+        ):
             continue
         amount_usd = tx.amount_usd
         if amount_usd is None:

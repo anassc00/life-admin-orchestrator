@@ -390,9 +390,9 @@ export async function markAllNotificationsRead(): Promise<void> {
   await request("/notifications/read-all", { method: "POST" });
 }
 
-export async function setBudgetItem(planId: string, categoryId: string, amount: number): Promise<void> {
+export async function setBudgetItem(planId: string, categoryId: string, amount: number, notes?: string): Promise<void> {
   await request(`/finance/budget/${planId}/items`, {
-    method: "POST", body: JSON.stringify({ category_id: categoryId, planned_amount_usd: amount }),
+    method: "POST", body: JSON.stringify({ category_id: categoryId, planned_amount_usd: amount, notes: notes || undefined }),
   });
 }
 

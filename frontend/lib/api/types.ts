@@ -295,6 +295,7 @@ export interface BudgetPlanItem {
   deviation_usd: number;
   deviation_pct: number;
   over_budget: boolean;
+  notes?: string | null;
 }
 
 export interface BudgetPlanDetail {

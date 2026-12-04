@@ -235,6 +235,7 @@ class PlannedItem(BaseModel):
     plan_id: UUID
     category_id: UUID | None = None  # None = savings bucket
     planned_amount_usd: Decimal
+    notes: str | None = None
 
 
 class Expense(BaseModel):
