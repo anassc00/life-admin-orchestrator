@@ -214,6 +214,7 @@ def get_edit_transaction_use_case() -> EditTransactionUseCase:
         password_hasher=DjangoPasswordHasher(),
         account_repo=DjangoAccountRepository(),
         money_normalizer=NormalizeMoneyToUsdUseCase(market_rate_repo=DjangoMarketRateRepository()),
+        budget_plan_repo=DjangoBudgetPlanRepository(),
     )
 
 

@@ -15,7 +15,7 @@ from domain.entities.finance import (
 )
 
 
-def test_expense_automatically_links_to_most_specific_budget_period() -> None:
+def test_general_expense_does_not_automatically_link_to_budget() -> None:
     user_id = uuid4()
     account = Account(
         user_id=user_id,
@@ -25,22 +25,11 @@ def test_expense_automatically_links_to_most_specific_budget_period() -> None:
         default_currencies=[Currency.USD],
     )
     category = ExpenseCategory(user_id=user_id, name="Food")
-    monthly = BudgetPlan(user_id=user_id, year=2026, month=11, budget_usd=Decimal("500"))
-    biweekly = BudgetPlan(
-        user_id=user_id,
-        year=2026,
-        month=11,
-        budget_usd=Decimal("250"),
-        period_type=BudgetPeriodType.BIWEEKLY,
-        biweekly_period=2,
-    )
     account_repo = MagicMock()
     account_repo.get_by_id.return_value = account
     category_repo = MagicMock()
     category_repo.get_by_name.return_value = category
     budget_repo = MagicMock()
-    budget_repo.list_by_user.return_value = [monthly, biweekly]
-    budget_repo.get_by_id.side_effect = {monthly.id: monthly, biweekly.id: biweekly}.get
     tx_repo = MagicMock()
 
     RegisterExpenseUseCase(
@@ -57,7 +46,8 @@ def test_expense_automatically_links_to_most_specific_budget_period() -> None:
     )
 
     saved = tx_repo.save.call_args[0][0]
-    assert saved.budget_plan_id == biweekly.id
+    assert saved.budget_plan_id is None
+    budget_repo.list_by_user.assert_not_called()
 
 
 def test_expense_from_selected_budget_can_use_date_outside_budget_period() -> None:

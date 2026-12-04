@@ -1,10 +1,14 @@
 import { label } from "@/lib/labels";
+import * as React from "react";
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from "react-native";
+import { Modal, ScrollView, TextInput } from "react-native";
 import { useRouter } from "expo-router";
 
-import { useCategories, useTransactions } from "@/features/finance/useFinance";
+import { getBudgetPlans, editTransaction } from "@/lib/api/client";
+import { useAccounts, useCategories, useTransactions } from "@/features/finance/useFinance";
 import { colors as c } from "@/lib/theme/tokens";
 import type { Transaction } from "@/lib/api/types";
+import type { BudgetPlanSummary } from "@/lib/api/types";
 
 const MONTH_NAMES = [
   "Ene", "Feb", "Mar", "Abr", "May", "Jun",
@@ -66,7 +70,7 @@ function savingsGoalTitle(item: Transaction): string | null {
   return item.notes?.replace(/^Savings deposit:\s*/i, "Aporte a ahorro: ").replace(/^Savings withdrawal:\s*/i, "Retiro de ahorro: ") ?? null;
 }
 
-function TransactionRow({ item, categories }: { item: Transaction; categories: ReturnType<typeof useCategories>["categories"] }) {
+function TransactionRow({ item, categories, onPress }: { item: Transaction; categories: ReturnType<typeof useCategories>["categories"]; onPress: () => void }) {
   const usd = fmtUsdEquivalent(item);
   const title = expenseCategoryTitle(item, categories)
     || savingsGoalTitle(item)
@@ -74,7 +78,7 @@ function TransactionRow({ item, categories }: { item: Transaction; categories: R
     || (item.category === "other_payments" && item.notes ? item.notes : null)
     || (item.category ? label(item.category) : label(item.type));
   return (
-    <View style={styles.row}>
+    <Pressable style={styles.row} onPress={onPress}>
       <View style={styles.rowLeft}>
         <Text style={styles.desc} numberOfLines={1}>
           {title}
@@ -85,14 +89,69 @@ function TransactionRow({ item, categories }: { item: Transaction; categories: R
         <Text style={[styles.amount, { color: amountColor(item.type) }]}>{fmtAmount(item)}</Text>
         {usd ? <Text style={styles.usdAmount}>{usd}</Text> : null}
       </View>
-    </View>
+    </Pressable>
   );
+}
+
+function budgetLabel(plan: BudgetPlanSummary): string {
+  const period = plan.period_type === "biweekly"
+    ? `${plan.biweekly_period === 1 ? "Primera" : "Segunda"} quincena`
+    : "Mensual";
+  return `${period} · ${String(plan.month).padStart(2, "0")}/${plan.year}`;
+}
+
+function movementType(item: Transaction): string {
+  if (item.type === "income") return "Ingreso";
+  if (item.type === "expense") return "Gasto";
+  if (item.type === "savings") return "Aporte a ahorro";
+  if (item.type === "savings_withdrawal") return "Retiro de ahorro";
+  if (item.type === "exchange_in") return "Entrada por intercambio";
+  if (item.type === "exchange_out") return "Salida por intercambio";
+  return "Movimiento";
 }
 
 export default function TransactionsScreen() {
   const router = useRouter();
   const { transactions, loading, error, refresh } = useTransactions(50);
   const { categories } = useCategories();
+  const { accounts } = useAccounts();
+  const [plans, setPlans] = React.useState<BudgetPlanSummary[]>([]);
+  const [selected, setSelected] = React.useState<Transaction | null>(null);
+  const [selectedPlan, setSelectedPlan] = React.useState<string>("");
+  const [password, setPassword] = React.useState("");
+  const [saving, setSaving] = React.useState(false);
+  const [modalError, setModalError] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    getBudgetPlans().then(setPlans).catch(() => setPlans([]));
+  }, []);
+
+  function openMovement(item: Transaction) {
+    setSelected(item);
+    setSelectedPlan(item.budget_plan_id ?? "");
+    setPassword("");
+    setModalError(null);
+  }
+
+  async function saveBudgetAssignment() {
+    if (!selected) return;
+    if (!password.trim()) { setModalError("Introduce tu contraseña para confirmar el cambio."); return; }
+    setSaving(true);
+    setModalError(null);
+    try {
+      await editTransaction({ transaction_id: selected.transaction_id, password, budget_plan_id: selectedPlan || null });
+      setSelected(null);
+      await refresh();
+    } catch (err) {
+      setModalError(err instanceof Error ? err.message : "No se pudo actualizar el presupuesto.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const account = selected ? accounts.find((item) => item.account_id === selected.account_id) : undefined;
+  const categoryTitle = selected ? expenseCategoryTitle(selected, categories) : null;
+  const selectedBudget = selectedPlan ? plans.find((plan) => plan.plan_id === selectedPlan) : undefined;
 
   return (
     <View style={styles.container}>
@@ -111,7 +170,7 @@ export default function TransactionsScreen() {
         <FlatList
           data={transactions}
           keyExtractor={(t) => t.transaction_id}
-          renderItem={({ item }) => <TransactionRow item={item} categories={categories} />}
+          renderItem={({ item }) => <TransactionRow item={item} categories={categories} onPress={() => openMovement(item)} />}
           contentContainerStyle={styles.list}
           ListHeaderComponent={<Text style={styles.heading}>Movimientos</Text>}
           ListEmptyComponent={
@@ -122,6 +181,41 @@ export default function TransactionsScreen() {
           ItemSeparatorComponent={() => <View style={styles.separator} />}
         />
       )}
+
+      <Modal visible={selected !== null} transparent animationType="slide" onRequestClose={() => setSelected(null)}>
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalCard}>
+            <ScrollView contentContainerStyle={styles.modalContent}>
+              <View style={styles.modalHeader}>
+                <Text style={styles.modalTitle}>Detalle del movimiento</Text>
+                <Pressable onPress={() => setSelected(null)}><Text style={styles.close}>×</Text></Pressable>
+              </View>
+              {selected ? <>
+                <Text style={styles.detailLabel}>Tipo</Text><Text style={styles.detailValue}>{movementType(selected)}</Text>
+                <Text style={styles.detailLabel}>Fecha</Text><Text style={styles.detailValue}>{selected.date}</Text>
+                <Text style={styles.detailLabel}>Cuenta</Text><Text style={styles.detailValue}>{account?.name ?? "No disponible"}</Text>
+                <Text style={styles.detailLabel}>Monto</Text><Text style={styles.detailValue}>{fmtAmount(selected)}</Text>
+                {fmtUsdEquivalent(selected) ? <><Text style={styles.detailLabel}>Equivalente en USD</Text><Text style={styles.detailValue}>{fmtUsdEquivalent(selected)}</Text></> : null}
+                {selected.exchange_rate ? <><Text style={styles.detailLabel}>Tasa</Text><Text style={styles.detailValue}>{selected.exchange_rate}</Text></> : null}
+                {categoryTitle ? <><Text style={styles.detailLabel}>Categoría</Text><Text style={styles.detailValue}>{categoryTitle}</Text></> : null}
+                {selected.description ? <><Text style={styles.detailLabel}>Descripción</Text><Text style={styles.detailValue}>{selected.description}</Text></> : null}
+                {selected.notes ? <><Text style={styles.detailLabel}>Nota</Text><Text style={styles.detailValue}>{selected.notes}</Text></> : null}
+                {selected.type === "expense" ? <>
+                  <Text style={styles.detailLabel}>Presupuesto asignado</Text>
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.planRow}>
+                    <Pressable style={[styles.planChip, !selectedPlan && styles.planChipActive]} onPress={() => setSelectedPlan("")}><Text style={styles.planText}>Sin presupuesto</Text></Pressable>
+                    {plans.map((plan) => <Pressable key={plan.plan_id} style={[styles.planChip, selectedPlan === plan.plan_id && styles.planChipActive]} onPress={() => setSelectedPlan(plan.plan_id)}><Text style={styles.planText}>{budgetLabel(plan)}</Text></Pressable>)}
+                  </ScrollView>
+                  {selectedBudget ? <Text style={styles.assigned}>{budgetLabel(selectedBudget)}</Text> : null}
+                  <TextInput style={styles.passwordInput} placeholder="Contraseña para confirmar" placeholderTextColor={c.textMuted} secureTextEntry value={password} onChangeText={setPassword} />
+                  {modalError ? <Text style={styles.error}>{modalError}</Text> : null}
+                  <Pressable style={styles.saveButton} disabled={saving} onPress={saveBudgetAssignment}><Text style={styles.saveText}>{saving ? "Guardando…" : "Guardar presupuesto"}</Text></Pressable>
+                </> : null}
+              </> : null}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
 
       {/* FAB: new transaction */}
       <Pressable
@@ -156,6 +250,22 @@ const styles = StyleSheet.create({
   errorText: { color: c.expense },
   retryBtn: { marginTop: 12, paddingHorizontal: 20, paddingVertical: 8, backgroundColor: c.bg2, borderRadius: 8 },
   retryText: { color: c.text },
+  modalBackdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.65)", justifyContent: "flex-end" },
+  modalCard: { maxHeight: "88%", backgroundColor: c.bg2, borderTopLeftRadius: 24, borderTopRightRadius: 24 },
+  modalContent: { padding: 22, paddingBottom: 36 },
+  modalHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 12 },
+  modalTitle: { color: c.textWhite, fontSize: 21, fontWeight: "700" },
+  close: { color: c.textMuted, fontSize: 32, lineHeight: 32 },
+  detailLabel: { color: c.textMuted, fontSize: 12, marginTop: 11 },
+  detailValue: { color: c.text, fontSize: 15, marginTop: 2 },
+  planRow: { marginTop: 8 },
+  planChip: { paddingHorizontal: 12, paddingVertical: 9, borderRadius: 18, backgroundColor: c.bg1, marginRight: 8 },
+  planChipActive: { backgroundColor: c.primary },
+  planText: { color: c.text },
+  assigned: { color: c.primaryLight, fontSize: 12, marginTop: 8 },
+  passwordInput: { marginTop: 16, backgroundColor: c.bg1, borderRadius: 10, padding: 12, color: c.text, borderWidth: 1, borderColor: c.border },
+  saveButton: { marginTop: 14, backgroundColor: c.primary, padding: 13, borderRadius: 10, alignItems: "center" },
+  saveText: { color: c.onPrimary, fontWeight: "700" },
   fab: {
     position: "absolute",
     bottom: 28,

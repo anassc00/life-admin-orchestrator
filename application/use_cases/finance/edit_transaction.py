@@ -11,12 +11,17 @@ from domain.entities.finance import TransactionType
 from domain.exceptions.finance import (
     AccountAccessForbiddenError,
     AccountNotFoundError,
+    BudgetPlanNotFoundError,
     ExchangePairIntegrityError,
     InvalidEditionCredentialsError,
     TransactionNotFoundError,
     UnauthorizedEditError,
 )
-from domain.repositories.finance import AccountRepository, TransactionRepository
+from domain.repositories.finance import (
+    AccountRepository,
+    BudgetPlanRepository,
+    TransactionRepository,
+)
 from domain.repositories.user import PasswordHasher, UserRepository
 
 _EXCHANGE_TYPES = {TransactionType.EXCHANGE_IN, TransactionType.EXCHANGE_OUT}
@@ -30,12 +35,14 @@ class EditTransactionUseCase:
         password_hasher: PasswordHasher,
         account_repo: AccountRepository | None = None,
         money_normalizer: NormalizeMoneyToUsdUseCase | None = None,
+        budget_plan_repo: BudgetPlanRepository | None = None,
     ) -> None:
         self._transaction_repo = transaction_repo
         self._user_repo = user_repo
         self._password_hasher = password_hasher
         self._account_repo = account_repo
         self._money_normalizer = money_normalizer
+        self._budget_plan_repo = budget_plan_repo
 
     def execute(self, command: EditTransactionCommand) -> TransactionEditedResponse:
         tx = self._transaction_repo.get_by_id(command.transaction_id)
@@ -74,6 +81,16 @@ class EditTransactionUseCase:
             update_fields["exchange_rate"] = command.exchange_rate
         if command.category_id is not None:
             update_fields["category_id"] = command.category_id
+        if "budget_plan_id" in command.model_fields_set:
+            if tx.type != TransactionType.EXPENSE:
+                raise ExchangePairIntegrityError("Solo los gastos pueden tener un presupuesto asignado.")
+            if command.budget_plan_id is not None and self._budget_plan_repo is not None:
+                plan = self._budget_plan_repo.get_by_id(command.budget_plan_id)
+                if plan is None:
+                    raise BudgetPlanNotFoundError()
+                if plan.user_id != command.user_id:
+                    raise AccountAccessForbiddenError()
+            update_fields["budget_plan_id"] = command.budget_plan_id
 
         updated_tx = tx.model_copy(update=update_fields)
 
@@ -165,4 +182,5 @@ class EditTransactionUseCase:
             description=updated_tx.description,
             exchange_rate=updated_tx.exchange_rate,
             notes=updated_tx.notes,
+            budget_plan_id=updated_tx.budget_plan_id,
         )

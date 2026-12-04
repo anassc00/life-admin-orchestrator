@@ -114,6 +114,7 @@ class EditTransactionRequest(Schema):
     exchange_rate: Decimal | None = None
     notes: str | None = None
     category_id: UUID | None = None
+    budget_plan_id: UUID | None = None
     password: str
 
 
@@ -126,6 +127,7 @@ class TransactionEditedResponseSchema(Schema):
     description: str | None = None
     exchange_rate: Decimal
     notes: str | None = None
+    budget_plan_id: UUID | None = None
 
 
 class CreateInvoiceRequest(Schema):
@@ -337,6 +339,7 @@ class TransactionReversedResponseSchema(Schema):
 
 class TransactionListItemSchema(Schema):
     transaction_id: UUID
+    account_id: UUID
     type: TransactionType
     amount: Decimal
     currency: Currency
@@ -350,6 +353,7 @@ class TransactionListItemSchema(Schema):
     date: datetime.date
     notes: str | None = None
     related_transaction_id: UUID | None = None
+    budget_plan_id: UUID | None = None
 
 
 # ─────────────────────────────────────────────

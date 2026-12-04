@@ -68,6 +68,9 @@ export interface Transaction {
   notes?: string | null;
   category: string | null;
   category_id?: string | null;
+  budget_plan_id?: string | null;
+  related_transaction_id?: string | null;
+  is_base_salary?: boolean;
   date: string;
 }
 

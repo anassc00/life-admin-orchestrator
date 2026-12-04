@@ -162,6 +162,7 @@ class EditTransactionCommand(BaseModel):
     exchange_rate: Decimal | None = None
     notes: str | None = None
     category_id: UUID | None = None  # F5
+    budget_plan_id: UUID | None = None
 
 
 class TransactionEditedResponse(BaseModel):
@@ -173,6 +174,7 @@ class TransactionEditedResponse(BaseModel):
     description: str | None = None
     exchange_rate: Decimal
     notes: str | None = None
+    budget_plan_id: UUID | None = None
 
 
 class GetTransactionsByUserQuery(BaseModel):
@@ -192,6 +194,7 @@ class GetTransactionsByUserQuery(BaseModel):
 
 class TransactionListItemResponse(BaseModel):
     transaction_id: UUID
+    account_id: UUID
     type: TransactionType
     amount: Decimal
     currency: Currency
@@ -205,6 +208,7 @@ class TransactionListItemResponse(BaseModel):
     date: date
     notes: str | None = None
     related_transaction_id: UUID | None = None
+    budget_plan_id: UUID | None = None
 
 
 # --- Invoice ---

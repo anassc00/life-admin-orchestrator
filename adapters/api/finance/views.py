@@ -739,7 +739,9 @@ def edit_transaction(request, transaction_id: UUID, payload: EditTransactionRequ
     user_id = UUID(user_id_str)
     uc = get_edit_transaction_use_case()
     try:
-        payload_dict = payload.model_dump(exclude_none=True)
+        # Keep explicitly supplied nulls so the client can clear an existing
+        # budget assignment with `budget_plan_id: null`.
+        payload_dict = payload.model_dump(exclude_unset=True)
         # Convert date to ISO string if present
         if "date" in payload_dict and payload_dict["date"] is not None:
             if hasattr(payload_dict["date"], "isoformat"):
@@ -755,6 +757,8 @@ def edit_transaction(request, transaction_id: UUID, payload: EditTransactionRequ
         return HTTPStatus.FORBIDDEN, ErrorResponse(detail=str(exc))
     except InvalidEditionCredentialsError as exc:
         return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail=str(exc))
+    except BudgetPlanNotFoundError as exc:
+        return HTTPStatus.UNPROCESSABLE_ENTITY, ErrorResponse(detail=str(exc))
     except ExchangePairIntegrityError as exc:
         return HTTPStatus.UNPROCESSABLE_ENTITY, ErrorResponse(detail=str(exc))
 

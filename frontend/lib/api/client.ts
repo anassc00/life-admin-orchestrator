@@ -210,6 +210,17 @@ export async function registerExchange(input: RegisterExchangeInput): Promise<{ 
   return data;
 }
 
+export async function editTransaction(input: {
+  transaction_id: string;
+  password: string;
+  budget_plan_id: string | null;
+}): Promise<void> {
+  await request(`/finance/transactions/${input.transaction_id}`, {
+    method: "PATCH",
+    body: JSON.stringify({ password: input.password, budget_plan_id: input.budget_plan_id }),
+  });
+}
+
 // ---------- Finance: Categories ----------
 
 export async function getCategories(): Promise<Category[]> {

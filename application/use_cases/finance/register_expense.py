@@ -6,7 +6,7 @@ from application.dtos.finance import (
     RegisterExpenseCommand,
 )
 from application.use_cases.finance.normalize_money_to_usd import NormalizeMoneyToUsdUseCase
-from domain.entities.finance import BudgetPeriodType, Transaction, TransactionType
+from domain.entities.finance import Transaction, TransactionType
 from domain.exceptions.finance import (
     AccountAccessForbiddenError,
     AccountNotFoundError,
@@ -54,17 +54,10 @@ class RegisterExpenseUseCase:
         if category is None:
             raise ExpenseCategoryNotFoundError(category_name=command.category_name)
 
+        # A general expense must remain unassigned. Budget association is an
+        # explicit user decision; matching plans by date would silently place
+        # unrelated expenses into a budget.
         selected_plan_id = command.budget_plan_id
-        if self._budget_plan_repo is not None and selected_plan_id is None:
-            matching_plans = [
-                plan
-                for plan in self._budget_plan_repo.list_by_user(command.user_id)
-                if plan.includes_date(command.date)
-            ]
-            # A biweekly plan is more specific than a monthly plan when both
-            # cover the date; this keeps the UI flow automatic and predictable.
-            matching_plans.sort(key=lambda plan: plan.period_type is BudgetPeriodType.MONTHLY)
-            selected_plan_id = matching_plans[0].id if matching_plans else None
 
         if selected_plan_id is not None and self._budget_plan_repo is not None:
             plan = self._budget_plan_repo.get_by_id(selected_plan_id)

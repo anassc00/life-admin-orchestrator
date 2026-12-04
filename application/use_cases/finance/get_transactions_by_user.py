@@ -22,6 +22,7 @@ class GetTransactionsByUserUseCase:
         return [
             TransactionListItemResponse(
                 transaction_id=tx.id,
+                account_id=tx.account_id,
                 type=tx.type,
                 amount=tx.amount,
                 currency=tx.currency,
@@ -35,6 +36,7 @@ class GetTransactionsByUserUseCase:
                 date=tx.date,
                 notes=tx.notes,
                 related_transaction_id=tx.related_transaction_id,
+                budget_plan_id=tx.budget_plan_id,
             )
             for tx in transactions
         ]
