@@ -234,6 +234,7 @@ class PlannedItem(BaseModel):
     id: UUID = Field(default_factory=uuid4)
     plan_id: UUID
     category_id: UUID | None = None  # None = savings bucket
+    savings_goal_id: UUID | None = None
     planned_amount_usd: Decimal
     notes: str | None = None
 

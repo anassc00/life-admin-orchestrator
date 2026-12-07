@@ -14,14 +14,15 @@ def get_budget_actuals_by_category(
     start, end = plan.period_bounds()
     totals: dict[UUID | None, Decimal] = {}
     for tx in transaction_repo.list_by_user(user_id, limit=10000):
-        if tx.type is not TransactionType.EXPENSE:
+        if tx.type not in {TransactionType.EXPENSE, TransactionType.SAVINGS}:
             continue
         if tx.budget_plan_id != plan.id:
             continue
         amount_usd = tx.amount_usd
         if amount_usd is None:
             amount_usd = tx.amount / (tx.exchange_rate or Decimal("1"))
-        totals[tx.category_id] = totals.get(tx.category_id, Decimal("0")) + amount_usd
+        category_key = tx.category_id if tx.type is TransactionType.EXPENSE else None
+        totals[category_key] = totals.get(category_key, Decimal("0")) + amount_usd
     return totals
 
 

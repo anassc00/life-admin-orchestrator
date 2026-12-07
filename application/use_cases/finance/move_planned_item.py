@@ -35,6 +35,7 @@ class MovePlannedItemUseCase:
         moved = PlannedItem(
             plan_id=destination.id,
             category_id=item.category_id,
+            savings_goal_id=item.savings_goal_id,
             planned_amount_usd=item.planned_amount_usd,
             notes=item.notes,
         )

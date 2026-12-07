@@ -9,7 +9,8 @@ from application.dtos.finance import (
 )
 from application.use_cases.finance.register_expense import RegisterExpenseUseCase
 from application.use_cases.finance.withdraw_from_savings import WithdrawFromSavingsUseCase
-from domain.exceptions.finance import InvalidCurrencyExchangeError
+from domain.exceptions.finance import InvalidCurrencyExchangeError, SavingsGoalNotCompletedError
+from domain.repositories.finance import SavingsGoalRepository
 
 
 class UseSavingsForExpenseUseCase:
@@ -19,15 +20,21 @@ class UseSavingsForExpenseUseCase:
         self,
         withdraw_use_case: WithdrawFromSavingsUseCase,
         expense_use_case: RegisterExpenseUseCase,
+        savings_goal_repo: SavingsGoalRepository | None = None,
         atomic_context: Callable[[], "Iterator[None]"] | None = None,
     ) -> None:
         self._withdraw = withdraw_use_case
         self._expense = expense_use_case
+        self._goal_repo = savings_goal_repo
         self._atomic = atomic_context if atomic_context is not None else nullcontext
 
     def execute(self, command: UseSavingsForExpenseCommand) -> ExpenseRegisteredResponse:
         if command.amount <= 0:
             raise ValueError("Expense amount must be positive.")
+
+        goal = self._goal_repo.get_by_id(command.goal_id) if self._goal_repo is not None else None
+        if goal is not None and not goal.is_completed:
+            raise SavingsGoalNotCompletedError()
 
         with self._atomic():
             withdrawal = self._withdraw.execute(

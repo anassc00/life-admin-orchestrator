@@ -11,8 +11,8 @@ import {
   View,
 } from "react-native";
 
-import { useAccounts, useSavingsDashboard } from "@/features/finance/useFinance";
-import { createSavingsGoal, depositToSavings, withdrawFromSavings } from "@/lib/api/client";
+import { useAccounts, useCategories, useSavingsDashboard } from "@/features/finance/useFinance";
+import { createSavingsGoal, depositToSavings, useSavingsForExpense, withdrawFromSavings } from "@/lib/api/client";
 import { colors as c } from "@/lib/theme/tokens";
 import { errorText, successText } from "@/lib/theme/sharedStyles";
 import { caracasDate } from "@/lib/date";
@@ -35,7 +35,7 @@ function accountCurrency(account: { default_currencies: Currency[]; supported_cu
   return account?.default_currencies[0] ?? account?.supported_currencies[0] ?? null;
 }
 
-function GoalCard({ goal, onMove }: { goal: SavingsDashboardGoal; onMove: (goal: SavingsDashboardGoal, mode: "contribution" | "withdrawal") => void }) {
+function GoalCard({ goal, onMove, onSpend }: { goal: SavingsDashboardGoal; onMove: (goal: SavingsDashboardGoal, mode: "contribution" | "withdrawal") => void; onSpend: (goal: SavingsDashboardGoal) => void }) {
   return (
     <View style={styles.card}>
       <View style={styles.cardHeader}>
@@ -71,6 +71,9 @@ function GoalCard({ goal, onMove }: { goal: SavingsDashboardGoal; onMove: (goal:
         <Pressable style={styles.iconBtn} onPress={() => onMove(goal, "withdrawal")} accessibilityLabel="Retirar fondos">
           <Ionicons name="arrow-up-circle-outline" size={24} color={c.exchange} />
         </Pressable>
+        {goal.is_completed && <Pressable style={styles.iconBtn} onPress={() => onSpend(goal)} accessibilityLabel="Marcar ahorro como gastado">
+          <Ionicons name="checkmark-done-circle-outline" size={24} color={c.primaryLight} />
+        </Pressable>}
       </View>
     </View>
   );
@@ -79,6 +82,7 @@ function GoalCard({ goal, onMove }: { goal: SavingsDashboardGoal; onMove: (goal:
 export default function SavingsScreen() {
   const { savingsDashboard, loading, error, refresh } = useSavingsDashboard();
   const { accounts, refresh: refreshAccounts } = useAccounts();
+  const { categories } = useCategories();
   const [modalVisible, setModalVisible] = useState(false);
   const [motive, setMotive] = useState("");
   const [target, setTarget] = useState("");
@@ -91,6 +95,12 @@ export default function SavingsScreen() {
   const [moveAccountId, setMoveAccountId] = useState("");
   const [moveCurrency, setMoveCurrency] = useState<Currency>("USD");
   const [moving, setMoving] = useState(false);
+  const [spendGoal, setSpendGoal] = useState<SavingsDashboardGoal | null>(null);
+  const [spendAmount, setSpendAmount] = useState("");
+  const [spendAccountId, setSpendAccountId] = useState("");
+  const [spendCurrency, setSpendCurrency] = useState<Currency>("USD");
+  const [spendCategory, setSpendCategory] = useState("");
+  const [spending, setSpending] = useState(false);
 
   async function handleCreateGoal() {
     if (!motive.trim() || !target) { setFormError("Introduce el motivo y el monto objetivo."); return; }
@@ -129,6 +139,29 @@ export default function SavingsScreen() {
       setMoveGoal(null); setMoveAmount(""); refresh(); refreshAccounts();
     } catch (err) { setFormError(err instanceof Error ? err.message : "No se pudo actualizar la meta de ahorro."); }
     finally { setMoving(false); }
+  }
+
+  async function handleSpendSavings() {
+    if (!spendGoal || !spendAccountId || !spendAmount || !spendCategory) {
+      setFormError("Selecciona una cuenta, categoría e introduce el monto.");
+      return;
+    }
+    setSpending(true); setFormError(null);
+    try {
+      await useSavingsForExpense({
+        goal_id: spendGoal.goal_id,
+        account_id: spendAccountId,
+        category_name: spendCategory,
+        amount: parseFloat(spendAmount.replace(",", ".")),
+        currency: spendCurrency,
+        date: caracasDate(),
+        description: `Gasto de ahorro: ${spendGoal.motive}`,
+        notes: `Meta gastada: ${spendGoal.motive}`,
+      });
+      setSpendGoal(null); setSpendAmount(""); setSpendCategory("");
+      refresh(); refreshAccounts();
+    } catch (err) { setFormError(err instanceof Error ? err.message : "No se pudo registrar el gasto del ahorro."); }
+    finally { setSpending(false); }
   }
 
   if (loading) {
@@ -181,7 +214,7 @@ export default function SavingsScreen() {
         {goals.length === 0 ? (
           <Text style={styles.emptyText}>Todavía no tienes metas de ahorro. Pulsa + para crear una.</Text>
         ) : (
-          goals.map((g) => <GoalCard key={g.goal_id} goal={g} onMove={(goal, mode) => { setMoveGoal(goal); setMoveMode(mode); setMoveAccountId(""); setMoveCurrency("USD"); setMoveAmount(""); setFormError(null); }} />)
+          goals.map((g) => <GoalCard key={g.goal_id} goal={g} onSpend={(goal) => { setSpendGoal(goal); setSpendAmount(String(goal.deposited_usd)); setSpendAccountId(""); setSpendCurrency("USD"); setSpendCategory(categories[0]?.name ?? ""); setFormError(null); }} onMove={(goal, mode) => { setMoveGoal(goal); setMoveMode(mode); setMoveAccountId(""); setMoveCurrency("USD"); setMoveAmount(""); setFormError(null); }} />)
         )}
       </ScrollView>
 
@@ -250,6 +283,21 @@ export default function SavingsScreen() {
           <Text style={styles.helper}>Moneda de la cuenta: {moveCurrency}</Text>
           <Text style={styles.label}>Monto</Text><TextInput style={styles.input} keyboardType="decimal-pad" value={moveAmount} onChangeText={setMoveAmount} placeholder="0.00" placeholderTextColor={c.textMuted} />
           <View style={styles.modalActions}><Pressable style={styles.cancelBtn} onPress={() => setMoveGoal(null)}><Text style={styles.cancelText}>Cancelar</Text></Pressable><Pressable style={styles.saveBtn} onPress={handleMoveFunds} disabled={moving}>{moving ? <ActivityIndicator color={c.onPrimary} /> : <Text style={styles.saveBtnText}>Guardar</Text>}</Pressable></View>
+        </View></View>
+      </Modal>
+
+      <Modal visible={Boolean(spendGoal)} transparent animationType="slide" onRequestClose={() => setSpendGoal(null)}>
+        <View style={styles.modalOverlay}><View style={styles.modalCard}>
+          <Text style={styles.modalTitle}>Marcar ahorro como gastado</Text>
+          <Text style={styles.helper}>{spendGoal?.motive ?? ""}</Text>
+          {formError ? <Text style={styles.formError}>{formError}</Text> : null}
+          <Text style={styles.label}>Cuenta donde se registra el gasto</Text>
+          <ScrollView horizontal style={styles.accountRow}>{accounts.map((account) => <Pressable key={account.account_id} style={[styles.accountChip, spendAccountId === account.account_id && styles.accountChipActive]} onPress={() => { setSpendAccountId(account.account_id); const currency = accountCurrency(account); if (currency) setSpendCurrency(currency); }}><Text style={styles.currencyText}>{account.name} ({accountCurrency(account) ?? "cuenta"})</Text></Pressable>)}</ScrollView>
+          <Text style={styles.helper}>Moneda de la cuenta: {spendCurrency}</Text>
+          <Text style={styles.label}>Categoría del gasto</Text>
+          <ScrollView horizontal style={styles.accountRow}>{categories.map((category) => <Pressable key={category.category_id} style={[styles.accountChip, spendCategory === category.name && styles.accountChipActive]} onPress={() => setSpendCategory(category.name)}><Text style={styles.currencyText}>{category.name}</Text></Pressable>)}</ScrollView>
+          <Text style={styles.label}>Monto</Text><TextInput style={styles.input} keyboardType="decimal-pad" value={spendAmount} onChangeText={setSpendAmount} placeholder="0.00" placeholderTextColor={c.textMuted} />
+          <View style={styles.modalActions}><Pressable style={styles.cancelBtn} onPress={() => setSpendGoal(null)}><Text style={styles.cancelText}>Cancelar</Text></Pressable><Pressable style={styles.saveBtn} onPress={handleSpendSavings} disabled={spending}>{spending ? <ActivityIndicator color={c.onPrimary} /> : <Text style={styles.saveBtnText}>Confirmar gasto</Text>}</Pressable></View>
         </View></View>
       </Modal>
     </View>

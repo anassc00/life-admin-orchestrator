@@ -223,6 +223,7 @@ class DepositToSavingsRequest(Schema):
     currency: Currency
     date: datetime.date
     notes: str | None = None
+    budget_plan_id: UUID | None = None
 
 
 class SavingsDepositResponseSchema(Schema):
@@ -403,6 +404,7 @@ class BudgetFundingResponseSchema(Schema):
 
 class SetPlannedItemRequest(Schema):
     category_id: UUID | None = None
+    savings_goal_id: UUID | None = None
     planned_amount_usd: Decimal
     notes: str | None = None
 
@@ -415,6 +417,7 @@ class PlannedItemSchema(Schema):
     item_id: UUID
     plan_id: UUID
     category_id: UUID | None
+    savings_goal_id: UUID | None = None
     planned_amount_usd: Decimal
     notes: str | None = None
 
@@ -422,6 +425,7 @@ class PlannedItemSchema(Schema):
 class BudgetPlanItemDetailSchema(Schema):
     item_id: UUID
     category_id: UUID | None
+    savings_goal_id: UUID | None = None
     category_name: str | None
     planned_usd: Decimal
     actual_usd: Decimal

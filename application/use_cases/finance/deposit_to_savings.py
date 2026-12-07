@@ -114,6 +114,7 @@ class DepositToSavingsUseCase:
             date=command.date,
             notes=f"Aporte a ahorro: {goal.motive}",
             savings_entry_id=deposit.id,
+            budget_plan_id=command.budget_plan_id,
         )
 
         # Both writes happen atomically — if either fails, neither is committed.

@@ -78,6 +78,7 @@ class GetBudgetPlanUseCase:
                 BudgetPlanItemDetailResponse(
                     item_id=item.id,
                     category_id=item.category_id,
+                    savings_goal_id=item.savings_goal_id,
                     category_name=category_name,
                     planned_usd=item.planned_amount_usd,
                     actual_usd=actual_usd,

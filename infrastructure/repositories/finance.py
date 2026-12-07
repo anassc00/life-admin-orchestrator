@@ -927,6 +927,7 @@ class DjangoBudgetPlanRepository(BudgetPlanRepository):
                 defaults={
                     "plan_id": item.plan_id,
                     "category_id": item.category_id,
+                    "savings_goal_id": item.savings_goal_id,
                     "planned_amount_usd": item.planned_amount_usd,
                     "notes": item.notes,
                 },
@@ -938,6 +939,7 @@ class DjangoBudgetPlanRepository(BudgetPlanRepository):
                 id=r.id,
                 plan_id=r.plan_id,
                 category_id=r.category_id,
+                savings_goal_id=r.savings_goal_id,
                 planned_amount_usd=r.planned_amount_usd,
                 notes=r.notes,
             )
@@ -997,6 +999,7 @@ class DjangoBudgetPlanRepository(BudgetPlanRepository):
                 id=record.id,
                 plan_id=record.plan_id,
                 category_id=record.category_id,
+                savings_goal_id=record.savings_goal_id,
                 planned_amount_usd=record.planned_amount_usd,
                 notes=record.notes,
             )

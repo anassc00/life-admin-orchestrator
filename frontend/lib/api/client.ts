@@ -34,6 +34,7 @@ import type {
   SavingsGoal,
   TokenResponse,
   Transaction,
+  UseSavingsForExpenseInput,
   UserResponse,
 } from "./types";
 
@@ -293,6 +294,14 @@ export async function withdrawFromSavings(input: DepositToSavingsInput): Promise
   return data;
 }
 
+export async function useSavingsForExpense(input: UseSavingsForExpenseInput): Promise<{ transaction_id: string }> {
+  const { data } = await request<{ transaction_id: string }>("/finance/savings/goals/use-for-expense", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+  return data;
+}
+
 // ---------- Finance: Reports ----------
 
 export async function getAnnualReport(year: number): Promise<AnnualReport> {
@@ -401,9 +410,9 @@ export async function markAllNotificationsRead(): Promise<void> {
   await request("/notifications/read-all", { method: "POST" });
 }
 
-export async function setBudgetItem(planId: string, categoryId: string, amount: number, notes?: string): Promise<void> {
+export async function setBudgetItem(planId: string, categoryId: string | null, amount: number, notes?: string, savingsGoalId?: string | null): Promise<void> {
   await request(`/finance/budget/${planId}/items`, {
-    method: "POST", body: JSON.stringify({ category_id: categoryId, planned_amount_usd: amount, notes: notes || undefined }),
+    method: "POST", body: JSON.stringify({ category_id: categoryId, savings_goal_id: savingsGoalId, planned_amount_usd: amount, notes: notes || undefined }),
   });
 }
 

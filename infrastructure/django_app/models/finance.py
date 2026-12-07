@@ -204,6 +204,7 @@ class PlannedItemModel(models.Model):
         related_name="planned_items",
     )
     category_id = models.UUIDField(null=True, blank=True)
+    savings_goal_id = models.UUIDField(null=True, blank=True, db_index=True)
     planned_amount_usd = models.DecimalField(max_digits=14, decimal_places=2)
     notes = models.TextField(null=True, blank=True)
 

@@ -314,6 +314,7 @@ def get_use_savings_for_expense_use_case() -> UseSavingsForExpenseUseCase:
     return UseSavingsForExpenseUseCase(
         withdraw_use_case=get_withdraw_from_savings_use_case(),
         expense_use_case=get_register_expense_use_case(),
+        savings_goal_repo=DjangoSavingsGoalRepository(),
         atomic_context=transaction.atomic,
     )
 
@@ -411,7 +412,10 @@ def get_get_budget_plan_use_case() -> GetBudgetPlanUseCase:
 
 
 def get_set_planned_item_use_case() -> SetPlannedItemUseCase:
-    return SetPlannedItemUseCase(budget_plan_repo=DjangoBudgetPlanRepository())
+    return SetPlannedItemUseCase(
+        budget_plan_repo=DjangoBudgetPlanRepository(),
+        savings_goal_repo=DjangoSavingsGoalRepository(),
+    )
 
 
 def get_move_planned_item_use_case() -> MovePlannedItemUseCase:

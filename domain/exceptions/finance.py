@@ -161,6 +161,11 @@ class SavingsGoalInsufficientFundsError(Exception):
         super().__init__("La meta de ahorro no tiene fondos suficientes.")
 
 
+class SavingsGoalNotCompletedError(Exception):
+    def __init__(self) -> None:
+        super().__init__("La meta de ahorro debe estar completada antes de marcarla como gastada.")
+
+
 class DuplicateBaseSalaryError(Exception):
     def __init__(self, year: int, month: int) -> None:
         super().__init__(

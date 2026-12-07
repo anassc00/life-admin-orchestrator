@@ -218,6 +218,18 @@ export interface DepositToSavingsInput {
   currency: Currency;
   date: string;
   notes?: string;
+  budget_plan_id?: string;
+}
+
+export interface UseSavingsForExpenseInput {
+  goal_id: string;
+  account_id: string;
+  category_name: string;
+  amount: number;
+  currency: Currency;
+  date: string;
+  description?: string;
+  notes?: string;
 }
 
 // ---------- Finance: Reports ----------
@@ -292,6 +304,7 @@ export interface BudgetFundingAllocation {
 export interface BudgetPlanItem {
   item_id: string;
   category_id: string | null;
+  savings_goal_id?: string | null;
   category_name: string | null;
   planned_usd: number;
   actual_usd: number;

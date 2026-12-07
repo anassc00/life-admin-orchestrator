@@ -170,6 +170,7 @@ from domain.exceptions.finance import (
     SavingsDepositCurrencyError,
     SavingsDepositNotFoundError,
     SavingsGoalInsufficientFundsError,
+    SavingsGoalNotCompletedError,
     SavingsGoalNotFoundError,
     TransactionNotFoundError,
     TransactionReversalNotSupportedError,
@@ -1033,6 +1034,7 @@ def deposit_to_savings(request, payload: DepositToSavingsRequest):
                 currency=payload.currency,
                 date=payload.date,
                 notes=payload.notes,
+                budget_plan_id=payload.budget_plan_id,
             )
         )
         return HTTPStatus.CREATED, result.model_dump()
@@ -1082,6 +1084,7 @@ def withdraw_from_savings(request, payload: WithdrawFromSavingsRequest):
         return HTTPStatus.FORBIDDEN, ErrorResponse(detail=str(exc))
     except (
         SavingsGoalInsufficientFundsError,
+        SavingsGoalNotCompletedError,
         SavingsDepositCurrencyError,
         InvalidMoneyAmountError,
         MissingMarketRateError,
@@ -1454,6 +1457,7 @@ def set_planned_item(request, plan_id: UUID, payload: SetPlannedItemRequest):
                 user_id=user_id,
                 plan_id=plan_id,
                 category_id=payload.category_id,
+                savings_goal_id=payload.savings_goal_id,
                 planned_amount_usd=payload.planned_amount_usd,
                 notes=payload.notes,
             )
@@ -1465,6 +1469,8 @@ def set_planned_item(request, plan_id: UUID, payload: SetPlannedItemRequest):
         return HTTPStatus.FORBIDDEN, ErrorResponse(detail=str(exc))
     except BudgetPlanClosedError as exc:
         return HTTPStatus.UNPROCESSABLE_ENTITY, ErrorResponse(detail=str(exc))
+    except SavingsGoalNotFoundError as exc:
+        return HTTPStatus.NOT_FOUND, ErrorResponse(detail=str(exc))
 
 
 @router.post(

@@ -347,6 +347,7 @@ class DepositToSavingsCommand(BaseModel):
     currency: Currency
     date: date
     notes: str | None = None
+    budget_plan_id: UUID | None = None
 
 
 class WithdrawFromSavingsCommand(BaseModel):
@@ -568,6 +569,7 @@ class SetPlannedItemCommand(BaseModel):
     user_id: UUID
     plan_id: UUID
     category_id: UUID | None = None  # None = savings bucket
+    savings_goal_id: UUID | None = None
     planned_amount_usd: Decimal
     notes: str | None = None
 
@@ -583,6 +585,7 @@ class PlannedItemResponse(BaseModel):
     item_id: UUID
     plan_id: UUID
     category_id: UUID | None
+    savings_goal_id: UUID | None = None
     planned_amount_usd: Decimal
     notes: str | None = None
 
@@ -598,6 +601,7 @@ class GetBudgetPlanQuery(BaseModel):
 class BudgetPlanItemDetailResponse(BaseModel):
     item_id: UUID
     category_id: UUID | None
+    savings_goal_id: UUID | None = None
     category_name: str | None
     planned_usd: Decimal
     actual_usd: Decimal
