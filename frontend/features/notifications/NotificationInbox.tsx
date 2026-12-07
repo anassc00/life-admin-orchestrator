@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { AppState, FlatList, Modal, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
+import { errorText } from "@/lib/theme/sharedStyles";
 import { getNotifications, markAllNotificationsRead, markNotificationRead } from "@/lib/api/client";
 import type { Notification } from "@/lib/api/types";
 import { colors as c } from "@/lib/theme/tokens";
@@ -104,7 +105,7 @@ const styles = StyleSheet.create({
   titleRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 16 },
   title: { color: c.textWhite, fontSize: 22, fontWeight: "700" },
   close: { color: c.primaryLight, fontSize: 30, lineHeight: 30 },
-  error: { color: c.expense, marginBottom: 10 },
+  error: { ...errorText, marginBottom: 10 },
   markAll: { paddingVertical: 8 },
   action: { color: c.primaryLight, fontWeight: "600" },
   empty: { color: c.textMuted, paddingTop: 12 },

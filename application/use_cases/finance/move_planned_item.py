@@ -29,7 +29,7 @@ class MovePlannedItemUseCase:
         )
         if item is None:
             raise PlannedItemNotFoundError()
-        if self._repo.get_planned_item_by_category(destination.id, item.category_id):
+        if self._repo.get_planned_item_by_category(destination.id, item.category_id, item.notes):
             raise PlannedItemAlreadyExistsError()
 
         moved = PlannedItem(

@@ -7,6 +7,7 @@ import { useRouter } from "expo-router";
 import { getBudgetPlans, editTransaction } from "@/lib/api/client";
 import { useAccounts, useCategories, useTransactions } from "@/features/finance/useFinance";
 import { colors as c } from "@/lib/theme/tokens";
+import { errorText } from "@/lib/theme/sharedStyles";
 import type { Transaction } from "@/lib/api/types";
 import type { BudgetPlanSummary } from "@/lib/api/types";
 
@@ -247,7 +248,7 @@ const styles = StyleSheet.create({
   usdAmount: { color: c.textMuted, fontSize: 12, marginTop: 3 },
   separator: { height: 1, backgroundColor: c.border },
   emptyText: { color: c.textMuted, textAlign: "center", marginTop: 40 },
-  errorText: { color: c.expense },
+  errorText,
   retryBtn: { marginTop: 12, paddingHorizontal: 20, paddingVertical: 8, backgroundColor: c.bg2, borderRadius: 8 },
   retryText: { color: c.text },
   modalBackdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.65)", justifyContent: "flex-end" },

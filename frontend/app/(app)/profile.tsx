@@ -1,5 +1,6 @@
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
+import Constants from "expo-constants";
 
 import { useAuth } from "@/features/auth/authStore";
 import { colors as c } from "@/lib/theme/tokens";
@@ -8,6 +9,7 @@ export default function ProfileScreen() {
   const { state, signOut } = useAuth();
   const router = useRouter();
   const user = state.user;
+  const appVersion = Constants.expoConfig?.version ?? "—";
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
@@ -41,6 +43,8 @@ export default function ProfileScreen() {
       <Pressable style={styles.logoutButton} onPress={signOut}>
         <Text style={styles.logoutText}>Cerrar sesión</Text>
       </Pressable>
+
+      <Text style={styles.version}>Versión {appVersion}</Text>
     </ScrollView>
   );
 }
@@ -86,4 +90,5 @@ const styles = StyleSheet.create({
     borderColor: c.danger,
   },
   logoutText: { color: c.danger, fontWeight: "600" },
+  version: { color: c.textMuted, fontSize: 12, textAlign: "center", marginTop: 28 },
 });

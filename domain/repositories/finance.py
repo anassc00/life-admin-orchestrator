@@ -250,9 +250,9 @@ class BudgetPlanRepository(ABC):
 
     @abstractmethod
     def get_planned_item_by_category(
-        self, plan_id: UUID, category_id: UUID | None
+        self, plan_id: UUID, category_id: UUID | None, notes: str | None = None
     ) -> PlannedItem | None:
-        """Return the planned item for a specific category in a plan (None = savings bucket)."""
+        """Return the planned item for category and note in a plan."""
         ...
 
     @abstractmethod

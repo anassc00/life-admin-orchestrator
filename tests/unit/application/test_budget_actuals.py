@@ -113,11 +113,11 @@ def test_budget_summary_exposes_funds_residuals_and_unbudgeted_amount() -> None:
 
     assert result.available_funds_usd == Decimal("25")
     assert result.planned_residual_usd == Decimal("40")
-    assert result.funded_residual_usd == Decimal("15")
+    assert result.funded_residual_usd == Decimal("25")
     assert result.unbudgeted_expenses_usd == Decimal("10")
 
 
-def test_savings_contributions_reduce_budget_cash_residual_and_withdrawals_restore_it() -> None:
+def test_assigned_expenses_and_savings_change_budget_cash_residual() -> None:
     user_id = uuid4()
     plan = BudgetPlan(user_id=user_id, year=2026, month=11, budget_usd=Decimal("100"))
     repository = MagicMock()
@@ -125,9 +125,18 @@ def test_savings_contributions_reduce_budget_cash_residual_and_withdrawals_resto
         SimpleNamespace(
             type=TransactionType.EXPENSE,
             date=date(2026, 11, 8),
+            budget_plan_id=None,
             amount=Decimal("10"),
             exchange_rate=Decimal("1"),
             amount_usd=Decimal("10"),
+        ),
+        SimpleNamespace(
+            type=TransactionType.EXPENSE,
+            date=date(2026, 11, 8),
+            budget_plan_id=plan.id,
+            amount=Decimal("7"),
+            exchange_rate=Decimal("1"),
+            amount_usd=Decimal("7"),
         ),
         SimpleNamespace(
             type=TransactionType.SAVINGS,
@@ -145,7 +154,7 @@ def test_savings_contributions_reduce_budget_cash_residual_and_withdrawals_resto
         ),
     ]
 
-    assert get_budget_cash_used_usd(repository, user_id, plan) == Decimal("30")
+    assert get_budget_cash_used_usd(repository, user_id, plan) == Decimal("27")
 
 
 def test_budget_without_funding_or_planned_categories_still_counts_spending() -> None:

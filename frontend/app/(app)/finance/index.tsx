@@ -4,6 +4,7 @@ import { useRouter } from "expo-router";
 
 import { useAccounts } from "@/features/finance/useFinance";
 import { colors as c } from "@/lib/theme/tokens";
+import { errorText } from "@/lib/theme/sharedStyles";
 import type { AccountSummary } from "@/lib/api/types";
 
 function AccountCard({ item }: { item: AccountSummary }) {
@@ -84,7 +85,7 @@ const styles = StyleSheet.create({
   type: { color: c.textMuted, fontSize: 12, marginTop: 2 },
   balance: { color: c.primaryLight, fontWeight: "700", fontSize: 16 },
   emptyText: { color: c.textMuted, textAlign: "center", marginTop: 40 },
-  errorText: { color: c.expense },
+  errorText,
   retryBtn: { marginTop: 12, paddingHorizontal: 20, paddingVertical: 8, backgroundColor: c.bg2, borderRadius: 8 },
   retryText: { color: c.text },
   fab: {

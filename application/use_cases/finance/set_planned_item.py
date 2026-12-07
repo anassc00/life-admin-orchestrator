@@ -24,7 +24,7 @@ class SetPlannedItemUseCase:
         if local_date() > plan.period_bounds()[1]:
             raise BudgetPlanClosedError()
 
-        existing = self._repo.get_planned_item_by_category(cmd.plan_id, cmd.category_id)
+        existing = self._repo.get_planned_item_by_category(cmd.plan_id, cmd.category_id, cmd.notes)
         if existing:
             updated = existing.model_copy(
                 update={"planned_amount_usd": cmd.planned_amount_usd, "notes": cmd.notes}

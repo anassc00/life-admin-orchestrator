@@ -15,6 +15,7 @@ import { useRouter } from "expo-router";
 
 import { createAccount } from "@/lib/api/client";
 import { colors as c } from "@/lib/theme/tokens";
+import { errorText } from "@/lib/theme/sharedStyles";
 import type { AccountType, Currency } from "@/lib/api/types";
 
 const ACCOUNT_TYPES: AccountType[] = ["cash", "bank", "wallet"];
@@ -162,5 +163,5 @@ const styles = StyleSheet.create({
   btnText: { color: c.onPrimary, fontWeight: "700", fontSize: 16 },
   cancelBtn: { padding: 15, alignItems: "center", marginTop: 8 },
   cancelText: { color: c.textMuted, fontSize: 15 },
-  error: { color: c.expense, fontSize: 13, marginBottom: 12, textAlign: "center" },
+  error: { ...errorText, fontSize: 13, marginBottom: 12, textAlign: "center" },
 });

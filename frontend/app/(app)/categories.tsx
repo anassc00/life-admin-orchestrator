@@ -7,6 +7,7 @@ import { useCategories } from "@/features/finance/useFinance";
 import { deleteExpenseCategory } from "@/lib/api/client";
 import type { Category } from "@/lib/api/types";
 import { colors as c } from "@/lib/theme/tokens";
+import { errorText } from "@/lib/theme/sharedStyles";
 
 function CategoryGroup({ category, onAdd, onOpen }: { category: Category; onAdd: () => void; onOpen: () => void }) {
   return (
@@ -122,7 +123,7 @@ const styles = StyleSheet.create({
   content: { padding: 20, paddingBottom: 110 },
   heading: { color: c.textWhite, fontSize: 24, fontWeight: "700", marginBottom: 8 },
   helper: { color: c.textMuted, lineHeight: 19, marginBottom: 16 },
-  error: { color: c.expense, marginBottom: 12 },
+  error: { ...errorText, marginBottom: 12 },
   group: { backgroundColor: c.bg2, borderColor: c.border, borderWidth: 1, borderRadius: 12, padding: 15, marginBottom: 10 },
   groupHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   actions: { flexDirection: "row", alignItems: "center", gap: 8 },

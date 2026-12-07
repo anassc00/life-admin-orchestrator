@@ -14,6 +14,7 @@ import {
 import { useAccounts, useSavingsDashboard } from "@/features/finance/useFinance";
 import { createSavingsGoal, depositToSavings, withdrawFromSavings } from "@/lib/api/client";
 import { colors as c } from "@/lib/theme/tokens";
+import { errorText, successText } from "@/lib/theme/sharedStyles";
 import { caracasDate } from "@/lib/date";
 import type { Currency, SavingsDashboardGoal } from "@/lib/api/types";
 
@@ -269,7 +270,7 @@ const styles = StyleSheet.create({
   cardHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 10 },
   goalMotive: { color: c.text, fontWeight: "600", fontSize: 15, flex: 1 },
   completedBadge: { backgroundColor: c.incomeBg, borderRadius: 12, paddingHorizontal: 8, paddingVertical: 3, marginLeft: 8 },
-  completedText: { color: c.income, fontSize: 11, fontWeight: "600" },
+  completedText: { ...successText, fontSize: 11 },
   progressTrack: { height: 6, backgroundColor: c.surface, borderRadius: 3, overflow: "hidden", marginBottom: 10 },
   progressFill: { height: 6, backgroundColor: c.savings, borderRadius: 3 },
   cardRow: { flexDirection: "row", justifyContent: "space-between" },
@@ -279,7 +280,7 @@ const styles = StyleSheet.create({
   progressPct: { color: c.textMuted, fontSize: 12, marginTop: 6 },
   deadline: { color: c.exchange, fontSize: 12, marginTop: 4 },
   emptyText: { color: c.textMuted, textAlign: "center", marginTop: 32 },
-  errorText: { color: c.expense },
+  errorText,
   retryBtn: { marginTop: 12, paddingHorizontal: 20, paddingVertical: 8, backgroundColor: c.bg2, borderRadius: 8 },
   retryText: { color: c.text },
   fab: {
@@ -315,7 +316,7 @@ const styles = StyleSheet.create({
   saveBtn: { flex: 1, padding: 13, alignItems: "center", borderRadius: 8, backgroundColor: c.primary },
   saveBtnText: { color: c.onPrimary, fontWeight: "700" },
   btnDisabled: { opacity: 0.6 },
-  formError: { color: c.expense, fontSize: 13, marginBottom: 12 },
+  formError: { ...errorText, fontSize: 13, marginBottom: 12 },
   goalActions: { flexDirection: "row", gap: 8, marginTop: 12 },
   iconBtn: { backgroundColor: c.primaryDim, borderRadius: 20, width: 40, height: 40, alignItems: "center", justifyContent: "center" },
   accountRow: { flexDirection: "row", marginBottom: 10 },

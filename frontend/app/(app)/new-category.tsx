@@ -5,6 +5,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { createExpenseCategory } from "@/lib/api/client";
 import { useCategories } from "@/features/finance/useFinance";
 import { colors as c } from "@/lib/theme/tokens";
+import { errorText } from "@/lib/theme/sharedStyles";
 
 export default function NewCategoryScreen() {
   const router = useRouter();
@@ -60,7 +61,7 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: c.bg1 },
   content: { padding: 20, paddingBottom: 40 },
   heading: { color: c.textWhite, fontSize: 24, fontWeight: "700", marginBottom: 20 },
-  error: { color: c.expense, marginBottom: 12 },
+  error: { ...errorText, marginBottom: 12 },
   label: { color: c.text, fontWeight: "600", marginBottom: 6, marginTop: 14 },
   helper: { color: c.textMuted, fontSize: 12, lineHeight: 18, marginBottom: 8 },
   input: { backgroundColor: c.bg2, borderColor: c.border, borderWidth: 1, borderRadius: 8, color: c.textWhite, padding: 12 },

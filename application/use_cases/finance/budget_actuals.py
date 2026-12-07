@@ -51,18 +51,21 @@ def get_budget_cash_used_usd(
     user_id: UUID,
     plan: BudgetPlan,
 ) -> Decimal:
-    """Return expenses plus net savings contributions in the plan period."""
+    """Return assigned expenses plus net savings contributions in the plan period.
+
+    General expenses must not reduce the residual of a specific budget. They
+    are reported separately by ``get_unbudgeted_expenses_usd``.
+    """
     start, end = plan.period_bounds()
     total = Decimal("0")
     for tx in transaction_repo.list_by_user(user_id, limit=10000):
-        if tx.type not in {
-            TransactionType.EXPENSE,
-            TransactionType.SAVINGS,
-            TransactionType.SAVINGS_WITHDRAWAL,
-        } or (
-            getattr(tx, "budget_plan_id", None) != plan.id
-            and not (start <= tx.date <= end)
-        ):
+        if tx.type is TransactionType.EXPENSE:
+            if getattr(tx, "budget_plan_id", None) != plan.id:
+                continue
+        elif tx.type in {TransactionType.SAVINGS, TransactionType.SAVINGS_WITHDRAWAL}:
+            if getattr(tx, "budget_plan_id", None) != plan.id and not (start <= tx.date <= end):
+                continue
+        else:
             continue
         amount_usd = tx.amount_usd
         if amount_usd is None:

@@ -3,6 +3,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, 
 
 import { useDateRangeReport } from "@/features/finance/useFinance";
 import { colors as c } from "@/lib/theme/tokens";
+import { errorText } from "@/lib/theme/sharedStyles";
 import { caracasYearMonth } from "@/lib/date";
 import type { DateRangeReportDay } from "@/lib/api/types";
 
@@ -123,7 +124,7 @@ const styles = StyleSheet.create({
   cell: { flex: 1, fontSize: 13, textAlign: "center", fontVariant: ["tabular-nums"] },
   totalRow: { flexDirection: "row", paddingVertical: 12, borderTopWidth: 2, borderColor: c.primaryLight, marginTop: 4 },
   totalRowLabel: { flex: 1, color: c.textWhite, fontWeight: "700", textAlign: "center" },
-  errorText: { color: c.expense },
+  errorText,
   retryBtn: { marginTop: 8, paddingHorizontal: 20, paddingVertical: 8, backgroundColor: c.bg2, borderRadius: 8 },
   retryText: { color: c.text },
 });

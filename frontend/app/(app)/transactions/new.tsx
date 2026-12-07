@@ -17,6 +17,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { getBudgetPlans, registerIncome, registerExpense, registerExchange } from "@/lib/api/client";
 import { useAccounts, useCategories } from "@/features/finance/useFinance";
 import { colors as c } from "@/lib/theme/tokens";
+import { errorText } from "@/lib/theme/sharedStyles";
 import { caracasDate } from "@/lib/date";
 import type { BudgetPlanSummary, Currency, IncomeCategory } from "@/lib/api/types";
 
@@ -277,12 +278,21 @@ export default function NewTransactionScreen() {
                 )}
               </>
             ) : null}
+            {categoryId ? (
+              <View style={styles.notesGroup}>
+                <Text style={styles.label}>Nota (opcional)</Text>
+                <TextInput
+                  style={styles.input}
+                  placeholder="Agrega una nota para este gasto"
+                  placeholderTextColor={c.textMuted}
+                  value={description}
+                  onChangeText={setDescription}
+                />
+              </View>
+            ) : null}
             <Text style={styles.label}>Monto</Text>
             <TextInput style={styles.input} placeholder="0.00" placeholderTextColor={c.textMuted}
               keyboardType="decimal-pad" value={amount} onChangeText={setAmount} />
-            <Text style={styles.label}>Descripción (opcional)</Text>
-            <TextInput style={styles.input} placeholder="Notas…" placeholderTextColor={c.textMuted}
-              value={description} onChangeText={setDescription} />
             {budgetOptions.length > 0 && (
               <Picker
                 label="Presupuesto (opcional)"
@@ -352,6 +362,13 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: c.border,
   },
+  notesGroup: {
+    marginTop: 6,
+    marginBottom: 4,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: c.border,
+  },
   pickerBlock: { marginBottom: 12 },
   chipRow: { flexDirection: "row" },
   chip: {
@@ -381,5 +398,5 @@ const styles = StyleSheet.create({
   secondaryButtonText: { color: c.primaryLight, fontSize: 12, fontWeight: "600" },
   sectionHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 4 },
   addButton: { padding: 4, marginBottom: 6 },
-  error: { color: c.expense, fontSize: 13, marginBottom: 12, textAlign: "center" },
+  error: { ...errorText, fontSize: 13, marginBottom: 12, textAlign: "center" },
 });

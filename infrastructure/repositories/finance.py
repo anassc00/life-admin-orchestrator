@@ -987,18 +987,18 @@ class DjangoBudgetPlanRepository(BudgetPlanRepository):
         PlannedItemModel.objects.filter(pk=item_id).delete()
 
     def get_planned_item_by_category(
-        self, plan_id: UUID, category_id: UUID | None
+        self, plan_id: UUID, category_id: UUID | None, notes: str | None = None
     ) -> PlannedItem | None:
+        filters = {"plan_id": plan_id, "category_id__isnull": True} if category_id is None else {"plan_id": plan_id, "category_id": category_id}
+        filters["notes__exact"] = notes
         try:
-            if category_id is None:
-                record = PlannedItemModel.objects.get(plan_id=plan_id, category_id__isnull=True)
-            else:
-                record = PlannedItemModel.objects.get(plan_id=plan_id, category_id=category_id)
+            record = PlannedItemModel.objects.get(**filters)
             return PlannedItem(
                 id=record.id,
                 plan_id=record.plan_id,
                 category_id=record.category_id,
                 planned_amount_usd=record.planned_amount_usd,
+                notes=record.notes,
             )
         except PlannedItemModel.DoesNotExist:
             return None

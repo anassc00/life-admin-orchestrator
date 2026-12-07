@@ -3,6 +3,7 @@ import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from "react-nat
 
 import { useDashboard } from "@/features/finance/useFinance";
 import { colors as c } from "@/lib/theme/tokens";
+import { errorText } from "@/lib/theme/sharedStyles";
 
 function fmt(usd: number | undefined | null) {
   return `$${Number(usd ?? 0).toLocaleString("es-VE", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -172,5 +173,5 @@ const styles = StyleSheet.create({
   rateMuted: { color: c.textDim, fontSize: 12 },
   budgetCard: { backgroundColor: c.bg2, borderRadius: 12, padding: 14, borderWidth: 1, borderColor: c.border, marginBottom: 4 },
   budgetText: { color: c.text, fontSize: 14, fontWeight: "600", marginBottom: 4 },
-  errorText: { color: c.expense },
+  errorText,
 });

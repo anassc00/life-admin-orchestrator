@@ -14,6 +14,7 @@ import { useRouter } from "expo-router";
 
 import { useAuth } from "@/features/auth/authStore";
 import { colors as c } from "@/lib/theme/tokens";
+import { errorText } from "@/lib/theme/sharedStyles";
 
 export default function LoginScreen() {
   const { state, signIn } = useAuth();
@@ -158,7 +159,7 @@ const styles = StyleSheet.create({
     fontSize: 13,
   },
   error: {
-    color: c.expense,
+    ...errorText,
     marginBottom: 12,
     fontSize: 13,
     textAlign: "center",

@@ -15,6 +15,7 @@ import { useRouter } from "expo-router";
 
 import { useAuth } from "@/features/auth/authStore";
 import { colors as c } from "@/lib/theme/tokens";
+import { errorText } from "@/lib/theme/sharedStyles";
 
 export default function RegisterScreen() {
   const router = useRouter();
@@ -146,5 +147,5 @@ const styles = StyleSheet.create({
   buttonText: { color: c.onPrimary, fontWeight: "600", fontSize: 16 },
   link: { marginTop: 20, alignItems: "center" },
   linkText: { color: c.primaryLight, fontSize: 14 },
-  error: { color: c.expense, marginBottom: 12, fontSize: 13, textAlign: "center" },
+  error: { ...errorText, marginBottom: 12, fontSize: 13, textAlign: "center" },
 });
