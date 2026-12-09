@@ -1443,18 +1443,8 @@ def list_budget_plans(request):
         return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Inicia sesión para continuar.")
     user_id = UUID(user_id_str)
     plans = get_budget_plan_repository().list_by_user(user_id)
-    detail_uc = get_get_budget_plan_use_case()
     result = []
     for plan in plans:
-        detail = detail_uc.execute(
-            GetBudgetPlanQuery(
-                user_id=user_id,
-                year=plan.year,
-                month=plan.month,
-                period_type=plan.period_type.value,
-                biweekly_period=plan.biweekly_period,
-            )
-        )
         result.append(
             BudgetPlanCreatedSchema(
                 plan_id=plan.id,
@@ -1467,8 +1457,6 @@ def list_budget_plans(request):
                 biweekly_period=plan.biweekly_period,
                 funding_reference_year=plan.funding_reference_year,
                 funding_reference_month=plan.funding_reference_month,
-                total_actual_usd=detail.total_actual_usd,
-                budget_residual_usd=detail.budget_residual_usd,
             )
         )
     return result
