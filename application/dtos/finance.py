@@ -80,6 +80,7 @@ class RegisterIncomeCommand(BaseModel):
     is_base_salary: bool = False
     date: date
     notes: str | None = None
+    budget_plan_id: UUID | None = None
 
 
 class IncomeRegisteredResponse(BaseModel):

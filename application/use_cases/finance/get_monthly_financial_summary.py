@@ -28,7 +28,7 @@ class GetMonthlyFinancialSummaryUseCase:
             and query.period_start_date is not None
             and query.period_end_date is not None
         ):
-            total_income_usd, _ = self._transaction_repo.get_totals_usd_between_dates(
+            total_income_usd = self._income_usd_for_period(
                 query.user_id, query.income_start_date, query.period_end_date
             )
             _, total_expenses_usd = self._transaction_repo.get_totals_usd_between_dates(
@@ -63,3 +63,24 @@ class GetMonthlyFinancialSummaryUseCase:
             period_start_date=query.period_start_date,
             period_end_date=query.period_end_date,
         )
+
+    def _income_usd_for_period(self, user_id, start, end) -> Decimal:
+        """Use the selected budget period when an income has one assigned."""
+        if self._budget_repo is None:
+            total, _ = self._transaction_repo.get_totals_usd_between_dates(user_id, start, end)
+            return total
+        total = Decimal("0")
+        for transaction in self._transaction_repo.list_by_user(user_id, limit=10000):
+            if transaction.type.value != "income":
+                continue
+            applies_to_period = start <= transaction.date <= end
+            if transaction.budget_plan_id and self._budget_repo is not None:
+                plan = self._budget_repo.get_by_id(transaction.budget_plan_id)
+                if plan is not None:
+                    plan_start, plan_end = plan.period_bounds()
+                    applies_to_period = start <= plan_start and plan_end <= end
+            if applies_to_period:
+                total += transaction.amount_usd or (
+                    transaction.amount / (transaction.exchange_rate or Decimal("1"))
+                )
+        return total

@@ -10,8 +10,14 @@ from domain.entities.finance import Transaction, TransactionType
 from domain.exceptions.finance import (
     AccountAccessForbiddenError,
     AccountNotFoundError,
+    BudgetPlanAccessForbiddenError,
+    BudgetPlanNotFoundError,
 )
-from domain.repositories.finance import AccountRepository, TransactionRepository
+from domain.repositories.finance import (
+    AccountRepository,
+    BudgetPlanRepository,
+    TransactionRepository,
+)
 
 
 class RegisterIncomeUseCase:
@@ -20,10 +26,12 @@ class RegisterIncomeUseCase:
         account_repo: AccountRepository,
         transaction_repo: TransactionRepository,
         money_normalizer: NormalizeMoneyToUsdUseCase | None = None,
+        budget_plan_repo: BudgetPlanRepository | None = None,
     ) -> None:
         self._account_repo = account_repo
         self._transaction_repo = transaction_repo
         self._money_normalizer = money_normalizer
+        self._budget_plan_repo = budget_plan_repo
 
     def execute(self, command: RegisterIncomeCommand) -> IncomeRegisteredResponse:
         account = self._account_repo.get_by_id(command.account_id)
@@ -32,6 +40,13 @@ class RegisterIncomeUseCase:
 
         if account.user_id != command.user_id:
             raise AccountAccessForbiddenError()
+
+        if command.budget_plan_id is not None and self._budget_plan_repo is not None:
+            plan = self._budget_plan_repo.get_by_id(command.budget_plan_id)
+            if plan is None:
+                raise BudgetPlanNotFoundError()
+            if plan.user_id != command.user_id:
+                raise BudgetPlanAccessForbiddenError()
 
         conversion = (
             self._money_normalizer.execute(
@@ -57,6 +72,7 @@ class RegisterIncomeUseCase:
             is_base_salary=command.is_base_salary,
             date=command.date,
             notes=command.notes,
+            budget_plan_id=command.budget_plan_id,
             amount_usd=conversion.amount_usd if conversion else None,
             conversion_source=conversion.source if conversion else None,
             conversion_observed_at=conversion.observed_at if conversion else None,

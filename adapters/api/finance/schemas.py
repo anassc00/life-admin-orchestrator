@@ -72,6 +72,7 @@ class RegisterIncomeRequest(Schema):
     is_base_salary: bool = False
     date: datetime.date
     notes: str | None = None
+    budget_plan_id: UUID | None = None
 
 
 class IncomeRegisteredResponseSchema(Schema):

@@ -120,6 +120,9 @@ export default function TransactionsScreen() {
   const [selected, setSelected] = React.useState<Transaction | null>(null);
   const [selectedPlan, setSelectedPlan] = React.useState<string>("");
   const [password, setPassword] = React.useState("");
+  const [editAmount, setEditAmount] = React.useState("");
+  const [editDate, setEditDate] = React.useState("");
+  const [editNotes, setEditNotes] = React.useState("");
   const [saving, setSaving] = React.useState(false);
   const [modalError, setModalError] = React.useState<string | null>(null);
 
@@ -131,7 +134,38 @@ export default function TransactionsScreen() {
     setSelected(item);
     setSelectedPlan(item.budget_plan_id ?? "");
     setPassword("");
+    setEditAmount(String(item.amount));
+    setEditDate(item.date);
+    setEditNotes(item.notes ?? "");
     setModalError(null);
+  }
+
+  async function saveIncomeEdit() {
+    if (!selected || selected.type !== "income") return;
+    const amount = Number(editAmount.replace(",", "."));
+    if (!password.trim()) { setModalError("Introduce tu contraseña para confirmar el cambio."); return; }
+    if (!Number.isFinite(amount) || amount <= 0 || !editDate.trim()) {
+      setModalError("Introduce un monto y una fecha válidos.");
+      return;
+    }
+    setSaving(true);
+    setModalError(null);
+    try {
+      await editTransaction({
+        transaction_id: selected.transaction_id,
+        password,
+        amount,
+        date: editDate,
+        notes: editNotes.trim() || null,
+        budget_plan_id: selectedPlan || null,
+      });
+      setSelected(null);
+      await refresh();
+    } catch (err) {
+      setModalError(err instanceof Error ? err.message : "No se pudo editar el ingreso.");
+    } finally {
+      setSaving(false);
+    }
   }
 
   async function saveBudgetAssignment() {
@@ -201,7 +235,22 @@ export default function TransactionsScreen() {
                 {categoryTitle ? <><Text style={styles.detailLabel}>Categoría</Text><Text style={styles.detailValue}>{categoryTitle}</Text></> : null}
                 {selected.description ? <><Text style={styles.detailLabel}>Descripción</Text><Text style={styles.detailValue}>{selected.description}</Text></> : null}
                 {selected.notes ? <><Text style={styles.detailLabel}>Nota</Text><Text style={styles.detailValue}>{selected.notes}</Text></> : null}
-                {selected.type === "expense" ? <>
+                {selected.type === "income" ? <>
+                  <Text style={styles.detailLabel}>Editar monto</Text>
+                  <TextInput style={styles.editInput} keyboardType="decimal-pad" value={editAmount} onChangeText={setEditAmount} />
+                  <Text style={styles.detailLabel}>Editar fecha</Text>
+                  <TextInput style={styles.editInput} value={editDate} onChangeText={setEditDate} placeholder="AAAA-MM-DD" placeholderTextColor={c.textMuted} />
+                  <Text style={styles.detailLabel}>Nota</Text>
+                  <TextInput style={styles.editInput} value={editNotes} onChangeText={setEditNotes} placeholder="Nota (opcional)" placeholderTextColor={c.textMuted} />
+                  <Text style={styles.detailLabel}>Período al que aplica</Text>
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.planRow}>
+                    <Pressable style={[styles.planChip, !selectedPlan && styles.planChipActive]} onPress={() => setSelectedPlan("")}><Text style={styles.planText}>Usar fecha real</Text></Pressable>
+                    {plans.map((plan) => <Pressable key={plan.plan_id} style={[styles.planChip, selectedPlan === plan.plan_id && styles.planChipActive]} onPress={() => setSelectedPlan(plan.plan_id)}><Text style={styles.planText}>{budgetLabel(plan)}</Text></Pressable>)}
+                  </ScrollView>
+                  {modalError ? <Text style={styles.error}>{modalError}</Text> : null}
+                  <TextInput style={styles.passwordInput} placeholder="Contraseña para confirmar" placeholderTextColor={c.textMuted} secureTextEntry value={password} onChangeText={setPassword} />
+                  <Pressable style={styles.saveButton} disabled={saving} onPress={saveIncomeEdit}><Text style={styles.saveText}>{saving ? "Guardando…" : "Guardar cambios"}</Text></Pressable>
+                </> : selected.type === "expense" ? <>
                   <Text style={styles.detailLabel}>Presupuesto asignado</Text>
                   <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.planRow}>
                     <Pressable style={[styles.planChip, !selectedPlan && styles.planChipActive]} onPress={() => setSelectedPlan("")}><Text style={styles.planText}>Sin presupuesto</Text></Pressable>
@@ -265,6 +314,7 @@ const styles = StyleSheet.create({
   planText: { color: c.text },
   assigned: { color: c.primaryLight, fontSize: 12, marginTop: 8 },
   passwordInput: { marginTop: 16, backgroundColor: c.bg1, borderRadius: 10, padding: 12, color: c.text, borderWidth: 1, borderColor: c.border },
+  editInput: { marginTop: 6, backgroundColor: c.bg1, borderRadius: 10, padding: 12, color: c.text, borderWidth: 1, borderColor: c.border },
   saveButton: { marginTop: 14, backgroundColor: c.primary, padding: 13, borderRadius: 10, alignItems: "center" },
   saveText: { color: c.onPrimary, fontWeight: "700" },
   fab: {

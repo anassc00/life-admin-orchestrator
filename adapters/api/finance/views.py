@@ -652,12 +652,17 @@ def register_income(request, payload: RegisterIncomeRequest):
                 is_base_salary=payload.is_base_salary,
                 date=payload.date,
                 notes=payload.notes,
+                budget_plan_id=payload.budget_plan_id,
             )
         )
         return HTTPStatus.CREATED, result.model_dump()
     except AccountNotFoundError as exc:
         return HTTPStatus.NOT_FOUND, ErrorResponse(detail=str(exc))
     except AccountAccessForbiddenError as exc:
+        return HTTPStatus.FORBIDDEN, ErrorResponse(detail=str(exc))
+    except BudgetPlanNotFoundError as exc:
+        return HTTPStatus.UNPROCESSABLE_ENTITY, ErrorResponse(detail=str(exc))
+    except BudgetPlanAccessForbiddenError as exc:
         return HTTPStatus.FORBIDDEN, ErrorResponse(detail=str(exc))
     except DuplicateBaseSalaryError as exc:
         return HTTPStatus.CONFLICT, ErrorResponse(detail=str(exc))

@@ -82,8 +82,8 @@ class EditTransactionUseCase:
         if command.category_id is not None:
             update_fields["category_id"] = command.category_id
         if "budget_plan_id" in command.model_fields_set:
-            if tx.type != TransactionType.EXPENSE:
-                raise ExchangePairIntegrityError("Solo los gastos pueden tener un presupuesto asignado.")
+            if tx.type not in {TransactionType.EXPENSE, TransactionType.INCOME}:
+                raise ExchangePairIntegrityError("Solo ingresos y gastos pueden tener un período asignado.")
             if command.budget_plan_id is not None and self._budget_plan_repo is not None:
                 plan = self._budget_plan_repo.get_by_id(command.budget_plan_id)
                 if plan is None:

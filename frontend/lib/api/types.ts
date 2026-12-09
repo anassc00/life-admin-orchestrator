@@ -83,6 +83,7 @@ export interface RegisterIncomeInput {
   is_base_salary: boolean;
   date: string;
   notes?: string;
+  budget_plan_id?: string;
 }
 
 export interface RegisterExpenseInput {

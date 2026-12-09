@@ -198,6 +198,7 @@ def get_register_income_use_case() -> RegisterIncomeUseCase:
         account_repo=DjangoAccountRepository(),
         transaction_repo=DjangoTransactionRepository(),
         money_normalizer=NormalizeMoneyToUsdUseCase(market_rate_repo=DjangoMarketRateRepository()),
+        budget_plan_repo=DjangoBudgetPlanRepository(),
     )
 
 

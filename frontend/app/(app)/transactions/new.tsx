@@ -112,7 +112,7 @@ export default function NewTransactionScreen() {
   }
 
   useEffect(() => {
-    if (txType !== "expense") return;
+    if (txType !== "income" && txType !== "expense") return;
     let cancelled = false;
     getBudgetPlans().then((plans) => {
       if (cancelled) return;
@@ -150,6 +150,7 @@ export default function NewTransactionScreen() {
           is_base_salary: category === "salary",
           notes: category === "other_payments" ? incomeNotes.trim() || undefined : undefined,
           date,
+          budget_plan_id: budgetPlanId || undefined,
         });
       } else if (txType === "expense") {
         if (!accountId || !currency || !amount || !categoryName) { setError("Selecciona la cuenta, el monto y la categoría."); return; }
@@ -221,6 +222,21 @@ export default function NewTransactionScreen() {
             <Text style={styles.label}>Monto</Text>
             <TextInput style={styles.input} placeholder="0.00" placeholderTextColor={c.textMuted}
               keyboardType="decimal-pad" value={amount} onChangeText={setAmount} />
+            {budgetOptions.length > 0 && (
+              <Picker
+                label="Período al que aplica (opcional)"
+                options={["", ...budgetOptions.map((plan) => plan.plan_id)]}
+                value={budgetPlanId}
+                labelFor={(id) => {
+                  if (!id) return "Usar la fecha del ingreso";
+                  const plan = budgetOptions.find((item) => item.plan_id === id);
+                  if (!plan) return id;
+                  const period = plan.period_type === "monthly" ? "Mes completo" : plan.biweekly_period === 1 ? "Primera quincena" : "Segunda quincena";
+                  return `${period} · ${String(plan.month).padStart(2, "0")}/${plan.year}`;
+                }}
+                onSelect={setBudgetPlanId}
+              />
+            )}
             <Text style={styles.label}>Fecha (AAAA-MM-DD)</Text>
             <TextInput style={styles.input} value={date} onChangeText={setDate} placeholderTextColor={c.textMuted} />
           </>
