@@ -651,7 +651,14 @@ class BudgetVsActualSummaryResponse(BaseModel):
 class DeletePlannedItemCommand(BaseModel):
     user_id: UUID
     plan_id: UUID
+    item_id: UUID | None = None
     category_id: UUID | None = None  # None = savings bucket
+
+
+class UpdateBudgetPlanCommand(BaseModel):
+    user_id: UUID
+    plan_id: UUID
+    budget_usd: Decimal
 
 
 class CopyBudgetPlanCommand(BaseModel):

@@ -83,6 +83,7 @@ from adapters.api.finance.schemas import (
     TransactionReversedResponseSchema,
     UpcomingInvoicesSchema,
     UpdateAccountRequest,
+    UpdateBudgetPlanRequest,
     UseSavingsForExpenseRequest,
     WithdrawFromSavingsRequest,
 )
@@ -126,6 +127,7 @@ from application.dtos.finance import (
     SetPlannedItemCommand,
     UpdateAccountCommand,
     UpdateBudgetFundingCommand,
+    UpdateBudgetPlanCommand,
     UseSavingsForExpenseCommand,
     WithdrawFromSavingsCommand,
 )
@@ -163,6 +165,7 @@ from domain.exceptions.finance import (
     MissingMarketRateError,
     NoPreviousBudgetPlanError,
     PlannedItemAlreadyExistsError,
+    PlannedItemAlreadyUsedError,
     PlannedItemNotFoundError,
     RecurringTransactionAccessForbiddenError,
     RecurringTransactionNotFoundError,
@@ -241,6 +244,7 @@ from infrastructure.di import (
     get_upcoming_invoices_use_case,
     get_update_account_use_case,
     get_update_budget_funding_use_case,
+    get_update_budget_plan_use_case,
     get_use_savings_for_expense_use_case,
     get_user_exchange_rate_use_case,
     get_withdraw_from_savings_use_case,
@@ -952,6 +956,10 @@ def register_expense(request, expense_data: RegisterExpenseRequest = Body(...)):
                 budget_plan_id=expense_data.budget_plan_id,
             )
         )
+        if expense_data.budget_plan_id is not None:
+            from infrastructure.notifications.budget import notify_budget_overrun
+
+            notify_budget_overrun(user_id, expense_data.budget_plan_id, result.category_id)
         return HTTPStatus.CREATED, result.model_dump()
     except AccountNotFoundError as exc:
         return HTTPStatus.NOT_FOUND, ErrorResponse(detail=str(exc))
@@ -1251,6 +1259,38 @@ def create_budget_plan(request, payload: CreateBudgetPlanRequest):
         return HTTPStatus.UNPROCESSABLE_ENTITY, ErrorResponse(detail=str(exc))
 
 
+@router.patch(
+    "/budget/{plan_id}",
+    response={
+        HTTPStatus.OK: BudgetPlanCreatedSchema,
+        HTTPStatus.NOT_FOUND: ErrorResponse,
+        HTTPStatus.FORBIDDEN: ErrorResponse,
+        HTTPStatus.UNAUTHORIZED: ErrorResponse,
+        HTTPStatus.UNPROCESSABLE_ENTITY: ErrorResponse,
+    },
+    summary="Update an active budget amount",
+)
+def update_budget_plan(request, plan_id: UUID, payload: UpdateBudgetPlanRequest):
+    user_id_str = request.session.get("user_id")
+    if not user_id_str:
+        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Inicia sesión para continuar.")
+    try:
+        result = get_update_budget_plan_use_case().execute(
+            UpdateBudgetPlanCommand(
+                user_id=UUID(user_id_str),
+                plan_id=plan_id,
+                budget_usd=payload.budget_usd,
+            )
+        )
+        return HTTPStatus.OK, result.model_dump()
+    except BudgetPlanNotFoundError as exc:
+        return HTTPStatus.NOT_FOUND, ErrorResponse(detail=str(exc))
+    except BudgetPlanAccessForbiddenError as exc:
+        return HTTPStatus.FORBIDDEN, ErrorResponse(detail=str(exc))
+    except (BudgetPlanClosedError, InvalidMoneyAmountError) as exc:
+        return HTTPStatus.UNPROCESSABLE_ENTITY, ErrorResponse(detail=str(exc))
+
+
 @router.post(
     "/budget/{plan_id}/funding",
     response={
@@ -1462,6 +1502,9 @@ def set_planned_item(request, plan_id: UUID, payload: SetPlannedItemRequest):
                 notes=payload.notes,
             )
         )
+        from infrastructure.notifications.budget import notify_budget_overrun
+
+        notify_budget_overrun(user_id, plan_id, payload.category_id)
         return HTTPStatus.OK, result.model_dump()
     except BudgetPlanNotFoundError as exc:
         return HTTPStatus.NOT_FOUND, ErrorResponse(detail=str(exc))
@@ -1533,6 +1576,36 @@ def delete_planned_item(request, plan_id: UUID, category_id: UUID):
         return HTTPStatus.FORBIDDEN, ErrorResponse(detail=str(exc))
     except PlannedItemNotFoundError as exc:
         return HTTPStatus.NOT_FOUND, ErrorResponse(detail=str(exc))
+    except PlannedItemAlreadyUsedError as exc:
+        return HTTPStatus.UNPROCESSABLE_ENTITY, ErrorResponse(detail=str(exc))
+
+
+@router.delete(
+    "/budget/{plan_id}/planned-items/{item_id}",
+    response={
+        HTTPStatus.OK: dict,
+        HTTPStatus.NOT_FOUND: ErrorResponse,
+        HTTPStatus.FORBIDDEN: ErrorResponse,
+        HTTPStatus.UNAUTHORIZED: ErrorResponse,
+        HTTPStatus.UNPROCESSABLE_ENTITY: ErrorResponse,
+    },
+    summary="Delete an unused planned budget item",
+)
+def delete_planned_item_by_id(request, plan_id: UUID, item_id: UUID):
+    user_id_str = request.session.get("user_id")
+    if not user_id_str:
+        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Inicia sesión para continuar.")
+    try:
+        result = get_delete_planned_item_use_case().execute(
+            DeletePlannedItemCommand(user_id=UUID(user_id_str), plan_id=plan_id, item_id=item_id)
+        )
+        return HTTPStatus.OK, result
+    except (BudgetPlanNotFoundError, PlannedItemNotFoundError) as exc:
+        return HTTPStatus.NOT_FOUND, ErrorResponse(detail=str(exc))
+    except BudgetPlanAccessForbiddenError as exc:
+        return HTTPStatus.FORBIDDEN, ErrorResponse(detail=str(exc))
+    except PlannedItemAlreadyUsedError as exc:
+        return HTTPStatus.UNPROCESSABLE_ENTITY, ErrorResponse(detail=str(exc))
 
 
 @router.delete(
@@ -1560,6 +1633,8 @@ def delete_savings_bucket_item(request, plan_id: UUID):
         return HTTPStatus.NOT_FOUND, ErrorResponse(detail=str(exc))
     except BudgetPlanAccessForbiddenError as exc:
         return HTTPStatus.FORBIDDEN, ErrorResponse(detail=str(exc))
+    except PlannedItemAlreadyUsedError as exc:
+        return HTTPStatus.UNPROCESSABLE_ENTITY, ErrorResponse(detail=str(exc))
 
 
 @router.post(

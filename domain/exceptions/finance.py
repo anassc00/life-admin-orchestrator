@@ -244,6 +244,11 @@ class PlannedItemAlreadyExistsError(Exception):
         super().__init__("El presupuesto destino ya tiene un gasto para esa categoría.")
 
 
+class PlannedItemAlreadyUsedError(Exception):
+    def __init__(self) -> None:
+        super().__init__("No se puede eliminar una partida que ya tiene un gasto registrado.")
+
+
 class NoPreviousBudgetPlanError(Exception):
     def __init__(self, year: int, month: int) -> None:
         super().__init__(

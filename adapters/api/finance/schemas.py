@@ -394,6 +394,10 @@ class AddBudgetFundingRequest(Schema):
     note: str | None = None
 
 
+class UpdateBudgetPlanRequest(Schema):
+    budget_usd: Decimal
+
+
 class BudgetFundingResponseSchema(Schema):
     allocation_id: UUID
     plan_id: UUID

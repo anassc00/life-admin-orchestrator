@@ -336,6 +336,17 @@ export async function getBudgetPlans(): Promise<BudgetPlanSummary[]> {
   return data;
 }
 
+export async function updateBudgetPlan(planId: string, budgetUsd: number): Promise<void> {
+  await request(`/finance/budget/${planId}`, {
+    method: "PATCH",
+    body: JSON.stringify({ budget_usd: budgetUsd }),
+  });
+}
+
+export async function deleteBudgetItem(planId: string, itemId: string): Promise<void> {
+  await request(`/finance/budget/${planId}/planned-items/${itemId}`, { method: "DELETE" });
+}
+
 export async function createBudgetPlan(input: {
   year: number;
   month: number;

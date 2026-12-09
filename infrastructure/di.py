@@ -91,6 +91,7 @@ from application.use_cases.finance.suggest_savings_distribution import (
 )
 from application.use_cases.finance.update_account import UpdateAccountUseCase
 from application.use_cases.finance.update_budget_funding import UpdateBudgetFundingUseCase
+from application.use_cases.finance.update_budget_plan import UpdateBudgetPlanUseCase
 from application.use_cases.finance.use_savings_for_expense import UseSavingsForExpenseUseCase
 from application.use_cases.finance.withdraw_from_savings import WithdrawFromSavingsUseCase
 from application.use_cases.notifications.create_notification import CreateNotificationUseCase
@@ -430,7 +431,14 @@ def get_budget_vs_actual_summary_use_case() -> GetBudgetVsActualSummaryUseCase:
 
 
 def get_delete_planned_item_use_case() -> DeletePlannedItemUseCase:
-    return DeletePlannedItemUseCase(budget_plan_repo=DjangoBudgetPlanRepository())
+    return DeletePlannedItemUseCase(
+        budget_plan_repo=DjangoBudgetPlanRepository(),
+        transaction_repo=DjangoTransactionRepository(),
+    )
+
+
+def get_update_budget_plan_use_case() -> UpdateBudgetPlanUseCase:
+    return UpdateBudgetPlanUseCase(budget_plan_repo=DjangoBudgetPlanRepository())
 
 
 def get_copy_budget_plan_use_case() -> CopyBudgetPlanUseCase:
