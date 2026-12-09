@@ -1259,6 +1259,34 @@ def create_budget_plan(request, payload: CreateBudgetPlanRequest):
         return HTTPStatus.UNPROCESSABLE_ENTITY, ErrorResponse(detail=str(exc))
 
 
+@router.get(
+    "/budget/plans",
+    response=list[BudgetPlanCreatedSchema],
+    summary="List the current user's budget plans ordered by target period",
+)
+def list_budget_plans(request):
+    user_id_str = request.session.get("user_id")
+    if not user_id_str:
+        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Inicia sesión para continuar.")
+    user_id = UUID(user_id_str)
+    plans = get_budget_plan_repository().list_by_user(user_id)
+    return [
+        BudgetPlanCreatedSchema(
+            plan_id=plan.id,
+            user_id=plan.user_id,
+            year=plan.year,
+            month=plan.month,
+            budget_usd=plan.budget_usd,
+            income_usd=plan.income_usd,
+            period_type=plan.period_type,
+            biweekly_period=plan.biweekly_period,
+            funding_reference_year=plan.funding_reference_year,
+            funding_reference_month=plan.funding_reference_month,
+        )
+        for plan in plans
+    ]
+
+
 @router.patch(
     "/budget/{plan_id}",
     response={
@@ -1430,36 +1458,6 @@ def get_budget_plan(
         return HTTPStatus.OK, result.model_dump()
     except BudgetPlanNotFoundError as exc:
         return HTTPStatus.NOT_FOUND, ErrorResponse(detail=str(exc))
-
-
-@router.get(
-    "/budget/plans",
-    response=list[BudgetPlanCreatedSchema],
-    summary="List the current user's budget plans ordered by target period",
-)
-def list_budget_plans(request):
-    user_id_str = request.session.get("user_id")
-    if not user_id_str:
-        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Inicia sesión para continuar.")
-    user_id = UUID(user_id_str)
-    plans = get_budget_plan_repository().list_by_user(user_id)
-    result = []
-    for plan in plans:
-        result.append(
-            BudgetPlanCreatedSchema(
-                plan_id=plan.id,
-                user_id=plan.user_id,
-                year=plan.year,
-                month=plan.month,
-                budget_usd=plan.budget_usd,
-                income_usd=plan.income_usd,
-                period_type=plan.period_type,
-                biweekly_period=plan.biweekly_period,
-                funding_reference_year=plan.funding_reference_year,
-                funding_reference_month=plan.funding_reference_month,
-            )
-        )
-    return result
 
 
 @router.post(
