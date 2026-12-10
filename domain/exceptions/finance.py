@@ -234,6 +234,11 @@ class BudgetPlanAccessForbiddenError(Exception):
         super().__init__("Este presupuesto no te pertenece.")
 
 
+class BudgetPlanHasTransactionsError(Exception):
+    def __init__(self) -> None:
+        super().__init__("No se puede eliminar un presupuesto que ya tiene movimientos registrados.")
+
+
 class PlannedItemNotFoundError(Exception):
     def __init__(self) -> None:
         super().__init__("No se encontró el gasto previsto.")

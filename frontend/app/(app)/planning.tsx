@@ -3,7 +3,7 @@ import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, StyleSheet, Tex
 import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect, useRouter } from "expo-router";
 
-import { createBudgetPlan, deleteBudgetItem, depositToSavings, getBudgetPlan, getBudgetPlans, getMarketRates, getSavingsGoals, moveBudgetItem, registerExpense, setBudgetItem, updateBudgetPlan } from "@/lib/api/client";
+import { createBudgetPlan, deleteBudgetItem, deleteBudgetPlan, depositToSavings, getBudgetPlan, getBudgetPlans, getMarketRates, getSavingsGoals, moveBudgetItem, registerExpense, setBudgetItem, updateBudgetPlan } from "@/lib/api/client";
 import { useAccounts, useCategories } from "@/features/finance/useFinance";
 import { caracasDate, MONTH_NAMES } from "@/lib/date";
 import { colors as c } from "@/lib/theme/tokens";
@@ -142,6 +142,18 @@ export default function PlanningScreen() {
     ]);
   }
 
+  function confirmDeletePlan(plan: BudgetPlanSummary) {
+    Alert.alert("Eliminar presupuesto", `¿Quieres eliminar ${periodLabel(plan)}?`, [
+      { text: "Cancelar", style: "cancel" },
+      { text: "Eliminar", style: "destructive", onPress: async () => {
+        setSaving(true); setError(null);
+        try { await deleteBudgetPlan(plan.plan_id); await refreshPlans(); }
+        catch (err) { setError(err instanceof Error ? err.message : "No se pudo eliminar el presupuesto."); }
+        finally { setSaving(false); }
+      } },
+    ]);
+  }
+
   async function saveItem(item: BudgetPlanDetail["items"][number]) {
     const amount = Number(editingAmount.replace(",", "."));
     if (!detail || (!item.category_id && !item.savings_goal_id) || !Number.isFinite(amount) || amount < 0) return;
@@ -241,7 +253,7 @@ export default function PlanningScreen() {
       <Text style={styles.heading}>Presupuestos</Text>
       <Text style={styles.helper}>Selecciona un período para consultar y administrar sus partidas.</Text>
       {error ? <Text style={styles.error}>{error}</Text> : null}
-      {loading ? <ActivityIndicator color={c.primaryLight} /> : plans.length === 0 ? <Text style={styles.empty}>Todavía no hay presupuestos.</Text> : plans.map((plan) => <Pressable key={plan.plan_id} style={styles.card} onPress={() => void openDetail(plan)}><View style={styles.titleRow}><Text style={styles.text}>{periodLabel(plan)}</Text><Ionicons name="chevron-forward" size={20} color={c.textMuted} /></View></Pressable>)}
+      {loading ? <ActivityIndicator color={c.primaryLight} /> : plans.length === 0 ? <Text style={styles.empty}>Todavía no hay presupuestos.</Text> : plans.map((plan) => <Pressable key={plan.plan_id} style={styles.card} onPress={() => void openDetail(plan)} onLongPress={() => confirmDeletePlan(plan)} delayLongPress={500}><View style={styles.titleRow}><Text style={styles.text}>{periodLabel(plan)}</Text><Ionicons name="chevron-forward" size={20} color={c.textMuted} /></View></Pressable>)}
     </ScrollView>}
 
     <Modal visible={createOpen} transparent animationType="slide" onRequestClose={() => setCreateOpen(false)}><View style={styles.modalBackdrop}><View style={styles.modal}><Text style={styles.heading}>Crear presupuesto</Text><Text style={styles.label}>Año</Text><TextInput style={styles.input} value={createYear} onChangeText={setCreateYear} keyboardType="number-pad" /><Text style={styles.label}>Mes</Text><ScrollView horizontal>{MONTH_NAMES.map((name, index) => <Pressable key={name} style={[styles.chip, createMonth === index + 1 && styles.selected]} onPress={() => setCreateMonth(index + 1)}><Text style={styles.text}>{name}</Text></Pressable>)}</ScrollView><Text style={styles.label}>Período</Text><View style={styles.wrap}>{PERIODS.map((name, index) => <Pressable key={name} style={[styles.chip, createPeriod === index && styles.selected]} onPress={() => setCreatePeriod(index)}><Text style={styles.text}>{name}</Text></Pressable>)}</View><Text style={styles.label}>Monto disponible en USD</Text><TextInput style={styles.input} value={createAmount} onChangeText={setCreateAmount} keyboardType="decimal-pad" placeholder="0.00" placeholderTextColor={c.textMuted} /><Pressable style={styles.button} onPress={() => void create()} disabled={saving}><Text style={styles.buttonText}>{saving ? "Creando…" : "Crear"}</Text></Pressable><Pressable style={styles.cancel} onPress={() => setCreateOpen(false)}><Text style={styles.link}>Cancelar</Text></Pressable></View></View></Modal>

@@ -85,13 +85,17 @@ export function useDashboard() {
 export function useTransactions(limit = 30) {
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [hasMore, setHasMore] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      setTransactions(await getTransactions({ limit }));
+      const firstPage = await getTransactions({ limit, offset: 0 });
+      setTransactions(firstPage);
+      setHasMore(firstPage.length === limit);
     } catch (err) {
       setError(err instanceof Error ? err.message : "No se pudieron cargar los movimientos");
     } finally {
@@ -99,9 +103,23 @@ export function useTransactions(limit = 30) {
     }
   }, [limit]);
 
+  const loadMore = useCallback(async () => {
+    if (loading || loadingMore || !hasMore) return;
+    setLoadingMore(true);
+    try {
+      const nextPage = await getTransactions({ limit, offset: transactions.length });
+      setTransactions((current) => [...current, ...nextPage]);
+      setHasMore(nextPage.length === limit);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "No se pudieron cargar más movimientos");
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [hasMore, limit, loading, loadingMore, transactions.length]);
+
   useFocusEffect(useCallback(() => { void refresh(); }, [refresh]));
 
-  return { transactions, loading, error, refresh };
+  return { transactions, loading, loadingMore, hasMore, error, refresh, loadMore };
 }
 
 // ---------- Categories ----------

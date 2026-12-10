@@ -172,6 +172,10 @@ export async function deleteAccount(account_id: string): Promise<void> {
   await request(`/finance/accounts/${account_id}`, { method: "DELETE" });
 }
 
+export async function deleteBudgetPlan(planId: string): Promise<void> {
+  await request(`/finance/budget/${planId}`, { method: "DELETE" });
+}
+
 // ---------- Finance: Transactions ----------
 
 export async function getTransactions(params?: {

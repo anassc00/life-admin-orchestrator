@@ -101,6 +101,7 @@ from application.dtos.finance import (
     DateRangeReportQuery,
     DeleteAccountCommand,
     DeleteBudgetFundingCommand,
+    DeleteBudgetPlanCommand,
     DeletePlannedItemCommand,
     DeleteSavingsDepositCommand,
     DeleteTransactionCommand,
@@ -141,6 +142,7 @@ from domain.exceptions.finance import (
     BudgetPlanAccessForbiddenError,
     BudgetPlanAlreadyExistsError,
     BudgetPlanClosedError,
+    BudgetPlanHasTransactionsError,
     BudgetPlanNotFoundError,
     DebtAlreadyPaidError,
     DebtNotFoundError,
@@ -198,6 +200,7 @@ from infrastructure.di import (
     get_date_range_report_use_case,
     get_delete_account_use_case,
     get_delete_budget_funding_use_case,
+    get_delete_budget_plan_use_case,
     get_delete_debt_payment_use_case,
     get_delete_debt_use_case,
     get_delete_expense_category_use_case,
@@ -1290,6 +1293,34 @@ def list_budget_plans(request):
         )
         for plan in plans
     ]
+
+
+@router.delete(
+    "/budget/{plan_id}",
+    response={
+        HTTPStatus.NO_CONTENT: None,
+        HTTPStatus.NOT_FOUND: ErrorResponse,
+        HTTPStatus.FORBIDDEN: ErrorResponse,
+        HTTPStatus.UNAUTHORIZED: ErrorResponse,
+        HTTPStatus.UNPROCESSABLE_ENTITY: ErrorResponse,
+    },
+    summary="Delete a budget plan without realized movements",
+)
+def delete_budget_plan(request, plan_id: UUID):
+    user_id_str = request.session.get("user_id")
+    if not user_id_str:
+        return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Inicia sesión para continuar.")
+    try:
+        get_delete_budget_plan_use_case().execute(
+            DeleteBudgetPlanCommand(user_id=UUID(user_id_str), plan_id=plan_id)
+        )
+        return HTTPStatus.NO_CONTENT, None
+    except BudgetPlanNotFoundError as exc:
+        return HTTPStatus.NOT_FOUND, ErrorResponse(detail=str(exc))
+    except BudgetPlanAccessForbiddenError as exc:
+        return HTTPStatus.FORBIDDEN, ErrorResponse(detail=str(exc))
+    except BudgetPlanHasTransactionsError as exc:
+        return HTTPStatus.UNPROCESSABLE_ENTITY, ErrorResponse(detail=str(exc))
 
 
 @router.patch(

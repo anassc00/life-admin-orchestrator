@@ -113,7 +113,7 @@ function movementType(item: Transaction): string {
 
 export default function TransactionsScreen() {
   const router = useRouter();
-  const { transactions, loading, error, refresh } = useTransactions(50);
+  const { transactions, loading, loadingMore, hasMore, error, refresh, loadMore } = useTransactions(50);
   const { categories } = useCategories();
   const { accounts } = useAccounts();
   const [plans, setPlans] = React.useState<BudgetPlanSummary[]>([]);
@@ -213,6 +213,9 @@ export default function TransactionsScreen() {
           }
           onRefresh={refresh}
           refreshing={loading}
+          onEndReached={() => void loadMore()}
+          onEndReachedThreshold={0.7}
+          ListFooterComponent={loadingMore ? <ActivityIndicator color={c.primaryLight} style={styles.footer} /> : hasMore ? null : <Text style={styles.endOfList}>No hay más movimientos.</Text>}
           ItemSeparatorComponent={() => <View style={styles.separator} />}
         />
       )}
@@ -296,6 +299,8 @@ const styles = StyleSheet.create({
   amount: { fontWeight: "700", fontSize: 15 },
   usdAmount: { color: c.textMuted, fontSize: 12, marginTop: 3 },
   separator: { height: 1, backgroundColor: c.border },
+  footer: { paddingVertical: 18 },
+  endOfList: { color: c.textMuted, textAlign: "center", paddingVertical: 18 },
   emptyText: { color: c.textMuted, textAlign: "center", marginTop: 40 },
   errorText,
   retryBtn: { marginTop: 12, paddingHorizontal: 20, paddingVertical: 8, backgroundColor: c.bg2, borderRadius: 8 },

@@ -21,6 +21,7 @@ from application.use_cases.finance.create_savings_distribution import (
 from application.use_cases.finance.create_savings_goal import CreateSavingsGoalUseCase
 from application.use_cases.finance.delete_account import DeleteAccountUseCase
 from application.use_cases.finance.delete_budget_funding import DeleteBudgetFundingUseCase
+from application.use_cases.finance.delete_budget_plan import DeleteBudgetPlanUseCase
 from application.use_cases.finance.delete_debt import DeleteDebtUseCase
 from application.use_cases.finance.delete_debt_payment import DeleteDebtPaymentUseCase
 from application.use_cases.finance.delete_expense_category import DeleteExpenseCategoryUseCase
@@ -433,6 +434,13 @@ def get_budget_vs_actual_summary_use_case() -> GetBudgetVsActualSummaryUseCase:
 
 def get_delete_planned_item_use_case() -> DeletePlannedItemUseCase:
     return DeletePlannedItemUseCase(
+        budget_plan_repo=DjangoBudgetPlanRepository(),
+        transaction_repo=DjangoTransactionRepository(),
+    )
+
+
+def get_delete_budget_plan_use_case() -> DeleteBudgetPlanUseCase:
+    return DeleteBudgetPlanUseCase(
         budget_plan_repo=DjangoBudgetPlanRepository(),
         transaction_repo=DjangoTransactionRepository(),
     )

@@ -662,6 +662,11 @@ class UpdateBudgetPlanCommand(BaseModel):
     budget_usd: Decimal
 
 
+class DeleteBudgetPlanCommand(BaseModel):
+    user_id: UUID
+    plan_id: UUID
+
+
 class CopyBudgetPlanCommand(BaseModel):
     user_id: UUID
     plan_id: UUID  # destination plan (current month)
