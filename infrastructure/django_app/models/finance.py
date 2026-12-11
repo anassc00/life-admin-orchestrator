@@ -47,6 +47,7 @@ class TransactionModel(models.Model):
     is_base_salary = models.BooleanField(default=False)
     category_id = models.UUIDField(null=True, blank=True)
     budget_plan_id = models.UUIDField(null=True, blank=True, db_index=True)
+    planned_item_id = models.UUIDField(null=True, blank=True, db_index=True)
     savings_entry_id = models.UUIDField(null=True, blank=True, db_index=True)
     description = models.CharField(max_length=500, null=True, blank=True)
     date = models.DateField()

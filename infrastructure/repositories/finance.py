@@ -486,6 +486,7 @@ class DjangoTransactionRepository(TransactionRepository):
             notes=record.notes,
             related_transaction_id=record.related_transaction_id,
             budget_plan_id=record.budget_plan_id,
+            planned_item_id=record.planned_item_id,
             savings_entry_id=record.savings_entry_id,
         )
 
@@ -509,6 +510,7 @@ class DjangoTransactionRepository(TransactionRepository):
             "notes": tx.notes,
             "related_transaction_id": tx.related_transaction_id,
             "budget_plan_id": tx.budget_plan_id,
+            "planned_item_id": tx.planned_item_id,
             "savings_entry_id": tx.savings_entry_id,
         }
 

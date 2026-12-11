@@ -12,6 +12,7 @@ from domain.exceptions.finance import (
     AccountNotFoundError,
     BudgetPlanNotFoundError,
     ExpenseCategoryNotFoundError,
+    PlannedItemNotFoundError,
 )
 from domain.repositories.finance import (
     AccountRepository,
@@ -65,6 +66,21 @@ class RegisterExpenseUseCase:
                 raise BudgetPlanNotFoundError()
             if plan.user_id != command.user_id:
                 raise AccountAccessForbiddenError()
+            if command.planned_item_id is not None:
+                planned_item = next(
+                    (
+                        item
+                        for item in self._budget_plan_repo.list_planned_items(selected_plan_id)
+                        if item.id == command.planned_item_id
+                    ),
+                    None,
+                )
+                if planned_item is None or planned_item.category_id != category.id:
+                    raise PlannedItemNotFoundError()
+                if _normalize_note(planned_item.notes) != _normalize_note(command.notes):
+                    raise PlannedItemNotFoundError()
+        elif command.planned_item_id is not None:
+            raise PlannedItemNotFoundError()
 
         conversion = (
             self._money_normalizer.execute(
@@ -87,10 +103,12 @@ class RegisterExpenseUseCase:
             category_id=category.id,
             description=command.description,
             date=command.date,
+            notes=command.notes,
             amount_usd=conversion.amount_usd if conversion else None,
             conversion_source=conversion.source if conversion else None,
             conversion_observed_at=conversion.observed_at if conversion else None,
             budget_plan_id=selected_plan_id,
+            planned_item_id=command.planned_item_id,
             savings_entry_id=command.savings_entry_id,
         )
         self._transaction_repo.save(tx)
@@ -102,3 +120,7 @@ class RegisterExpenseUseCase:
             category_id=tx.category_id,  # type: ignore[arg-type]
             description=tx.description,
         )
+
+
+def _normalize_note(note: str | None) -> str:
+    return " ".join((note or "").strip().casefold().split())

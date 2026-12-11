@@ -1,7 +1,7 @@
 from decimal import Decimal
 from uuid import UUID
 
-from domain.entities.finance import BudgetPlan, TransactionType
+from domain.entities.finance import BudgetPlan, PlannedItem, TransactionType
 from domain.repositories.finance import TransactionRepository
 
 
@@ -24,6 +24,60 @@ def get_budget_actuals_by_category(
         category_key = tx.category_id if tx.type is TransactionType.EXPENSE else None
         totals[category_key] = totals.get(category_key, Decimal("0")) + amount_usd
     return totals
+
+
+def get_budget_actuals_by_planned_item(
+    transaction_repo: TransactionRepository,
+    user_id: UUID,
+    plan: BudgetPlan,
+    planned_items: list[PlannedItem],
+) -> tuple[dict[UUID, Decimal], Decimal]:
+    """Return actuals attributed to the exact planned item, plus unassigned actuals.
+
+    New budget payments carry ``planned_item_id``.  Older transactions did not
+    have that field, so they are matched conservatively by the full identity
+    of a planned item: category/subcategory (``category_id``) and normalized
+    note.  Ambiguous or unmatched legacy transactions remain unassigned and
+    still count toward the plan total, but never inflate an individual row.
+    """
+    item_by_id = {item.id: item for item in planned_items if getattr(item, "id", None) is not None}
+    legacy_candidates: dict[tuple[UUID | None, str], list[PlannedItem]] = {}
+    for item in planned_items:
+        item_id = getattr(item, "id", None)
+        if item_id is None:
+            continue
+        key = (item.category_id, _normalize_note(item.notes))
+        legacy_candidates.setdefault(key, []).append(item)
+
+    by_item: dict[UUID, Decimal] = {}
+    unassigned = Decimal("0")
+    for tx in transaction_repo.list_by_user(user_id, limit=10000):
+        if tx.type not in {TransactionType.EXPENSE, TransactionType.SAVINGS}:
+            continue
+        if tx.budget_plan_id != plan.id:
+            continue
+        amount_usd = tx.amount_usd
+        if amount_usd is None:
+            amount_usd = tx.amount / (tx.exchange_rate or Decimal("1"))
+
+        item = item_by_id.get(getattr(tx, "planned_item_id", None))
+        if item is None:
+            key = (
+                tx.category_id if tx.type is TransactionType.EXPENSE else None,
+                _normalize_note(getattr(tx, "notes", None)),
+            )
+            candidates = legacy_candidates.get(key, [])
+            item = candidates[0] if len(candidates) == 1 else None
+
+        if item is None:
+            unassigned += amount_usd
+        else:
+            by_item[item.id] = by_item.get(item.id, Decimal("0")) + amount_usd
+    return by_item, unassigned
+
+
+def _normalize_note(note: str | None) -> str:
+    return " ".join((note or "").strip().casefold().split())
 
 
 def get_unbudgeted_expenses_usd(

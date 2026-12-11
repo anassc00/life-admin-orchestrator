@@ -7,7 +7,12 @@ from domain.entities.finance import TransactionType
 from domain.entities.notifications import NotificationType
 
 
-def notify_budget_overrun(user_id: UUID, plan_id: UUID, category_id: UUID | None = None) -> bool:
+def notify_budget_overrun(
+    user_id: UUID,
+    plan_id: UUID,
+    category_id: UUID | None = None,
+    planned_item_id: UUID | None = None,
+) -> bool:
     """Notify when assigned spending exceeds its planned amount.
 
     The notification is best effort: a failure to deliver a push must never
@@ -26,20 +31,24 @@ def notify_budget_overrun(user_id: UUID, plan_id: UUID, category_id: UUID | None
     if plan is None:
         return False
 
-    planned = sum(
-        (
-            item.planned_amount_usd
-            for item in plan_repo.list_planned_items(plan_id)
-            if item.category_id == category_id
-        ),
-        Decimal("0"),
-    )
+    planned_items = plan_repo.list_planned_items(plan_id)
+    selected_item = next((item for item in planned_items if item.id == planned_item_id), None)
+    if selected_item is not None:
+        planned = selected_item.planned_amount_usd
+    else:
+        matching_items = [item for item in planned_items if item.category_id == category_id]
+        planned = sum((item.planned_amount_usd for item in matching_items), Decimal("0"))
     actual = Decimal("0")
     for transaction in transaction_repo.list_by_user(user_id, limit=10000):
         if (
             transaction.type is TransactionType.EXPENSE
             and transaction.budget_plan_id == plan_id
             and transaction.category_id == category_id
+            and (
+                transaction.planned_item_id == planned_item_id
+                if planned_item_id is not None
+                else transaction.planned_item_id is None
+            )
         ):
             actual += transaction.amount_usd or (
                 transaction.amount / (transaction.exchange_rate or Decimal("1"))

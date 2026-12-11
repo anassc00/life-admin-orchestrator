@@ -923,6 +923,8 @@ def delete_expense_category(request, category_id: UUID):
         return HTTPStatus.NO_CONTENT, None
     except ExpenseCategoryNotFoundError as exc:
         return HTTPStatus.NOT_FOUND, ErrorResponse(detail=str(exc))
+    except PlannedItemNotFoundError as exc:
+        return HTTPStatus.UNPROCESSABLE_ENTITY, ErrorResponse(detail=str(exc))
     except AccountAccessForbiddenError as exc:
         return HTTPStatus.FORBIDDEN, ErrorResponse(detail=str(exc))
     except ExpenseCategoryInUseError as exc:
@@ -961,13 +963,20 @@ def register_expense(request, expense_data: RegisterExpenseRequest = Body(...)):
                 exchange_rate=expense_data.exchange_rate or Decimal("1"),
                 date=expense_data.date,
                 description=expense_data.description,
+                notes=expense_data.notes,
                 budget_plan_id=expense_data.budget_plan_id,
+                planned_item_id=expense_data.planned_item_id,
             )
         )
         if expense_data.budget_plan_id is not None:
             from infrastructure.notifications.budget import notify_budget_overrun
 
-            notify_budget_overrun(user_id, expense_data.budget_plan_id, result.category_id)
+            notify_budget_overrun(
+                user_id,
+                expense_data.budget_plan_id,
+                result.category_id,
+                expense_data.planned_item_id,
+            )
         return HTTPStatus.CREATED, result.model_dump()
     except AccountNotFoundError as exc:
         return HTTPStatus.NOT_FOUND, ErrorResponse(detail=str(exc))
@@ -1051,6 +1060,7 @@ def deposit_to_savings(request, payload: DepositToSavingsRequest):
                 date=payload.date,
                 notes=payload.notes,
                 budget_plan_id=payload.budget_plan_id,
+                planned_item_id=payload.planned_item_id,
             )
         )
         return HTTPStatus.CREATED, result.model_dump()

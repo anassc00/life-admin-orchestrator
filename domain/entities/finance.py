@@ -102,6 +102,7 @@ class Transaction(BaseModel):
     notes: str | None = None
     related_transaction_id: UUID | None = None
     budget_plan_id: UUID | None = None
+    planned_item_id: UUID | None = None
     savings_entry_id: UUID | None = None
     # Immutable conversion snapshot for reporting and audit. Nullable while
     # legacy transactions are being migrated.

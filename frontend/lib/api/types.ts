@@ -69,6 +69,7 @@ export interface Transaction {
   category: string | null;
   category_id?: string | null;
   budget_plan_id?: string | null;
+  planned_item_id?: string | null;
   related_transaction_id?: string | null;
   is_base_salary?: boolean;
   date: string;
@@ -95,7 +96,9 @@ export interface RegisterExpenseInput {
   exchange_rate?: number;
   date: string;
   description?: string;
+  notes?: string;
   budget_plan_id?: string;
+  planned_item_id?: string;
   savings_entry_id?: string;
 }
 
@@ -220,6 +223,7 @@ export interface DepositToSavingsInput {
   date: string;
   notes?: string;
   budget_plan_id?: string;
+  planned_item_id?: string;
 }
 
 export interface UseSavingsForExpenseInput {

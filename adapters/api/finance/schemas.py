@@ -225,6 +225,7 @@ class DepositToSavingsRequest(Schema):
     date: datetime.date
     notes: str | None = None
     budget_plan_id: UUID | None = None
+    planned_item_id: UUID | None = None
 
 
 class SavingsDepositResponseSchema(Schema):
@@ -289,7 +290,9 @@ class RegisterExpenseRequest(Schema):
     exchange_rate: Decimal | None = None
     date: datetime.date
     description: str | None = None
+    notes: str | None = None
     budget_plan_id: UUID | None = None
+    planned_item_id: UUID | None = None
 
 
 class ExpenseRegisteredResponseSchema(Schema):
@@ -356,6 +359,7 @@ class TransactionListItemSchema(Schema):
     notes: str | None = None
     related_transaction_id: UUID | None = None
     budget_plan_id: UUID | None = None
+    planned_item_id: UUID | None = None
 
 
 # ─────────────────────────────────────────────

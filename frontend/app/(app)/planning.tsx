@@ -46,6 +46,20 @@ function categoryName(categoryId: string | null, categories: Category[]): string
   return parent ? `${parent.name} · ${category.name}` : category.name;
 }
 
+function budgetItemGroup(item: BudgetPlanDetail["items"][number], categories: Category[], savingsGoals: SavingsGoal[]) {
+  if (item.savings_goal_id) {
+    return { key: "savings", title: "Ahorros", label: savingsGoals.find((goal) => goal.goal_id === item.savings_goal_id)?.motive ?? "Meta" };
+  }
+  const category = categories.find((entry) => entry.category_id === item.category_id);
+  if (!category) return { key: "unknown", title: "Categorías", label: item.notes ?? "Categoría" };
+  const parent = category.parent_category_id ? categories.find((entry) => entry.category_id === category.parent_category_id) : null;
+  return {
+    key: parent?.category_id ?? category.category_id,
+    title: parent?.name ?? category.name,
+    label: parent ? `${category.name}${item.notes ? ` · ${item.notes}` : ""}` : (item.notes ?? category.name),
+  };
+}
+
 function accountCurrency(account: AccountSummary | undefined): "VES" | "USD" | "USDT" | undefined {
   return account?.supported_currencies?.[0] as "VES" | "USD" | "USDT" | undefined;
 }
@@ -92,6 +106,13 @@ export default function PlanningScreen() {
   const parentCategories = categories.filter((category) => !category.parent_category_id);
   const plannedSubcategories = categories.filter((category) => category.parent_category_id === plannedParentCategoryId);
   const budgetFinished = detail ? isBudgetFinished(detail) : false;
+  const groupedItems = detail ? detail.items.reduce<Array<{ key: string; title: string; items: BudgetPlanDetail["items"] }>>((groups, item) => {
+    const group = budgetItemGroup(item, categories, savingsGoals);
+    const existing = groups.find((entry) => entry.key === group.key);
+    if (existing) existing.items.push(item);
+    else groups.push({ key: group.key, title: group.title, items: [item] });
+    return groups;
+  }, []) : [];
 
   const refreshPlans = useCallback(async () => {
     setLoading(true); setError(null);
@@ -221,9 +242,9 @@ export default function PlanningScreen() {
     setSaving(true); setError(null);
     try {
       if (payItem.savings_goal_id) {
-        await depositToSavings({ goal_id: payItem.savings_goal_id, account_id: selectedAccount.account_id, amount, currency: selectedCurrency, date: caracasDate(), notes: `Aporte presupuestado: ${savingsGoals.find((goal) => goal.goal_id === payItem.savings_goal_id)?.motive ?? "Meta de ahorro"}`, budget_plan_id: detail.plan_id });
+        await depositToSavings({ goal_id: payItem.savings_goal_id, account_id: selectedAccount.account_id, amount, currency: selectedCurrency, date: caracasDate(), notes: payItem.notes ?? `Aporte presupuestado: ${savingsGoals.find((goal) => goal.goal_id === payItem.savings_goal_id)?.motive ?? "Meta de ahorro"}`, budget_plan_id: detail.plan_id, planned_item_id: payItem.item_id });
       } else {
-        await registerExpense({ account_id: selectedAccount.account_id, category_id: payItem.category_id ?? undefined, category_name: selectedCategory?.name ?? "Gasto presupuestado", amount, currency: selectedCurrency, date: caracasDate(), description: `Pago presupuestado: ${categoryName(payItem.category_id, categories)}`, budget_plan_id: detail.plan_id });
+        await registerExpense({ account_id: selectedAccount.account_id, category_id: payItem.category_id ?? undefined, category_name: selectedCategory?.name ?? "Gasto presupuestado", amount, currency: selectedCurrency, date: caracasDate(), description: `Pago presupuestado: ${categoryName(payItem.category_id, categories)}`, notes: payItem.notes ?? undefined, budget_plan_id: detail.plan_id, planned_item_id: payItem.item_id });
       }
       setPayItem(null); await openDetail(detail);
     } catch (err) { setError(err instanceof Error ? err.message : "No se pudo registrar el pago."); }
@@ -237,8 +258,10 @@ export default function PlanningScreen() {
       <View style={styles.summary}><View style={styles.summaryLine}><Text style={styles.text}>Disponible: {money(Number(detail.budget_usd))}</Text>{!budgetFinished && <Pressable onPress={() => { setEditBudgetAmount(String(detail.budget_usd)); setEditBudgetOpen(true); }} accessibilityLabel="Editar monto total del presupuesto"><Ionicons name="pencil" size={18} color={c.primaryLight} /></Pressable>}</View><Text style={styles.text}>Planificado: {money(Number(detail.total_planned_usd))}</Text><Text style={styles.text}>Gastado: {money(Number(detail.total_actual_usd))}</Text><Text style={styles.remaining}>Sobrante: {money(Number(detail.budget_residual_usd))}</Text></View>
       <Text style={styles.label}>Detalle por categoría</Text>
       {detail.items.length === 0 && <Text style={styles.helper}>Todavía no hay partidas en este presupuesto.</Text>}
-      {detail.items.map((item) => <View key={item.item_id} style={styles.item}>
-        <View style={styles.itemHeader}><Text style={styles.text}>{item.savings_goal_id ? `Ahorro · ${savingsGoals.find((goal) => goal.goal_id === item.savings_goal_id)?.motive ?? "Meta"}` : categoryName(item.category_id, categories)}</Text><View style={styles.itemActions}>
+      {groupedItems.map((group) => <View key={group.key}>
+        <Text style={styles.groupTitle}>{group.title}</Text>
+        {group.items.map((item) => <View key={item.item_id} style={styles.item}>
+        <View style={styles.itemHeader}><Text style={styles.text}>{budgetItemGroup(item, categories, savingsGoals).label}</Text><View style={styles.itemActions}>
           {(item.category_id || item.savings_goal_id) && <Pressable disabled={budgetFinished || Number(item.actual_usd) > 0} onPress={() => { setEditingId(item.item_id); setEditingAmount(String(item.planned_usd)); setEditingNotes(item.notes ?? ""); }} accessibilityLabel="Editar monto"><Ionicons name="pencil" size={19} color={budgetFinished || Number(item.actual_usd) > 0 ? c.textMuted : c.primaryLight} /></Pressable>}
           {(item.category_id || item.savings_goal_id) && <Pressable disabled={Number(item.actual_usd) > 0} onPress={() => openPayModal(item)} accessibilityLabel={item.savings_goal_id ? "Registrar aporte a la meta" : "Marcar como pagado"}><Ionicons name="checkmark-circle-outline" size={22} color={Number(item.actual_usd) > 0 ? c.textMuted : c.income} /></Pressable>}
           {(item.category_id || item.savings_goal_id) && <Pressable disabled={Number(item.actual_usd) > 0} onPress={() => { setMovingItem(item); setDestinationPlanId(""); setError(null); }} accessibilityLabel="Mover a otro presupuesto"><Ionicons name="swap-horizontal-outline" size={21} color={Number(item.actual_usd) > 0 ? c.textMuted : c.exchange} /></Pressable>}
@@ -247,6 +270,7 @@ export default function PlanningScreen() {
         {editingId === item.item_id && <View style={styles.editRow}><TextInput style={styles.smallInput} keyboardType="decimal-pad" value={editingAmount} onChangeText={setEditingAmount} /><TextInput style={styles.smallInput} placeholder="Nota (opcional)" placeholderTextColor={c.textMuted} value={editingNotes} onChangeText={setEditingNotes} /><Pressable style={styles.smallButton} onPress={() => void saveItem(item)}><Text style={styles.buttonText}>Guardar</Text></Pressable></View>}
         <Text style={styles.helper}>Previsto: {money(Number(item.planned_usd))} · Gastado: {money(Number(item.actual_usd))}</Text>
         {item.notes ? <Text style={styles.note}>Nota: {item.notes}</Text> : null}
+        </View>)}
       </View>)}
       <View style={styles.sectionHeader}><Text style={styles.label}>Agregar gasto planificado</Text><Pressable style={styles.addButton} onPress={() => { setError(null); setPlannedOpen(true); }} accessibilityLabel="Agregar gasto planificado"><Ionicons name="add" size={20} color={c.primaryLight} /></Pressable></View>
     </ScrollView> : <ScrollView contentContainerStyle={styles.content}>
@@ -269,5 +293,5 @@ export default function PlanningScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: c.bg1 }, content: { padding: 20, paddingBottom: 110 }, heading: { color: c.textWhite, fontSize: 23, fontWeight: "700", marginBottom: 12 }, titleRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" }, back: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 18 }, text: { color: c.text, marginVertical: 3 }, helper: { color: c.textMuted, marginVertical: 8 }, note: { color: c.textSoft, fontSize: 12, marginTop: 4 }, label: { color: c.text, fontWeight: "600", marginVertical: 10 }, remaining: { color: c.primaryLight, fontWeight: "700", marginTop: 4 }, error: { ...errorText, marginVertical: 10 }, empty: { color: c.textMuted, textAlign: "center", marginTop: 40 }, summary: { backgroundColor: c.bg2, borderRadius: 12, padding: 14, marginBottom: 12 }, summaryLine: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" }, card: { backgroundColor: c.bg2, borderColor: c.border, borderWidth: 1, borderRadius: 12, padding: 16, marginVertical: 8 }, item: { paddingVertical: 14, borderBottomWidth: 1, borderColor: c.border }, itemHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" }, itemActions: { flexDirection: "row", gap: 18 }, editRow: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 6 }, sectionHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" }, addButton: { width: 32, height: 32, borderRadius: 16, borderWidth: 1, borderColor: c.primaryLight, justifyContent: "center", alignItems: "center" }, input: { color: c.text, backgroundColor: c.bg2, borderColor: c.border, borderWidth: 1, borderRadius: 8, padding: 12 }, smallInput: { flex: 1, color: c.text, backgroundColor: c.bg2, borderColor: c.border, borderWidth: 1, borderRadius: 8, padding: 9 }, wrap: { flexDirection: "row", flexWrap: "wrap" }, chip: { backgroundColor: c.bg2, borderColor: c.border, borderWidth: 1, borderRadius: 16, padding: 10, marginRight: 8, marginBottom: 8 }, selected: { borderColor: c.primaryLight, backgroundColor: c.primaryDim }, button: { backgroundColor: c.primary, padding: 14, borderRadius: 8, alignItems: "center", marginTop: 14 }, smallButton: { backgroundColor: c.primary, paddingHorizontal: 12, paddingVertical: 9, borderRadius: 8 }, buttonText: { color: c.onPrimary, fontWeight: "700" }, cancel: { alignItems: "center", padding: 14 }, link: { color: c.primaryLight, paddingVertical: 6 }, modalBackdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.65)", justifyContent: "flex-end" }, modal: { backgroundColor: c.bg1, borderTopLeftRadius: 18, borderTopRightRadius: 18, padding: 20, maxHeight: "90%" }, fab: { position: "absolute", right: 24, bottom: 28, width: 56, height: 56, borderRadius: 28, backgroundColor: c.primary, justifyContent: "center", alignItems: "center", elevation: 8 }, fabText: { color: c.onPrimary, fontSize: 28, lineHeight: 32 },
+  container: { flex: 1, backgroundColor: c.bg1 }, content: { padding: 20, paddingBottom: 110 }, heading: { color: c.textWhite, fontSize: 23, fontWeight: "700", marginBottom: 12 }, titleRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" }, back: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 18 }, text: { color: c.text, marginVertical: 3 }, helper: { color: c.textMuted, marginVertical: 8 }, note: { color: c.textSoft, fontSize: 12, marginTop: 4 }, label: { color: c.text, fontWeight: "600", marginVertical: 10 }, groupTitle: { color: c.textWhite, fontWeight: "700", fontSize: 16, marginTop: 16, marginBottom: 2 }, remaining: { color: c.primaryLight, fontWeight: "700", marginTop: 4 }, error: { ...errorText, marginVertical: 10 }, empty: { color: c.textMuted, textAlign: "center", marginTop: 40 }, summary: { backgroundColor: c.bg2, borderRadius: 12, padding: 14, marginBottom: 12 }, summaryLine: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" }, card: { backgroundColor: c.bg2, borderColor: c.border, borderWidth: 1, borderRadius: 12, padding: 16, marginVertical: 8 }, item: { paddingVertical: 14, borderBottomWidth: 1, borderColor: c.border }, itemHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" }, itemActions: { flexDirection: "row", gap: 18 }, editRow: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 6 }, sectionHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" }, addButton: { width: 32, height: 32, borderRadius: 16, borderWidth: 1, borderColor: c.primaryLight, justifyContent: "center", alignItems: "center" }, input: { color: c.text, backgroundColor: c.bg2, borderColor: c.border, borderWidth: 1, borderRadius: 8, padding: 12 }, smallInput: { flex: 1, color: c.text, backgroundColor: c.bg2, borderColor: c.border, borderWidth: 1, borderRadius: 8, padding: 9 }, wrap: { flexDirection: "row", flexWrap: "wrap" }, chip: { backgroundColor: c.bg2, borderColor: c.border, borderWidth: 1, borderRadius: 16, padding: 10, marginRight: 8, marginBottom: 8 }, selected: { borderColor: c.primaryLight, backgroundColor: c.primaryDim }, button: { backgroundColor: c.primary, padding: 14, borderRadius: 8, alignItems: "center", marginTop: 14 }, smallButton: { backgroundColor: c.primary, paddingHorizontal: 12, paddingVertical: 9, borderRadius: 8 }, buttonText: { color: c.onPrimary, fontWeight: "700" }, cancel: { alignItems: "center", padding: 14 }, link: { color: c.primaryLight, paddingVertical: 6 }, modalBackdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.65)", justifyContent: "flex-end" }, modal: { backgroundColor: c.bg1, borderTopLeftRadius: 18, borderTopRightRadius: 18, padding: 20, maxHeight: "90%" }, fab: { position: "absolute", right: 24, bottom: 28, width: 56, height: 56, borderRadius: 28, backgroundColor: c.primary, justifyContent: "center", alignItems: "center", elevation: 8 }, fabText: { color: c.onPrimary, fontSize: 28, lineHeight: 32 },
 });

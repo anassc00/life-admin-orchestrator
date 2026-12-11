@@ -210,6 +210,7 @@ class TransactionListItemResponse(BaseModel):
     notes: str | None = None
     related_transaction_id: UUID | None = None
     budget_plan_id: UUID | None = None
+    planned_item_id: UUID | None = None
 
 
 # --- Invoice ---
@@ -349,6 +350,7 @@ class DepositToSavingsCommand(BaseModel):
     date: date
     notes: str | None = None
     budget_plan_id: UUID | None = None
+    planned_item_id: UUID | None = None
 
 
 class WithdrawFromSavingsCommand(BaseModel):
@@ -417,7 +419,9 @@ class RegisterExpenseCommand(BaseModel):
     # Deprecated input kept for old clients; production DI ignores it.
     exchange_rate: Decimal = Decimal("1")
     description: str | None = None
+    notes: str | None = None
     budget_plan_id: UUID | None = None
+    planned_item_id: UUID | None = None
     savings_entry_id: UUID | None = None
 
 

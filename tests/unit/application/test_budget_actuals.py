@@ -7,13 +7,52 @@ from uuid import uuid4
 from application.dtos.finance import GetBudgetPlanQuery
 from application.use_cases.finance.budget_actuals import (
     get_budget_actuals_by_category,
+    get_budget_actuals_by_planned_item,
     get_budget_cash_used_usd,
     get_unbudgeted_expenses_usd,
 )
 from application.use_cases.finance.get_budget_vs_actual_summary import (
     GetBudgetVsActualSummaryUseCase,
 )
-from domain.entities.finance import BudgetPeriodType, BudgetPlan, TransactionType
+from domain.entities.finance import BudgetPeriodType, BudgetPlan, PlannedItem, TransactionType
+
+
+def test_budget_actuals_do_not_mix_same_category_with_different_notes() -> None:
+    user_id = uuid4()
+    category_id = uuid4()
+    plan = BudgetPlan(user_id=user_id, year=2026, month=12, budget_usd=Decimal("100"))
+    avellanas = PlannedItem(
+        plan_id=plan.id,
+        category_id=category_id,
+        planned_amount_usd=Decimal("6"),
+        notes="Avellanas",
+    )
+    pepitonas = PlannedItem(
+        plan_id=plan.id,
+        category_id=category_id,
+        planned_amount_usd=Decimal("12"),
+        notes="Pepitonas",
+    )
+    repository = MagicMock()
+    repository.list_by_user.return_value = [
+        SimpleNamespace(
+            type=TransactionType.EXPENSE,
+            category_id=category_id,
+            budget_plan_id=plan.id,
+            planned_item_id=None,
+            notes="Pepitonas",
+            amount=Decimal("12"),
+            exchange_rate=Decimal("1"),
+            amount_usd=Decimal("12"),
+        )
+    ]
+
+    actuals, unassigned = get_budget_actuals_by_planned_item(
+        repository, user_id, plan, [avellanas, pepitonas]
+    )
+
+    assert actuals == {pepitonas.id: Decimal("12")}
+    assert unassigned == Decimal("0")
 
 
 def test_only_expenses_linked_to_the_current_plan_are_actuals() -> None:

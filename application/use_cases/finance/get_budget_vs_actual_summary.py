@@ -2,7 +2,7 @@ from decimal import Decimal
 
 from application.dtos.finance import BudgetVsActualSummaryResponse, GetBudgetPlanQuery
 from application.use_cases.finance.budget_actuals import (
-    get_budget_actuals_by_category,
+    get_budget_actuals_by_planned_item,
     get_budget_cash_used_usd,
     get_unbudgeted_expenses_usd,
 )
@@ -27,7 +27,9 @@ class GetBudgetVsActualSummaryUseCase:
             raise BudgetPlanNotFoundError(query.year, query.month)
 
         items = self._plan_repo.list_planned_items(plan.id)
-        actual_by_category = get_budget_actuals_by_category(self._tx_repo, query.user_id, plan)
+        actual_by_item, unassigned_actual = get_budget_actuals_by_planned_item(
+            self._tx_repo, query.user_id, plan, items
+        )
         unbudgeted_expenses_usd = get_unbudgeted_expenses_usd(self._tx_repo, query.user_id, plan)
         cash_used_usd = get_budget_cash_used_usd(self._tx_repo, query.user_id, plan)
         funding_allocations = self._plan_repo.list_funding_allocations(plan.id)
@@ -38,7 +40,7 @@ class GetBudgetVsActualSummaryUseCase:
             available_funds_usd = plan.budget_usd
 
         total_planned = sum((i.planned_amount_usd for i in items), Decimal("0"))
-        total_actual = sum(actual_by_category.values(), Decimal("0"))
+        total_actual = sum(actual_by_item.values(), Decimal("0")) + unassigned_actual
         pct_executed = (
             (total_actual / total_planned * 100).quantize(Decimal("0.01"))
             if total_planned > 0
@@ -47,7 +49,8 @@ class GetBudgetVsActualSummaryUseCase:
         over_budget_count = sum(
             1
             for item in items
-            if actual_by_category.get(item.category_id, Decimal("0")) > item.planned_amount_usd
+            if actual_by_item.get(getattr(item, "id", None), Decimal("0"))
+            > item.planned_amount_usd
         )
 
         return BudgetVsActualSummaryResponse(

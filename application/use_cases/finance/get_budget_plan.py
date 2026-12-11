@@ -7,7 +7,7 @@ from application.dtos.finance import (
     GetBudgetPlanQuery,
 )
 from application.use_cases.finance.budget_actuals import (
-    get_budget_actuals_by_category,
+    get_budget_actuals_by_planned_item,
     get_budget_cash_used_usd,
 )
 from domain.exceptions.finance import BudgetPlanAccessForbiddenError, BudgetPlanNotFoundError
@@ -46,20 +46,21 @@ class GetBudgetPlanUseCase:
 
         items = self._plan_repo.list_planned_items(plan.id)
         funding_allocations = self._plan_repo.list_funding_allocations(plan.id)
-        actual_by_category = self._actual_by_category(plan, query.user_id)
+        actual_by_item, unassigned_actual = get_budget_actuals_by_planned_item(
+            self._tx_repo, query.user_id, plan, items
+        )
         cash_used_usd = get_budget_cash_used_usd(self._tx_repo, query.user_id, plan)
 
         detail_items = []
         total_planned = Decimal("0")
-        total_actual = sum(actual_by_category.values(), Decimal("0"))
+        total_actual = sum(actual_by_item.values(), Decimal("0")) + unassigned_actual
         available_funds = (
             sum((a.amount_usd for a in funding_allocations), Decimal("0"))
             if funding_allocations
             else plan.budget_usd
         )
-
         for item in items:
-            actual_usd = actual_by_category.get(item.category_id, Decimal("0"))
+            actual_usd = actual_by_item.get(getattr(item, "id", None), Decimal("0"))
             deviation_usd = item.planned_amount_usd - actual_usd
             deviation_pct = (
                 (actual_usd / item.planned_amount_usd * 100)
@@ -119,6 +120,3 @@ class GetBudgetPlanUseCase:
             budget_residual_usd=plan.budget_usd - total_actual,
             items=detail_items,
         )
-
-    def _actual_by_category(self, plan, user_id) -> dict:
-        return get_budget_actuals_by_category(self._tx_repo, user_id, plan)

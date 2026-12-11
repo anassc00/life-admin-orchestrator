@@ -37,6 +37,7 @@ class GetTransactionsByUserUseCase:
                 notes=tx.notes,
                 related_transaction_id=tx.related_transaction_id,
                 budget_plan_id=tx.budget_plan_id,
+                planned_item_id=tx.planned_item_id,
             )
             for tx in transactions
         ]
