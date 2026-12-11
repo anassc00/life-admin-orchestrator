@@ -14,6 +14,7 @@ from domain.exceptions.finance import (
     BudgetPlanNotFoundError,
     ExchangePairIntegrityError,
     InvalidEditionCredentialsError,
+    PlannedItemNotFoundError,
     TransactionNotFoundError,
     UnauthorizedEditError,
 )
@@ -64,7 +65,9 @@ class EditTransactionUseCase:
             if account.user_id != command.user_id:
                 raise AccountAccessForbiddenError()
 
-        update_fields: dict[str, object] = {"notes": command.notes}
+        update_fields: dict[str, object] = {}
+        if "notes" in command.model_fields_set:
+            update_fields["notes"] = command.notes
         if command.account_id is not None:
             update_fields["account_id"] = command.account_id
         if command.amount is not None:
@@ -91,6 +94,26 @@ class EditTransactionUseCase:
                 if plan.user_id != command.user_id:
                     raise AccountAccessForbiddenError()
             update_fields["budget_plan_id"] = command.budget_plan_id
+            if command.budget_plan_id is None and "planned_item_id" not in command.model_fields_set:
+                update_fields["planned_item_id"] = None
+
+        if "planned_item_id" in command.model_fields_set:
+            if command.planned_item_id is None:
+                update_fields["planned_item_id"] = None
+            else:
+                plan_id = command.budget_plan_id if "budget_plan_id" in command.model_fields_set else tx.budget_plan_id
+                if plan_id is None or self._budget_plan_repo is None:
+                    raise PlannedItemNotFoundError()
+                planned_item = next(
+                    (item for item in self._budget_plan_repo.list_planned_items(plan_id) if item.id == command.planned_item_id),
+                    None,
+                )
+                effective_notes = command.notes if "notes" in command.model_fields_set else tx.notes
+                if planned_item is None or planned_item.category_id != tx.category_id:
+                    raise PlannedItemNotFoundError()
+                if _normalize_note(planned_item.notes) != _normalize_note(effective_notes):
+                    raise PlannedItemNotFoundError()
+                update_fields["planned_item_id"] = command.planned_item_id
 
         updated_tx = tx.model_copy(update=update_fields)
 
@@ -183,4 +206,9 @@ class EditTransactionUseCase:
             exchange_rate=updated_tx.exchange_rate,
             notes=updated_tx.notes,
             budget_plan_id=updated_tx.budget_plan_id,
+            planned_item_id=updated_tx.planned_item_id,
         )
+
+
+def _normalize_note(note: str | None) -> str:
+    return " ".join((note or "").strip().casefold().split())

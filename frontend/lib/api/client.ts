@@ -219,6 +219,7 @@ export async function editTransaction(input: {
   transaction_id: string;
   password: string;
   budget_plan_id?: string | null;
+  planned_item_id?: string | null;
   amount?: number;
   date?: string;
   notes?: string | null;
@@ -228,6 +229,7 @@ export async function editTransaction(input: {
     body: JSON.stringify({
       password: input.password,
       ...(input.budget_plan_id !== undefined ? { budget_plan_id: input.budget_plan_id } : {}),
+      ...(input.planned_item_id !== undefined ? { planned_item_id: input.planned_item_id } : {}),
       ...(input.amount !== undefined ? { amount: input.amount } : {}),
       ...(input.date !== undefined ? { date: input.date } : {}),
       ...(input.notes !== undefined ? { notes: input.notes } : {}),

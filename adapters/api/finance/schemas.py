@@ -116,6 +116,7 @@ class EditTransactionRequest(Schema):
     notes: str | None = None
     category_id: UUID | None = None
     budget_plan_id: UUID | None = None
+    planned_item_id: UUID | None = None
     password: str
 
 

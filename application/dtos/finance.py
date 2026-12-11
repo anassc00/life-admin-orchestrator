@@ -164,6 +164,7 @@ class EditTransactionCommand(BaseModel):
     notes: str | None = None
     category_id: UUID | None = None  # F5
     budget_plan_id: UUID | None = None
+    planned_item_id: UUID | None = None
 
 
 class TransactionEditedResponse(BaseModel):
@@ -176,6 +177,7 @@ class TransactionEditedResponse(BaseModel):
     exchange_rate: Decimal
     notes: str | None = None
     budget_plan_id: UUID | None = None
+    planned_item_id: UUID | None = None
 
 
 class GetTransactionsByUserQuery(BaseModel):

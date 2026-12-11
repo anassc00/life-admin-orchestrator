@@ -665,6 +665,8 @@ def register_income(request, payload: RegisterIncomeRequest):
         return HTTPStatus.FORBIDDEN, ErrorResponse(detail=str(exc))
     except BudgetPlanNotFoundError as exc:
         return HTTPStatus.UNPROCESSABLE_ENTITY, ErrorResponse(detail=str(exc))
+    except PlannedItemNotFoundError as exc:
+        return HTTPStatus.UNPROCESSABLE_ENTITY, ErrorResponse(detail=str(exc))
     except BudgetPlanAccessForbiddenError as exc:
         return HTTPStatus.FORBIDDEN, ErrorResponse(detail=str(exc))
     except DuplicateBaseSalaryError as exc:

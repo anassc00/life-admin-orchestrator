@@ -4,12 +4,12 @@ import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from "
 import { Modal, ScrollView, TextInput } from "react-native";
 import { useRouter } from "expo-router";
 
-import { getBudgetPlans, editTransaction } from "@/lib/api/client";
+import { getBudgetPlan, getBudgetPlans, editTransaction } from "@/lib/api/client";
 import { useAccounts, useCategories, useTransactions } from "@/features/finance/useFinance";
 import { colors as c } from "@/lib/theme/tokens";
 import { errorText } from "@/lib/theme/sharedStyles";
 import type { Transaction } from "@/lib/api/types";
-import type { BudgetPlanSummary } from "@/lib/api/types";
+import type { BudgetPlanDetail, BudgetPlanSummary } from "@/lib/api/types";
 
 const MONTH_NAMES = [
   "Ene", "Feb", "Mar", "Abr", "May", "Jun",
@@ -101,6 +101,20 @@ function budgetLabel(plan: BudgetPlanSummary): string {
   return `${period} · ${String(plan.month).padStart(2, "0")}/${plan.year}`;
 }
 
+function normalizeNote(note: string | null | undefined): string {
+  return (note ?? "").trim().toLocaleLowerCase().replace(/\s+/g, " ");
+}
+
+function plannedItemLabel(item: BudgetPlanDetail["items"][number], categories: ReturnType<typeof useCategories>["categories"]): string {
+  const category = categories.find((candidate) => candidate.category_id === item.category_id);
+  if (!category) return item.notes || "Partida";
+  const parent = category.parent_category_id
+    ? categories.find((candidate) => candidate.category_id === category.parent_category_id)
+    : null;
+  const categoryLabel = parent ? `${category.name}` : category.name;
+  return item.notes ? `${categoryLabel} · ${item.notes}` : categoryLabel;
+}
+
 function movementType(item: Transaction): string {
   if (item.type === "income") return "Ingreso";
   if (item.type === "expense") return "Gasto";
@@ -119,6 +133,8 @@ export default function TransactionsScreen() {
   const [plans, setPlans] = React.useState<BudgetPlanSummary[]>([]);
   const [selected, setSelected] = React.useState<Transaction | null>(null);
   const [selectedPlan, setSelectedPlan] = React.useState<string>("");
+  const [selectedPlannedItem, setSelectedPlannedItem] = React.useState<string>("");
+  const [selectedPlanItems, setSelectedPlanItems] = React.useState<BudgetPlanDetail["items"]>([]);
   const [password, setPassword] = React.useState("");
   const [editAmount, setEditAmount] = React.useState("");
   const [editDate, setEditDate] = React.useState("");
@@ -133,12 +149,35 @@ export default function TransactionsScreen() {
   function openMovement(item: Transaction) {
     setSelected(item);
     setSelectedPlan(item.budget_plan_id ?? "");
+    setSelectedPlannedItem(item.planned_item_id ?? "");
+    setSelectedPlanItems([]);
     setPassword("");
     setEditAmount(String(item.amount));
     setEditDate(item.date);
     setEditNotes(item.notes ?? "");
     setModalError(null);
   }
+
+  React.useEffect(() => {
+    if (!selected || selected.type !== "expense" || !selectedPlan) {
+      setSelectedPlanItems([]);
+      return;
+    }
+    const plan = plans.find((candidate) => candidate.plan_id === selectedPlan);
+    if (!plan) return;
+    void getBudgetPlan(plan.year, plan.month, plan.period_type, plan.biweekly_period as 1 | 2 | undefined)
+      .then((detail) => {
+        const compatible = detail.items.filter((item) => item.category_id === selected.category_id);
+        setSelectedPlanItems(compatible);
+        if (selected.planned_item_id && compatible.some((item) => item.item_id === selected.planned_item_id)) {
+          setSelectedPlannedItem(selected.planned_item_id);
+          return;
+        }
+        const exact = compatible.find((item) => normalizeNote(item.notes) === normalizeNote(selected.notes));
+        setSelectedPlannedItem(exact?.item_id ?? "");
+      })
+      .catch(() => setSelectedPlanItems([]));
+  }, [plans, selected, selectedPlan]);
 
   async function saveIncomeEdit() {
     if (!selected || selected.type !== "income") return;
@@ -171,10 +210,14 @@ export default function TransactionsScreen() {
   async function saveBudgetAssignment() {
     if (!selected) return;
     if (!password.trim()) { setModalError("Introduce tu contraseña para confirmar el cambio."); return; }
+    if (selectedPlan && selectedPlanItems.length > 0 && !selectedPlannedItem) {
+      setModalError("Selecciona la partida exacta del presupuesto antes de guardar.");
+      return;
+    }
     setSaving(true);
     setModalError(null);
     try {
-      await editTransaction({ transaction_id: selected.transaction_id, password, budget_plan_id: selectedPlan || null });
+      await editTransaction({ transaction_id: selected.transaction_id, password, budget_plan_id: selectedPlan || null, planned_item_id: selectedPlan ? (selectedPlannedItem || null) : null, notes: editNotes.trim() || null });
       setSelected(null);
       await refresh();
     } catch (err) {
@@ -260,6 +303,12 @@ export default function TransactionsScreen() {
                     {plans.map((plan) => <Pressable key={plan.plan_id} style={[styles.planChip, selectedPlan === plan.plan_id && styles.planChipActive]} onPress={() => setSelectedPlan(plan.plan_id)}><Text style={styles.planText}>{budgetLabel(plan)}</Text></Pressable>)}
                   </ScrollView>
                   {selectedBudget ? <Text style={styles.assigned}>{budgetLabel(selectedBudget)}</Text> : null}
+                  {selectedBudget && selectedPlanItems.length > 0 ? <>
+                    <Text style={styles.detailLabel}>Partida del presupuesto</Text>
+                    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.planRow}>
+                      {selectedPlanItems.map((item) => <Pressable key={item.item_id} style={[styles.planChip, selectedPlannedItem === item.item_id && styles.planChipActive]} onPress={() => setSelectedPlannedItem(item.item_id)}><Text style={styles.planText}>{plannedItemLabel(item, categories)}</Text></Pressable>)}
+                    </ScrollView>
+                  </> : null}
                   <TextInput style={styles.passwordInput} placeholder="Contraseña para confirmar" placeholderTextColor={c.textMuted} secureTextEntry value={password} onChangeText={setPassword} />
                   {modalError ? <Text style={styles.error}>{modalError}</Text> : null}
                   <Pressable style={styles.saveButton} disabled={saving} onPress={saveBudgetAssignment}><Text style={styles.saveText}>{saving ? "Guardando…" : "Guardar presupuesto"}</Text></Pressable>
