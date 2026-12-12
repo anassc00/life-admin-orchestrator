@@ -108,7 +108,11 @@ class EditTransactionUseCase:
                     (item for item in self._budget_plan_repo.list_planned_items(plan_id) if item.id == command.planned_item_id),
                     None,
                 )
-                effective_notes = command.notes if "notes" in command.model_fields_set else tx.notes
+                effective_notes = (
+                    command.notes
+                    if "notes" in command.model_fields_set
+                    else (tx.notes or tx.description)
+                )
                 if planned_item is None or planned_item.category_id != tx.category_id:
                     raise PlannedItemNotFoundError()
                 if _normalize_note(planned_item.notes) != _normalize_note(effective_notes):

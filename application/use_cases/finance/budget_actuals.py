@@ -64,7 +64,7 @@ def get_budget_actuals_by_planned_item(
         if item is None:
             key = (
                 tx.category_id if tx.type is TransactionType.EXPENSE else None,
-                _normalize_note(getattr(tx, "notes", None)),
+                _normalize_note(_transaction_note(tx)),
             )
             candidates = legacy_candidates.get(key, [])
             item = candidates[0] if len(candidates) == 1 else None
@@ -78,6 +78,10 @@ def get_budget_actuals_by_planned_item(
 
 def _normalize_note(note: str | None) -> str:
     return " ".join((note or "").strip().casefold().split())
+
+
+def _transaction_note(transaction) -> str | None:
+    return getattr(transaction, "notes", None) or getattr(transaction, "description", None)
 
 
 def get_unbudgeted_expenses_usd(

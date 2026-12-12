@@ -105,6 +105,10 @@ function normalizeNote(note: string | null | undefined): string {
   return (note ?? "").trim().toLocaleLowerCase().replace(/\s+/g, " ");
 }
 
+function transactionNote(item: Transaction): string {
+  return item.notes?.trim() || item.description?.trim() || "";
+}
+
 function plannedItemLabel(item: BudgetPlanDetail["items"][number], categories: ReturnType<typeof useCategories>["categories"]): string {
   const category = categories.find((candidate) => candidate.category_id === item.category_id);
   if (!category) return item.notes || "Partida";
@@ -167,14 +171,14 @@ export default function TransactionsScreen() {
     if (!plan) return;
     void getBudgetPlan(plan.year, plan.month, plan.period_type, plan.biweekly_period as 1 | 2 | undefined)
       .then((detail) => {
-        const compatible = detail.items.filter((item) => item.category_id === selected.category_id);
+        const selectedNote = normalizeNote(transactionNote(selected));
+        const compatible = detail.items.filter((item) => item.category_id === selected.category_id && normalizeNote(item.notes) === selectedNote);
         setSelectedPlanItems(compatible);
         if (selected.planned_item_id && compatible.some((item) => item.item_id === selected.planned_item_id)) {
           setSelectedPlannedItem(selected.planned_item_id);
           return;
         }
-        const exact = compatible.find((item) => normalizeNote(item.notes) === normalizeNote(selected.notes));
-        setSelectedPlannedItem(exact?.item_id ?? "");
+        setSelectedPlannedItem(compatible[0]?.item_id ?? "");
       })
       .catch(() => setSelectedPlanItems([]));
   }, [plans, selected, selectedPlan]);
@@ -217,7 +221,7 @@ export default function TransactionsScreen() {
     setSaving(true);
     setModalError(null);
     try {
-      await editTransaction({ transaction_id: selected.transaction_id, password, budget_plan_id: selectedPlan || null, planned_item_id: selectedPlan ? (selectedPlannedItem || null) : null, notes: editNotes.trim() || null });
+      await editTransaction({ transaction_id: selected.transaction_id, password, budget_plan_id: selectedPlan || null, planned_item_id: selectedPlan ? (selectedPlannedItem || null) : null, notes: editNotes.trim() || selected.notes || selected.description || null });
       setSelected(null);
       await refresh();
     } catch (err) {
@@ -308,7 +312,7 @@ export default function TransactionsScreen() {
                     <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.planRow}>
                       {selectedPlanItems.map((item) => <Pressable key={item.item_id} style={[styles.planChip, selectedPlannedItem === item.item_id && styles.planChipActive]} onPress={() => setSelectedPlannedItem(item.item_id)}><Text style={styles.planText}>{plannedItemLabel(item, categories)}</Text></Pressable>)}
                     </ScrollView>
-                  </> : null}
+                  </> : selectedBudget ? <Text style={styles.helper}>No existe una partida con la categoría y nota “{transactionNote(selected)}”. Créala en el presupuesto para poder asociar este gasto.</Text> : null}
                   <TextInput style={styles.passwordInput} placeholder="Contraseña para confirmar" placeholderTextColor={c.textMuted} secureTextEntry value={password} onChangeText={setPassword} />
                   {modalError ? <Text style={styles.error}>{modalError}</Text> : null}
                   <Pressable style={styles.saveButton} disabled={saving} onPress={saveBudgetAssignment}><Text style={styles.saveText}>{saving ? "Guardando…" : "Guardar presupuesto"}</Text></Pressable>
