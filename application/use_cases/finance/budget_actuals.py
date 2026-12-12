@@ -42,12 +42,14 @@ def get_budget_actuals_by_planned_item(
     """
     item_by_id = {item.id: item for item in planned_items if getattr(item, "id", None) is not None}
     legacy_candidates: dict[tuple[UUID | None, str], list[PlannedItem]] = {}
+    category_candidates: dict[UUID | None, list[PlannedItem]] = {}
     for item in planned_items:
         item_id = getattr(item, "id", None)
         if item_id is None:
             continue
         key = (item.category_id, _normalize_note(item.notes))
         legacy_candidates.setdefault(key, []).append(item)
+        category_candidates.setdefault(item.category_id, []).append(item)
 
     by_item: dict[UUID, Decimal] = {}
     unassigned = Decimal("0")
@@ -67,6 +69,10 @@ def get_budget_actuals_by_planned_item(
                 _normalize_note(_transaction_note(tx)),
             )
             candidates = legacy_candidates.get(key, [])
+            if len(candidates) != 1:
+                category_items = category_candidates.get(key[0], [])
+                amount_matches = [item for item in category_items if item.planned_amount_usd == amount_usd]
+                candidates = amount_matches if len(amount_matches) == 1 else candidates
             item = candidates[0] if len(candidates) == 1 else None
 
         if item is None:
