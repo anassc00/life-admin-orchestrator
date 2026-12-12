@@ -7,7 +7,7 @@ from application.dtos.finance import (
     TransactionEditedResponse,
 )
 from application.use_cases.finance.normalize_money_to_usd import NormalizeMoneyToUsdUseCase
-from domain.entities.finance import TransactionType
+from domain.entities.finance import PlannedItem, TransactionType
 from domain.exceptions.finance import (
     AccountAccessForbiddenError,
     AccountNotFoundError,
@@ -96,6 +96,30 @@ class EditTransactionUseCase:
             update_fields["budget_plan_id"] = command.budget_plan_id
             if command.budget_plan_id is None and "planned_item_id" not in command.model_fields_set:
                 update_fields["planned_item_id"] = None
+            elif (
+                command.budget_plan_id is not None
+                and self._budget_plan_repo is not None
+                and "planned_item_id" not in command.model_fields_set
+            ):
+                effective_notes = command.notes if "notes" in command.model_fields_set else (tx.notes or tx.description)
+                planned_item = next(
+                    (
+                        item
+                        for item in self._budget_plan_repo.list_planned_items(command.budget_plan_id)
+                        if item.category_id == tx.category_id
+                        and _normalize_note(item.notes) == _normalize_note(effective_notes)
+                    ),
+                    None,
+                )
+                if planned_item is None:
+                    planned_item = PlannedItem(
+                        plan_id=command.budget_plan_id,
+                        category_id=tx.category_id,
+                        planned_amount_usd=Decimal("0"),
+                        notes=effective_notes,
+                    )
+                    self._budget_plan_repo.save_planned_items([planned_item])
+                update_fields["planned_item_id"] = planned_item.id
 
         if "planned_item_id" in command.model_fields_set:
             if command.planned_item_id is None:

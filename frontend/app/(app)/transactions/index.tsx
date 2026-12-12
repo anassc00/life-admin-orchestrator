@@ -312,7 +312,7 @@ export default function TransactionsScreen() {
                     <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.planRow}>
                       {selectedPlanItems.map((item) => <Pressable key={item.item_id} style={[styles.planChip, selectedPlannedItem === item.item_id && styles.planChipActive]} onPress={() => setSelectedPlannedItem(item.item_id)}><Text style={styles.planText}>{plannedItemLabel(item, categories)}</Text></Pressable>)}
                     </ScrollView>
-                  </> : selectedBudget ? <Text style={styles.helper}>No existe una partida con la categoría y nota “{transactionNote(selected)}”. Créala en el presupuesto para poder asociar este gasto.</Text> : null}
+                  </> : selectedBudget ? <Text style={styles.helper}>Se registrará automáticamente como gasto no planificado: “{transactionNote(selected)}”.</Text> : null}
                   <TextInput style={styles.passwordInput} placeholder="Contraseña para confirmar" placeholderTextColor={c.textMuted} secureTextEntry value={password} onChangeText={setPassword} />
                   {modalError ? <Text style={styles.error}>{modalError}</Text> : null}
                   <Pressable style={styles.saveButton} disabled={saving} onPress={saveBudgetAssignment}><Text style={styles.saveText}>{saving ? "Guardando…" : "Guardar presupuesto"}</Text></Pressable>
