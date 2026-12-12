@@ -99,7 +99,10 @@ class EditTransactionUseCase:
             elif (
                 command.budget_plan_id is not None
                 and self._budget_plan_repo is not None
-                and "planned_item_id" not in command.model_fields_set
+                and (
+                    "planned_item_id" not in command.model_fields_set
+                    or command.planned_item_id is None
+                )
             ):
                 effective_notes = command.notes if "notes" in command.model_fields_set else (tx.notes or tx.description)
                 planned_item = next(
@@ -121,27 +124,31 @@ class EditTransactionUseCase:
                     self._budget_plan_repo.save_planned_items([planned_item])
                 update_fields["planned_item_id"] = planned_item.id
 
-        if "planned_item_id" in command.model_fields_set:
-            if command.planned_item_id is None:
-                update_fields["planned_item_id"] = None
-            else:
-                plan_id = command.budget_plan_id if "budget_plan_id" in command.model_fields_set else tx.budget_plan_id
-                if plan_id is None or self._budget_plan_repo is None:
-                    raise PlannedItemNotFoundError()
-                planned_item = next(
-                    (item for item in self._budget_plan_repo.list_planned_items(plan_id) if item.id == command.planned_item_id),
-                    None,
-                )
-                effective_notes = (
-                    command.notes
-                    if "notes" in command.model_fields_set
-                    else (tx.notes or tx.description)
-                )
-                if planned_item is None or planned_item.category_id != tx.category_id:
-                    raise PlannedItemNotFoundError()
-                if _normalize_note(planned_item.notes) != _normalize_note(effective_notes):
-                    raise PlannedItemNotFoundError()
-                update_fields["planned_item_id"] = command.planned_item_id
+        if (
+            "planned_item_id" in command.model_fields_set
+            and command.planned_item_id is None
+            and command.budget_plan_id is None
+        ):
+            update_fields["planned_item_id"] = None
+
+        if "planned_item_id" in command.model_fields_set and command.planned_item_id is not None:
+            plan_id = command.budget_plan_id if "budget_plan_id" in command.model_fields_set else tx.budget_plan_id
+            if plan_id is None or self._budget_plan_repo is None:
+                raise PlannedItemNotFoundError()
+            planned_item = next(
+                (item for item in self._budget_plan_repo.list_planned_items(plan_id) if item.id == command.planned_item_id),
+                None,
+            )
+            effective_notes = (
+                command.notes
+                if "notes" in command.model_fields_set
+                else (tx.notes or tx.description)
+            )
+            if planned_item is None or planned_item.category_id != tx.category_id:
+                raise PlannedItemNotFoundError()
+            if _normalize_note(planned_item.notes) != _normalize_note(effective_notes):
+                raise PlannedItemNotFoundError()
+            update_fields["planned_item_id"] = command.planned_item_id
 
         updated_tx = tx.model_copy(update=update_fields)
 
