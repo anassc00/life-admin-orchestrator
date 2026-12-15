@@ -218,6 +218,7 @@ export async function registerExchange(input: RegisterExchangeInput): Promise<{ 
 export async function editTransaction(input: {
   transaction_id: string;
   password: string;
+  account_id?: string;
   budget_plan_id?: string | null;
   planned_item_id?: string | null;
   amount?: number;
@@ -228,6 +229,7 @@ export async function editTransaction(input: {
     method: "PATCH",
     body: JSON.stringify({
       password: input.password,
+      ...(input.account_id !== undefined ? { account_id: input.account_id } : {}),
       ...(input.budget_plan_id !== undefined ? { budget_plan_id: input.budget_plan_id } : {}),
       ...(input.planned_item_id !== undefined ? { planned_item_id: input.planned_item_id } : {}),
       ...(input.amount !== undefined ? { amount: input.amount } : {}),

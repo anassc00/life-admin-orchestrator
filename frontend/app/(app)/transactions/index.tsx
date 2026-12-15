@@ -137,6 +137,7 @@ export default function TransactionsScreen() {
   const [plans, setPlans] = React.useState<BudgetPlanSummary[]>([]);
   const [selected, setSelected] = React.useState<Transaction | null>(null);
   const [selectedPlan, setSelectedPlan] = React.useState<string>("");
+  const [selectedAccountId, setSelectedAccountId] = React.useState<string>("");
   const [selectedPlannedItem, setSelectedPlannedItem] = React.useState<string>("");
   const [selectedPlanItems, setSelectedPlanItems] = React.useState<BudgetPlanDetail["items"]>([]);
   const [password, setPassword] = React.useState("");
@@ -152,6 +153,7 @@ export default function TransactionsScreen() {
 
   function openMovement(item: Transaction) {
     setSelected(item);
+    setSelectedAccountId(item.account_id);
     setSelectedPlan(item.budget_plan_id ?? "");
     setSelectedPlannedItem(item.planned_item_id ?? "");
     setSelectedPlanItems([]);
@@ -221,7 +223,7 @@ export default function TransactionsScreen() {
     setSaving(true);
     setModalError(null);
     try {
-      await editTransaction({ transaction_id: selected.transaction_id, password, budget_plan_id: selectedPlan || null, planned_item_id: selectedPlan ? (selectedPlannedItem || null) : null, notes: editNotes.trim() || selected.notes || selected.description || null });
+      await editTransaction({ transaction_id: selected.transaction_id, password, account_id: selectedAccountId, budget_plan_id: selectedPlan || null, planned_item_id: selectedPlan ? (selectedPlannedItem || null) : null, notes: editNotes.trim() || selected.notes || selected.description || null });
       setSelected(null);
       await refresh();
     } catch (err) {
@@ -301,6 +303,10 @@ export default function TransactionsScreen() {
                   <TextInput style={styles.passwordInput} placeholder="Contraseña para confirmar" placeholderTextColor={c.textMuted} secureTextEntry value={password} onChangeText={setPassword} />
                   <Pressable style={styles.saveButton} disabled={saving} onPress={saveIncomeEdit}><Text style={styles.saveText}>{saving ? "Guardando…" : "Guardar cambios"}</Text></Pressable>
                 </> : selected.type === "expense" ? <>
+                  <Text style={styles.detailLabel}>Cuenta desde donde sale el dinero</Text>
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.planRow}>
+                    {accounts.filter((accountOption) => accountOption.supported_currencies.includes(selected.currency as "VES" | "USD" | "USDT")).map((accountOption) => <Pressable key={accountOption.account_id} style={[styles.planChip, selectedAccountId === accountOption.account_id && styles.planChipActive]} onPress={() => setSelectedAccountId(accountOption.account_id)}><Text style={styles.planText}>{accountOption.name}</Text></Pressable>)}
+                  </ScrollView>
                   <Text style={styles.detailLabel}>Presupuesto asignado</Text>
                   <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.planRow}>
                     <Pressable style={[styles.planChip, !selectedPlan && styles.planChipActive]} onPress={() => setSelectedPlan("")}><Text style={styles.planText}>Sin presupuesto</Text></Pressable>
