@@ -13,6 +13,7 @@ class NotificationSchema(Schema):
     body: str
     is_read: bool
     created_at: datetime.datetime
+    data: dict[str, object] = {}
 
 
 class NotificationListSchema(Schema):

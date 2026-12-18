@@ -95,6 +95,7 @@ def list_notifications(request):
                 body=n.body,
                 is_read=n.is_read,
                 created_at=n.created_at,
+                data=n.data,
             )
             for n in notifications
         ],
@@ -131,6 +132,7 @@ def mark_notification_read(request, notification_id: UUID):
         body=updated.body,
         is_read=updated.is_read,
         created_at=updated.created_at,
+        data=updated.data,
     )
 
 

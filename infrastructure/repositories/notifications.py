@@ -19,6 +19,7 @@ class DjangoNotificationRepository(NotificationRepository):
                 "body": notification.body,
                 "is_read": notification.is_read,
                 "created_at": notification.created_at,
+                "data": notification.data,
             },
         )
 
@@ -57,4 +58,5 @@ class DjangoNotificationRepository(NotificationRepository):
             body=record.body,
             is_read=record.is_read,
             created_at=record.created_at,
+            data=record.data or {},
         )

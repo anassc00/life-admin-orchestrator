@@ -265,8 +265,12 @@ export async function deleteExpenseCategory(categoryId: string): Promise<void> {
 
 // ---------- Finance: Dashboard ----------
 
-export async function getDashboard(): Promise<FinanceDashboard> {
-  const { data } = await request<FinanceDashboard>("/finance/dashboard");
+export async function getDashboard(startDate?: string, endDate?: string): Promise<FinanceDashboard> {
+  const params = new URLSearchParams();
+  if (startDate) params.set("start_date", startDate);
+  if (endDate) params.set("end_date", endDate);
+  const query = params.toString();
+  const { data } = await request<FinanceDashboard>(`/finance/dashboard${query ? `?${query}` : ""}`);
   return data;
 }
 

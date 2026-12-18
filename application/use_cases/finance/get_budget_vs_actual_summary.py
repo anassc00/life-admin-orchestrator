@@ -22,7 +22,13 @@ class GetBudgetVsActualSummaryUseCase:
         self._tx_repo = transaction_repo
 
     def execute(self, query: GetBudgetPlanQuery) -> BudgetVsActualSummaryResponse:
-        plan = self._plan_repo.get_by_user_and_period(query.user_id, query.year, query.month)
+        plan = self._plan_repo.get_by_user_and_period(
+            query.user_id,
+            query.year,
+            query.month,
+            query.period_type.value,
+            query.biweekly_period,
+        )
         if plan is None:
             raise BudgetPlanNotFoundError(query.year, query.month)
 

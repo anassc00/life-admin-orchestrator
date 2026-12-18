@@ -13,6 +13,7 @@ class NotificationModel(models.Model):
     body = models.TextField()
     is_read = models.BooleanField(default=False, db_index=True)
     created_at = models.DateTimeField(db_index=True)
+    data = models.JSONField(default=dict, blank=True)
 
     class Meta:
         db_table = "notifications"

@@ -19,6 +19,7 @@ from application.use_cases.finance.get_monthly_financial_summary import (
 from application.use_cases.finance.get_net_worth import GetNetWorthUseCase
 from application.use_cases.finance.get_savings_dashboard import GetSavingsDashboardUseCase
 from application.use_cases.finance.get_upcoming_invoices import GetUpcomingInvoicesUseCase
+from domain.entities.finance import BudgetPeriodType, RateSource
 from domain.exceptions.finance import BudgetPlanNotFoundError
 from domain.repositories.finance import (
     AccountRepository,
@@ -60,24 +61,48 @@ class GetFinanceDashboardUseCase:
         )
         self._invoices_uc = GetUpcomingInvoicesUseCase(invoice_repo)
         self._budget_uc = GetBudgetVsActualSummaryUseCase(budget_plan_repo, transaction_repo)
+        self._market_rate_repo = market_rate_repo
 
-    def execute(self, user_id: UUID) -> FinanceDashboardResponse:
+    def execute(
+        self,
+        user_id: UUID,
+        period_start: date | None = None,
+        period_end: date | None = None,
+    ) -> FinanceDashboardResponse:
         today = local_date()
-        year, month = today.year, today.month
+        if period_start is None or period_end is None:
+            year, month = today.year, today.month
+            if today.day <= 15:
+                period_start = date(year, month, 1)
+                period_end = date(year, month, 15)
+            else:
+                period_start = date(year, month, 16)
+                period_end = date(year, month, calendar.monthrange(year, month)[1])
+        if period_end < period_start:
+            raise ValueError("El período final no puede ser anterior al inicial.")
 
-        if today.day <= 15:
-            period_start = date(year, month, 1)
-            period_end = date(year, month, 15)
+        year, month = period_start.year, period_start.month
+        income_start = period_start
+        if period_start.day == 1 and period_end.day == 15:
             previous_year, previous_month = (year - 1, 12) if month == 1 else (year, month - 1)
-            income_start = date(
-                previous_year, previous_month, 16
-            )
-        else:
-            period_start = date(year, month, 16)
-            period_end = date(year, month, calendar.monthrange(year, month)[1])
+            income_start = date(previous_year, previous_month, 16)
+        elif period_start.day == 16 and period_end.day == calendar.monthrange(year, month)[1]:
             income_start = date(year, month, 1)
 
-        net_worth = self._net_worth_uc.execute(user_id)
+        latest_rates = self._market_rate_repo.list_latest_all() if self._market_rate_repo else []
+        bcv_rate = next(
+            (
+                rate.rate
+                for rate in latest_rates
+                if rate.source is RateSource.BCV
+                and rate.currency_pair == "USD/VES"
+                and rate.status == "success"
+                and rate.rate is not None
+                and rate.rate > 0
+            ),
+            None,
+        )
+        net_worth = self._net_worth_uc.execute(user_id, bcv_rate=bcv_rate)
         monthly_summary = self._summary_uc.execute(
             GetMonthlyFinancialSummaryQuery(
                 user_id=user_id,
@@ -94,8 +119,17 @@ class GetFinanceDashboardUseCase:
         # Budget status is optional — may not have a plan for this month
         budget_status = None
         try:
+            is_first_half = period_start.day == 1 and period_end.day == 15
+            is_second_half = period_start.day == 16 and period_end.day == calendar.monthrange(year, month)[1]
+            budget_period_type = BudgetPeriodType.BIWEEKLY if is_first_half or is_second_half else BudgetPeriodType.MONTHLY
             budget_status = self._budget_uc.execute(
-                GetBudgetPlanQuery(user_id=user_id, year=year, month=month)
+                GetBudgetPlanQuery(
+                    user_id=user_id,
+                    year=year,
+                    month=month,
+                    period_type=budget_period_type,
+                    biweekly_period=1 if is_first_half else 2 if is_second_half else None,
+                )
             )
         except BudgetPlanNotFoundError:
             pass
@@ -108,4 +142,14 @@ class GetFinanceDashboardUseCase:
             budget_status=budget_status,
             savings_overview=savings_overview,
             upcoming_invoices=upcoming_invoices.invoices[:5],  # top 5 upcoming
+            conversion_reference=[
+                {
+                    "source": rate.source.value,
+                    "currency_pair": rate.currency_pair,
+                    "rate": rate.rate,
+                    "fetched_at": rate.fetched_at,
+                }
+                for rate in latest_rates
+                if rate.status == "success" and rate.rate is not None
+            ],
         )

@@ -17,6 +17,7 @@ class CreateNotificationUseCase:
         type: NotificationType,
         title: str,
         body: str,
+        data: dict[str, object] | None = None,
     ) -> Notification:
         notification = Notification(
             user_id=user_id,
@@ -24,6 +25,7 @@ class CreateNotificationUseCase:
             title=title,
             body=body,
             created_at=datetime.now(tz=UTC),
+            data=data or {},
         )
         self._repo.save(notification)
         return notification

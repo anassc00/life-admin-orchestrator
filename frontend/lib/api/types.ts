@@ -156,6 +156,12 @@ export interface FinanceDashboard {
     unbudgeted_expenses_usd: number;
   } | null;
   savings_overview: SavingsDashboard;
+  conversion_reference: Array<{
+    source: string;
+    currency_pair: string;
+    rate: number;
+    fetched_at: string;
+  }>;
   upcoming_invoices: Array<{
     invoice_id: string;
     vendor: string;
@@ -381,6 +387,7 @@ export interface Notification {
   body: string;
   is_read: boolean;
   created_at: string;
+  data: Record<string, unknown>;
 }
 
 // ---------- Market Rates ----------

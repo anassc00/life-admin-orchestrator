@@ -833,6 +833,7 @@ class FinanceDashboardResponse(BaseModel):
     budget_status: "BudgetVsActualSummaryResponse | None"
     savings_overview: "SavingsDashboardResponse"
     upcoming_invoices: list[UpcomingInvoiceItem]
+    conversion_reference: list[dict[str, object]] = []
 
 
 # ─────────────────────────────────────────────

@@ -979,6 +979,34 @@ def register_expense(request, expense_data: RegisterExpenseRequest = Body(...)):
                 result.category_id,
                 expense_data.planned_item_id,
             )
+        try:
+            from domain.entities.notifications import NotificationType
+            from infrastructure.di import get_create_notification_use_case
+            from infrastructure.repositories.finance import DjangoAccountRepository
+
+            create_notification = get_create_notification_use_case()
+            if expense_data.budget_plan_id is None:
+                create_notification.execute(
+                    user_id=user_id,
+                    type=NotificationType.EXPENSE_UNBUDGETED,
+                    title="Gasto sin presupuesto",
+                    body="Este gasto todavía no está asociado a un presupuesto.",
+                    data={"destination": "transaction", "transaction_id": str(result.transaction_id)},
+                )
+            account = DjangoAccountRepository().get_by_id(expense_data.account_id)
+            if account is not None:
+                balance = Decimal(account.current_balance.get(expense_data.currency, "0"))
+                if balance < 0:
+                    create_notification.execute(
+                        user_id=user_id,
+                        type=NotificationType.ACCOUNT_NEGATIVE,
+                        title="Cuenta con saldo negativo",
+                        body=f"La cuenta {account.name} quedó con saldo negativo después de este gasto.",
+                        data={"destination": "account", "account_id": str(account.id)},
+                    )
+        except Exception:
+            # Notifications must never make an already registered expense fail.
+            pass
         return HTTPStatus.CREATED, result.model_dump()
     except AccountNotFoundError as exc:
         return HTTPStatus.NOT_FOUND, ErrorResponse(detail=str(exc))
@@ -1927,13 +1955,20 @@ def get_upcoming_invoices(request):
     },
     summary="Main dashboard snapshot — all widgets in one call (DH1)",
 )
-def get_finance_dashboard(request):
+def get_finance_dashboard(
+    request,
+    start_date: datetime.date = None,
+    end_date: datetime.date = None,
+):
     user_id_str = request.session.get("user_id")
     if not user_id_str:
         return HTTPStatus.UNAUTHORIZED, ErrorResponse(detail="Inicia sesión para continuar.")
 
     uc = get_finance_dashboard_use_case()
-    result = uc.execute(UUID(user_id_str))
+    try:
+        result = uc.execute(UUID(user_id_str), start_date, end_date)
+    except ValueError as exc:
+        return HTTPStatus.BAD_REQUEST, ErrorResponse(detail=str(exc))
     return HTTPStatus.OK, result.model_dump()
 
 

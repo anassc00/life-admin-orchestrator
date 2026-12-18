@@ -631,6 +631,7 @@ class FinanceDashboardSchema(Schema):
     budget_status: BudgetVsActualSummarySchema | None
     savings_overview: SavingsDashboardSchema
     upcoming_invoices: list[UpcomingInvoiceSchema]
+    conversion_reference: list[dict[str, object]] = []
 
 
 # ─────────────────────────────────────────────

@@ -16,6 +16,8 @@ class NotificationType(StrEnum):
     RECURRING_FAILED = "recurring_failed"
     BANK_FEE_REVIEW = "bank_fee_review"
     RATES_UPDATED = "rates_updated"
+    EXPENSE_UNBUDGETED = "expense_unbudgeted"
+    ACCOUNT_NEGATIVE = "account_negative"
 
 
 class Notification(BaseModel):
@@ -28,3 +30,4 @@ class Notification(BaseModel):
     body: str
     is_read: bool = False
     created_at: datetime
+    data: dict[str, object] = {}

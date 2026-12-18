@@ -2,7 +2,7 @@ import { label } from "@/lib/labels";
 import * as React from "react";
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from "react-native";
 import { Modal, ScrollView, TextInput } from "react-native";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 
 import { getBudgetPlan, getBudgetPlans, editTransaction } from "@/lib/api/client";
 import { useAccounts, useCategories, useTransactions } from "@/features/finance/useFinance";
@@ -131,6 +131,7 @@ function movementType(item: Transaction): string {
 
 export default function TransactionsScreen() {
   const router = useRouter();
+  const { transactionId } = useLocalSearchParams<{ transactionId?: string }>();
   const { transactions, loading, loadingMore, hasMore, error, refresh, loadMore } = useTransactions(50);
   const { categories } = useCategories();
   const { accounts } = useAccounts();
@@ -163,6 +164,13 @@ export default function TransactionsScreen() {
     setEditNotes(item.notes ?? "");
     setModalError(null);
   }
+
+  React.useEffect(() => {
+    const requestedId = Array.isArray(transactionId) ? transactionId[0] : transactionId;
+    if (!requestedId || !transactions.length) return;
+    const target = transactions.find((item) => item.transaction_id === requestedId);
+    if (target) openMovement(target);
+  }, [transactionId, transactions]);
 
   React.useEffect(() => {
     if (!selected || selected.type !== "expense" || !selectedPlan) {

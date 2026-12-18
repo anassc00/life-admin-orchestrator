@@ -58,7 +58,7 @@ export function useAccounts() {
 
 // ---------- Dashboard ----------
 
-export function useDashboard() {
+export function useDashboard(startDate?: string, endDate?: string) {
   const [dashboard, setDashboard] = useState<FinanceDashboard | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -67,13 +67,13 @@ export function useDashboard() {
     setLoading(true);
     setError(null);
     try {
-      setDashboard(await getDashboard());
+      setDashboard(await getDashboard(startDate, endDate));
     } catch (err) {
       setError(err instanceof Error ? err.message : "No se pudo cargar el inicio");
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [startDate, endDate]);
 
   useFocusEffect(useCallback(() => { void refresh(); }, [refresh]));
 

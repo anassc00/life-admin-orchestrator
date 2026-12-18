@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { AppState, FlatList, Modal, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
+import { useRouter } from "expo-router";
 import { errorText } from "@/lib/theme/sharedStyles";
 import { getNotifications, markAllNotificationsRead, markNotificationRead } from "@/lib/api/client";
 import type { Notification } from "@/lib/api/types";
@@ -48,6 +49,17 @@ export function useInbox() {
 }
 function NotificationList({ onClose, fullScreen = false }: { onClose?: () => void; fullScreen?: boolean }) {
   const { notifications, unread, error, refreshing, refresh, markRead } = useInbox();
+  const router = useRouter();
+  async function openNotification(item: Notification) {
+    await markRead(item.id);
+    onClose?.();
+    const destination = item.data?.destination;
+    if (destination === "transaction" && typeof item.data?.transaction_id === "string") {
+      router.push({ pathname: "/(app)/transactions", params: { transactionId: item.data.transaction_id } });
+    } else if (destination === "account" && typeof item.data?.account_id === "string") {
+      router.push({ pathname: "/(app)/finance", params: { accountId: item.data.account_id } });
+    }
+  }
   return <View style={[styles.listContainer, fullScreen && styles.fullScreen]}>
     <View style={styles.titleRow}>
       <Text style={styles.title}>Notificaciones</Text>
@@ -62,7 +74,7 @@ function NotificationList({ onClose, fullScreen = false }: { onClose?: () => voi
       keyExtractor={item => item.id}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} tintColor={c.primaryLight} colors={[c.primaryLight]} />}
       ListEmptyComponent={<Text style={styles.empty}>No tienes notificaciones.</Text>}
-      renderItem={({ item }) => <Pressable onPress={() => void markRead(item.id)} accessibilityRole="button"
+      renderItem={({ item }) => <Pressable onPress={() => void openNotification(item)} accessibilityRole="button"
         accessibilityLabel={`${item.title}. ${item.is_read ? "Leída" : "Sin leer"}`}
         style={[styles.item, { borderColor: item.is_read ? c.border : c.primaryLight }]}>
         <Text style={styles.itemTitle}>{item.title}</Text>

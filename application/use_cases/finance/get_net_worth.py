@@ -19,7 +19,7 @@ class GetNetWorthUseCase:
         self._debt_repo = debt_repo
         self._market_rate_repo = market_rate_repo
 
-    def execute(self, user_id: UUID) -> NetWorthResponse:
+    def execute(self, user_id: UUID, bcv_rate: Decimal | None = None) -> NetWorthResponse:
         accounts = self._repo.list_by_user(user_id)
         gross_assets_usd = Decimal("0")
         by_type: dict[str, Decimal] = {
@@ -28,8 +28,7 @@ class GetNetWorthUseCase:
             AccountType.WALLET.value: Decimal("0"),
         }
         items = []
-        bcv_rate = None
-        if self._market_rate_repo is not None:
+        if bcv_rate is None and self._market_rate_repo is not None:
             market_rate = self._market_rate_repo.get_latest(RateSource.BCV, "USD/VES")
             if market_rate is not None and market_rate.rate is not None and market_rate.rate > 0:
                 bcv_rate = market_rate.rate
