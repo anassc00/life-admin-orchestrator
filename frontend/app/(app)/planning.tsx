@@ -122,7 +122,17 @@ export default function PlanningScreen() {
     catch (err) { setError(err instanceof Error ? err.message : "No se pudieron cargar los presupuestos."); }
     finally { setLoading(false); }
   }, []);
-  useFocusEffect(useCallback(() => { void refreshPlans(); }, [refreshPlans]));
+  useFocusEffect(useCallback(() => {
+    void refreshPlans();
+    if (detail) {
+      void getBudgetPlan(
+        detail.year,
+        detail.month,
+        detail.period_type,
+        detail.biweekly_period as 1 | 2 | undefined,
+      ).then(setDetail).catch(() => undefined);
+    }
+  }, [refreshPlans, detail?.year, detail?.month, detail?.period_type, detail?.biweekly_period]));
   useEffect(() => { void getSavingsGoals().then(setSavingsGoals).catch(() => setSavingsGoals([])); }, []);
 
   async function openDetail(plan: BudgetPlanSummary | BudgetPlanDetail) {
