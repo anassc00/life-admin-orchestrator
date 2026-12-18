@@ -1,5 +1,5 @@
 import { label } from "@/lib/labels";
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { useDashboard } from "@/features/finance/useFinance";
 import { colors as c } from "@/lib/theme/tokens";
@@ -40,7 +40,7 @@ function StatCard({
 }
 
 export default function DashboardScreen() {
-  const { dashboard, loading, error } = useDashboard();
+  const { dashboard, loading, error, refresh } = useDashboard();
 
   if (loading) {
     return (
@@ -59,7 +59,7 @@ export default function DashboardScreen() {
   }
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+    <ScrollView style={styles.container} contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={loading} onRefresh={() => void refresh()} tintColor={c.primaryLight} colors={[c.primaryLight]} />}>
       <Text style={styles.heading}>Inicio</Text>
 
       {/* Net worth */}

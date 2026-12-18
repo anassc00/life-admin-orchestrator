@@ -4,6 +4,7 @@ import {
   ActivityIndicator,
   Modal,
   Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -190,7 +191,7 @@ export default function SavingsScreen() {
 
   return (
     <View style={styles.container}>
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={loading} onRefresh={() => { void refresh(); void refreshAccounts(); }} tintColor={c.primaryLight} colors={[c.primaryLight]} />}>
         <Text style={styles.heading}>Ahorros</Text>
 
         {/* Summary row */}

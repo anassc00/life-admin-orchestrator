@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 
 import { useDateRangeReport } from "@/features/finance/useFinance";
 import { colors as c } from "@/lib/theme/tokens";
@@ -44,7 +44,7 @@ export default function ReportsScreen() {
 
   return (
     <View style={styles.container}>
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={range.loading} onRefresh={() => { if (hasQueried) void range.refresh(); }} tintColor={c.primaryLight} colors={[c.primaryLight]} />}>
         <Text style={styles.heading}>Informe</Text>
 
         <View style={styles.rangeCard}>

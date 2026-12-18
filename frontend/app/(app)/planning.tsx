@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Alert, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect, useRouter } from "expo-router";
 
@@ -142,6 +142,16 @@ export default function PlanningScreen() {
     finally { setLoading(false); }
   }
 
+  const refreshCurrentBudget = useCallback(async () => {
+    await refreshPlans();
+    if (!detail) return;
+    try {
+      setDetail(await getBudgetPlan(detail.year, detail.month, detail.period_type, detail.biweekly_period as 1 | 2 | undefined));
+    } catch {
+      // The existing detail remains visible if a pull-to-refresh request fails.
+    }
+  }, [refreshPlans, detail?.year, detail?.month, detail?.period_type, detail?.biweekly_period]);
+
   async function create() {
     const amount = Number(createAmount.replace(",", "."));
     if (!Number.isFinite(amount) || amount <= 0) { setError("Introduce un monto mayor que cero."); return; }
@@ -264,7 +274,7 @@ export default function PlanningScreen() {
   }
 
   return <View style={styles.container}>
-    {detail ? <ScrollView contentContainerStyle={styles.content}>
+    {detail ? <ScrollView contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={loading} onRefresh={() => void refreshCurrentBudget()} tintColor={c.primaryLight} colors={[c.primaryLight]} />}>
       <Pressable style={styles.back} onPress={() => { setDetail(null); void refreshPlans(); }}><Ionicons name="arrow-back" size={20} color={c.primaryLight} /><Text style={styles.link}>Todos los presupuestos</Text></Pressable>
       <Text style={styles.heading}>{periodLabel(detail)}</Text>
       <View style={styles.summary}><View style={styles.summaryLine}><Text style={styles.text}>Disponible: {money(Number(detail.budget_usd))}</Text>{!budgetFinished && <Pressable onPress={() => { setEditBudgetAmount(String(detail.budget_usd)); setEditBudgetOpen(true); }} accessibilityLabel="Editar monto total del presupuesto"><Ionicons name="pencil" size={18} color={c.primaryLight} /></Pressable>}</View><Text style={styles.text}>Planificado: {money(Number(detail.total_planned_usd))}</Text><Text style={styles.text}>Gastado: {money(Number(detail.total_actual_usd))}</Text><Text style={styles.remaining}>Sobrante: {money(Number(detail.budget_residual_usd))}</Text></View>
@@ -287,7 +297,7 @@ export default function PlanningScreen() {
         </View>
       </View>)}
       <View style={styles.sectionHeader}><Text style={styles.label}>Agregar gasto planificado</Text><Pressable style={styles.addButton} onPress={() => { setError(null); setPlannedOpen(true); }} accessibilityLabel="Agregar gasto planificado"><Ionicons name="add" size={20} color={c.primaryLight} /></Pressable></View>
-    </ScrollView> : <ScrollView contentContainerStyle={styles.content}>
+    </ScrollView> : <ScrollView contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={loading} onRefresh={() => void refreshCurrentBudget()} tintColor={c.primaryLight} colors={[c.primaryLight]} />}>
       <Text style={styles.heading}>Presupuestos</Text>
       <Text style={styles.helper}>Selecciona un período para consultar y administrar sus partidas.</Text>
       {error ? <Text style={styles.error}>{error}</Text> : null}
