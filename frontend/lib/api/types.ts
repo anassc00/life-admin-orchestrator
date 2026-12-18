@@ -137,6 +137,7 @@ export interface FinanceDashboard {
     total_savings_usd: number;
     budget_usd: number;
     balance_usd: number;
+    has_data: boolean;
     period_start_date?: string | null;
     period_end_date?: string | null;
   };
@@ -162,6 +163,7 @@ export interface FinanceDashboard {
     rate: number;
     fetched_at: string;
   }>;
+  generated_at: string;
   upcoming_invoices: Array<{
     invoice_id: string;
     vendor: string;

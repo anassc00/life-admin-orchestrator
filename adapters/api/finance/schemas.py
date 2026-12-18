@@ -186,6 +186,7 @@ class MonthlyFinancialSummarySchema(Schema):
     balance_usd: Decimal
     period_start_date: datetime.date | None = None
     period_end_date: datetime.date | None = None
+    has_data: bool = False
 
 
 class CreateSavingsGoalRequest(Schema):
@@ -632,6 +633,7 @@ class FinanceDashboardSchema(Schema):
     savings_overview: SavingsDashboardSchema
     upcoming_invoices: list[UpcomingInvoiceSchema]
     conversion_reference: list[dict[str, object]] = []
+    generated_at: datetime.datetime
 
 
 # ─────────────────────────────────────────────

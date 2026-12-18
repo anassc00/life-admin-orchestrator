@@ -10,6 +10,10 @@ function fmt(usd: number | undefined | null) {
   return `$${Number(usd ?? 0).toLocaleString("es-VE", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
+function fmtSummary(usd: number | undefined | null, hasData: boolean) {
+  return hasData ? fmt(usd) : "Sin datos";
+}
+
 function fmtAccountAmount(amount: string | number | undefined, currency: string) {
   return `${Number(amount ?? 0).toLocaleString("es-VE", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currency}`;
 }
@@ -17,6 +21,12 @@ function fmtAccountAmount(amount: string | number | undefined, currency: string)
 function formatRateDate(value?: string) {
   if (!value) return "";
   return new Date(value).toLocaleString("es-VE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+}
+
+function periodShortLabel(start?: string | null, end?: string | null) {
+  if (!start || !end) return "Período";
+  const format = (value: string) => new Date(`${value}T12:00:00`).toLocaleDateString("es-VE", { day: "2-digit", month: "short" });
+  return `${format(start)}–${format(end)}`;
 }
 
 function budgetProgress(status: NonNullable<FinanceDashboard["budget_status"]>) {
@@ -67,18 +77,27 @@ function getPeriodDates(period: DashboardPeriod, customStart: string, customEnd:
 function StatCard({
   label,
   value,
+  context,
   accent,
 }: {
   label: string;
   value: string;
+  context?: string;
   accent?: string;
 }) {
   return (
     <View style={styles.statCard}>
       <Text style={styles.statLabel}>{label}</Text>
       <Text style={[styles.statValue, accent ? { color: accent } : {}]}>{value}</Text>
+      {context && <Text style={styles.statContext}>{context}</Text>}
     </View>
   );
+}
+
+function MiniBars({ items, emptyLabel }: { items: Array<{ label: string; value: number; color: string }>; emptyLabel: string }) {
+  const max = Math.max(...items.map((item) => item.value), 0);
+  if (max <= 0) return <Text style={styles.emptyText}>{emptyLabel}</Text>;
+  return <View style={styles.chartRow}>{items.map((item) => <View key={item.label} style={styles.chartItem}><View style={styles.chartTrack}><View style={[styles.chartBar, { height: `${Math.max(8, item.value / max * 100)}%`, backgroundColor: item.color }]} /></View><Text style={styles.chartValue}>{fmt(item.value)}</Text><Text style={styles.chartLabel}>{item.label}</Text></View>)}</View>;
 }
 
 export default function DashboardScreen() {
@@ -93,6 +112,7 @@ export default function DashboardScreen() {
     return (
       <View style={styles.center}>
         <ActivityIndicator color={c.primaryLight} size="large" />
+        <Text style={styles.loadingText}>Cargando tu resumen financiero…</Text>
       </View>
     );
   }
@@ -101,6 +121,7 @@ export default function DashboardScreen() {
     return (
       <View style={styles.center}>
         <Text style={styles.errorText}>{error ?? "No se pudo cargar el inicio"}</Text>
+        <Pressable style={styles.retryButton} onPress={() => void refresh()}><Text style={styles.retryText}>Reintentar</Text></Pressable>
       </View>
     );
   }
@@ -131,14 +152,16 @@ export default function DashboardScreen() {
 
       {/* Active financial period stats */}
       <View style={styles.statsRow}>
-        <StatCard label="Ingresos" value={fmt(dashboard.monthly_summary.total_income_usd)} accent={c.income} />
-        <StatCard label="Gastos" value={fmt(dashboard.monthly_summary.total_expenses_usd)} accent={c.expense} />
+        <StatCard label="Ingresos" context={periodShortLabel(dashboard.monthly_summary.period_start_date, dashboard.monthly_summary.period_end_date)} value={fmtSummary(dashboard.monthly_summary.total_income_usd, dashboard.monthly_summary.has_data)} accent={c.income} />
+        <StatCard label="Gastos" context={periodShortLabel(dashboard.monthly_summary.period_start_date, dashboard.monthly_summary.period_end_date)} value={fmtSummary(dashboard.monthly_summary.total_expenses_usd, dashboard.monthly_summary.has_data)} accent={c.expense} />
       </View>
 
       <View style={styles.statsRow}>
-        <StatCard label="Ahorros" value={fmt(dashboard.monthly_summary.total_savings_usd)} accent={c.savings} />
-        <StatCard label="Saldo" value={fmt(dashboard.monthly_summary.balance_usd)} />
+        <StatCard label="Ahorros" context={periodShortLabel(dashboard.monthly_summary.period_start_date, dashboard.monthly_summary.period_end_date)} value={fmtSummary(dashboard.monthly_summary.total_savings_usd, dashboard.monthly_summary.has_data)} accent={c.savings} />
+        <StatCard label="Saldo" context={periodShortLabel(dashboard.monthly_summary.period_start_date, dashboard.monthly_summary.period_end_date)} value={fmtSummary(dashboard.monthly_summary.balance_usd, dashboard.monthly_summary.has_data)} />
       </View>
+
+      <View style={styles.chartCard}><Text style={styles.chartTitle}>Flujo del período</Text><MiniBars emptyLabel="Sin movimientos para graficar" items={[{ label: "Ingresos", value: Number(dashboard.monthly_summary.total_income_usd), color: c.income }, { label: "Gastos", value: Number(dashboard.monthly_summary.total_expenses_usd), color: c.expense }, { label: "Ahorros", value: Number(dashboard.monthly_summary.total_savings_usd), color: c.savings }]} /></View>
 
       {dashboard.budget_status && (
         <View style={styles.budgetCard}>
@@ -154,10 +177,12 @@ export default function DashboardScreen() {
             <View style={styles.budgetMetric}><Text style={styles.budgetMetricLabel}>Sobrante</Text><Text style={[styles.budgetMetricValue, { color: dashboard.budget_status.budget_residual_usd < 0 ? c.expense : c.primaryLight }]}>{fmt(dashboard.budget_status.budget_residual_usd)}</Text></View>
           </View>
           <Text style={styles.budgetFootnote}>{fmt(dashboard.budget_status.unbudgeted_expenses_usd)} sin presupuesto · {dashboard.budget_status.over_budget_categories} categorías excedidas</Text>
+          <View style={styles.budgetChart}><Text style={styles.chartTitle}>Planificado vs. gastado</Text><MiniBars emptyLabel="Sin partidas para graficar" items={[{ label: "Planificado", value: Number(dashboard.budget_status.total_planned_usd), color: c.exchange }, { label: "Gastado", value: Number(dashboard.budget_status.total_actual_usd), color: c.expense }]} /></View>
         </View>
       )}
       {/* Account list */}
       <Text style={styles.sectionTitle}>Cuentas</Text>
+      <Text style={styles.sectionHint}>Saldo consultado {formatRateDate(dashboard.generated_at)}</Text>
       {(dashboard.accounts ?? []).map((account) => (
         <View key={account.account_id} style={styles.accountRow}>
           <View>
@@ -167,6 +192,7 @@ export default function DashboardScreen() {
           <Text style={styles.accountBalance}>{fmt(account.usd_equivalent)}</Text>
         </View>
       ))}
+      {(dashboard.accounts ?? []).length === 0 && <Text style={styles.emptyText}>Sin cuentas registradas.</Text>}
       {dashboard.upcoming_invoices.length > 0 && (
         <>
           <Text style={styles.sectionTitle}>Próximas facturas</Text>
@@ -222,6 +248,10 @@ const styles = StyleSheet.create({
   },
   statLabel: { color: c.textMuted, fontSize: 12, marginBottom: 4 },
   statValue: { color: c.textWhite, fontSize: 18, fontWeight: "700" },
+  statContext: { color: c.textDim, fontSize: 10, marginTop: 4 },
+  loadingText: { color: c.textMuted, marginTop: 12 },
+  retryButton: { backgroundColor: c.primary, borderRadius: 8, paddingHorizontal: 18, paddingVertical: 10, marginTop: 14 },
+  retryText: { color: c.onPrimary, fontWeight: "700" },
   sectionTitle: { color: c.textSoft, fontSize: 13, fontWeight: "600", marginTop: 16, marginBottom: 6, textTransform: "uppercase", letterSpacing: 0.5 },
   sectionHint: { color: c.textMuted, fontSize: 12, marginBottom: 12 },
   accountRow: {
@@ -238,6 +268,7 @@ const styles = StyleSheet.create({
   accountName: { color: c.text, fontWeight: "600" },
   accountType: { color: c.textMuted, fontSize: 12, marginTop: 2 },
   accountBalance: { color: c.primaryLight, fontWeight: "700" },
+  emptyText: { color: c.textMuted, paddingVertical: 12 },
   rateMuted: { color: c.textDim, fontSize: 12 },
   budgetCard: { backgroundColor: c.bg2, borderRadius: 14, padding: 16, borderWidth: 1, borderColor: c.primaryBorder, marginBottom: 4 },
   budgetHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" },
@@ -251,5 +282,14 @@ const styles = StyleSheet.create({
   budgetMetricLabel: { color: c.textMuted, fontSize: 11, marginBottom: 4 },
   budgetMetricValue: { color: c.textWhite, fontSize: 15, fontWeight: "700" },
   budgetFootnote: { color: c.textMuted, fontSize: 11, marginTop: 12 },
+  chartCard: { backgroundColor: c.bg2, borderRadius: 12, padding: 14, marginTop: 4, borderWidth: 1, borderColor: c.border },
+  budgetChart: { borderTopWidth: 1, borderTopColor: c.border, marginTop: 14, paddingTop: 12 },
+  chartTitle: { color: c.textSoft, fontSize: 12, fontWeight: "700", marginBottom: 10 },
+  chartRow: { flexDirection: "row", alignItems: "flex-end", justifyContent: "space-around", height: 125 },
+  chartItem: { flex: 1, alignItems: "center", height: "100%", justifyContent: "flex-end" },
+  chartTrack: { height: 78, width: 24, justifyContent: "flex-end", backgroundColor: c.bg3, borderRadius: 6, overflow: "hidden" },
+  chartBar: { width: "100%", borderRadius: 6 },
+  chartValue: { color: c.text, fontSize: 10, marginTop: 5 },
+  chartLabel: { color: c.textMuted, fontSize: 10, marginTop: 2 },
   errorText,
 });

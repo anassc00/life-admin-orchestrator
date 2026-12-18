@@ -6,6 +6,30 @@ Convertir el dashboard de Inicio en una vista rápida y confiable de la situaci�
 financiera actual, mostrando qué dinero existe, cómo se movió y qué decisiones
 requieren atención.
 
+## Estado de implementación
+
+Implementado en la app móvil:
+
+- Selector de período: actual, hoy, semana, mes y personalizado.
+- Separación visual entre estado actual y resumen del período.
+- Conversión centralizada a USD con referencia BCV y fecha de actualización.
+- Resumen visual del presupuesto activo con disponible, planificado, gastado,
+  sobrante, gastos sin presupuesto y porcentaje ejecutado.
+- Alertas navegables para gastos sin presupuesto y cuentas con saldo negativo.
+- Estados de “Sin datos”, carga, error con reintento y cuentas vacías.
+- Contexto de fechas en las tarjetas principales.
+- Gráficos compactos de flujo del período y planificado versus gastado.
+- Marca de fecha y hora de consulta de los saldos de cuentas.
+- Actualización por gesto de arrastrar hacia abajo en las pantallas con datos.
+
+Pendiente:
+
+- Acciones rápidas desde Inicio.
+- Facturas próximas como alerta accionable.
+- Límite configurable para alertas de saldo bajo.
+- Comparación con el período anterior, filtros avanzados y personalización del
+  orden de secciones.
+
 ## Reglas de negocio que debe respetar
 
 ### Patrimonio neto
@@ -37,10 +61,14 @@ mientras que el patrimonio es una existencia actual.
 
 ### 1. Selector de período claro
 
+Estado: implementado.
+
 Permitir consultar hoy, semana, quincena, mes y período personalizado. Las tarjetas
 de ingresos, gastos, ahorros y saldo deben corresponder al período seleccionado.
 
 ### 2. Separar período y estado actual
+
+Estado: implementado.
 
 Mostrar juntos, pero claramente diferenciados:
 
@@ -49,11 +77,15 @@ Mostrar juntos, pero claramente diferenciados:
 
 ### 3. Conversión consistente
 
+Estado: implementado.
+
 Centralizar la conversión a USD para que las tarjetas, cuentas, movimientos y
 gráficos usen la misma tasa observada. Mostrar la fecha de actualización de las
 tasas y evitar recalcular con una tasa distinta dentro de la misma consulta.
 
 ### 4. Presupuestos
+
+Estado: implementado.
 
 Agregar un resumen del presupuesto activo:
 
@@ -69,6 +101,10 @@ movimientos históricos.
 
 ### 5. Alertas accionables
 
+Estado: parcialmente implementado. Ya existen alertas navegables para gastos sin
+presupuesto y cuentas con saldo negativo. Las alertas de facturas y saldo bajo
+configurable quedan pendientes.
+
 Mostrar alertas solo cuando requieran atención:
 
 - presupuesto excedido;
@@ -82,6 +118,8 @@ Cada alerta debe llevar a la pantalla donde puede resolverse.
 
 ### 6. Menos ruido y más precisión
 
+Estado: implementado en Inicio.
+
 - Mantener máximo dos decimales en las tarjetas principales.
 - No redondear los cálculos internos.
 - Mostrar “Sin datos” cuando no existan movimientos, en vez de presentar valores
@@ -91,6 +129,8 @@ Cada alerta debe llevar a la pantalla donde puede resolverse.
 ## Mejoras visuales
 
 ### 1. Jerarquía de la pantalla
+
+Estado: implementado.
 
 Orden sugerido:
 
@@ -104,10 +144,14 @@ Orden sugerido:
 
 ### 2. Tarjetas más comprensibles
 
+Estado: implementado en Inicio.
+
 Cada tarjeta debe tener título, valor, período y una breve referencia cuando sea
 necesario. Por ejemplo, “Saldo · 1–15 dic.” o “Patrimonio actual”.
 
 ### 3. Colores con significado estable
+
+Estado: implementado en las tarjetas de resumen, presupuesto y alertas.
 
 - Verde claro: ingresos, saldo positivo y metas avanzando.
 - Rojo: gastos, saldo negativo y presupuestos excedidos.
@@ -119,6 +163,9 @@ con texto o iconos accesibles.
 
 ### 4. Gráficos pequeños y útiles
 
+Estado: implementado con gráficos compactos nativos para el flujo del período y
+planificado versus gastado.
+
 Evaluar incorporar:
 
 - barras de ingresos versus gastos por día;
@@ -129,6 +176,10 @@ Evaluar incorporar:
 No mostrar gráficos si no hay suficientes datos para que sean útiles.
 
 ### 5. Cuentas
+
+Estado: parcialmente implementado. Se muestra el saldo original, el equivalente
+en USD y la fecha de consulta del saldo. La fecha específica de modificación de
+cada cuenta queda pendiente porque el modelo actual no la almacena.
 
 En cada cuenta mostrar:
 
@@ -143,6 +194,9 @@ encabezado.
 
 ### 6. Espaciado y estados de carga
 
+Estado: implementado en Inicio con indicador de carga, estado vacío, error en rojo
+y negrita y botón de reintento.
+
 - Aumentar el margen superior debajo del encabezado.
 - Mantener separación suficiente entre tarjetas y valores.
 - Usar skeletons o indicadores breves durante la carga.
@@ -150,6 +204,8 @@ encabezado.
 - Mostrar mensajes de éxito de forma centralizada y no mediante alertas invasivas.
 
 ## Acciones rápidas recomendadas
+
+Estado: pendiente.
 
 Desde el dashboard deberían estar disponibles, sin crear otra tarjeta grande:
 

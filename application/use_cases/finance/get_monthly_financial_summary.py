@@ -62,6 +62,7 @@ class GetMonthlyFinancialSummaryUseCase:
             balance_usd=balance_usd,
             period_start_date=query.period_start_date,
             period_end_date=query.period_end_date,
+            has_data=any(value != Decimal("0") for value in (total_income_usd, total_expenses_usd, total_savings_usd)),
         )
 
     def _income_usd_for_period(self, user_id, start, end) -> Decimal:

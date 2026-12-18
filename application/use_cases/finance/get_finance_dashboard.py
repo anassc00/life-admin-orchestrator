@@ -1,5 +1,5 @@
 import calendar
-from datetime import date
+from datetime import UTC, date, datetime
 from uuid import UUID
 
 from application.clock import local_date
@@ -152,4 +152,5 @@ class GetFinanceDashboardUseCase:
                 for rate in latest_rates
                 if rate.status == "success" and rate.rate is not None
             ],
+            generated_at=datetime.now(tz=UTC),
         )

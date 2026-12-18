@@ -288,6 +288,7 @@ class MonthlyFinancialSummaryResponse(BaseModel):
     balance_usd: Decimal
     period_start_date: date | None = None
     period_end_date: date | None = None
+    has_data: bool = False
 
 
 # --- Savings Goals ---
@@ -834,6 +835,7 @@ class FinanceDashboardResponse(BaseModel):
     savings_overview: "SavingsDashboardResponse"
     upcoming_invoices: list[UpcomingInvoiceItem]
     conversion_reference: list[dict[str, object]] = []
+    generated_at: datetime
 
 
 # ─────────────────────────────────────────────
