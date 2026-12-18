@@ -9,6 +9,7 @@ from application.dtos.finance import (
 from application.use_cases.finance.budget_actuals import (
     get_budget_actuals_by_planned_item,
     get_budget_cash_used_usd,
+    get_unassigned_budget_actual_details,
 )
 from domain.exceptions.finance import BudgetPlanAccessForbiddenError, BudgetPlanNotFoundError
 from domain.repositories.finance import (
@@ -45,6 +46,13 @@ class GetBudgetPlanUseCase:
             raise BudgetPlanAccessForbiddenError()
 
         items = self._plan_repo.list_planned_items(plan.id)
+        items = sorted(
+            items,
+            key=lambda item: (
+                (self._cat_repo.get_by_id(item.category_id).name if item.category_id and self._cat_repo.get_by_id(item.category_id) else "").casefold(),
+                (item.notes or "").casefold(),
+            ),
+        )
         funding_allocations = self._plan_repo.list_funding_allocations(plan.id)
         actual_by_item, unassigned_actual = get_budget_actuals_by_planned_item(
             self._tx_repo, query.user_id, plan, items
@@ -54,6 +62,9 @@ class GetBudgetPlanUseCase:
         detail_items = []
         total_planned = Decimal("0")
         total_actual = sum(actual_by_item.values(), Decimal("0")) + unassigned_actual
+        unassigned_details = get_unassigned_budget_actual_details(
+            self._tx_repo, query.user_id, plan, items
+        )
         available_funds = (
             sum((a.amount_usd for a in funding_allocations), Decimal("0"))
             if funding_allocations
@@ -90,6 +101,28 @@ class GetBudgetPlanUseCase:
                 )
             )
             total_planned += item.planned_amount_usd
+
+        for unassigned in unassigned_details:
+            category_name = None
+            if unassigned.category_id:
+                category = self._cat_repo.get_by_id(unassigned.category_id)
+                category_name = category.name if category else None
+            detail_items.append(
+                BudgetPlanItemDetailResponse(
+                    item_id=unassigned.transaction_id,
+                    category_id=unassigned.category_id,
+                    savings_goal_id=None,
+                    category_name=category_name,
+                    planned_usd=Decimal("0"),
+                    actual_usd=unassigned.amount_usd,
+                    deviation_usd=-unassigned.amount_usd,
+                    deviation_pct=Decimal("0"),
+                    over_budget=True,
+                    notes=unassigned.notes,
+                )
+            )
+
+        detail_items.sort(key=lambda item: ((item.category_name or "").casefold(), (item.notes or "").casefold()))
 
         return BudgetPlanDetailResponse(
             plan_id=plan.id,
